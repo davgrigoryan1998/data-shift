@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Playline · Data Team</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="logo" href="#/roadmap">
+        <span class="logo-mark" aria-hidden="true">P</span>
+        <span class="logo-text"><strong>Playline</strong><span>Data team</span></span>
+      </a>
+      <div id="me" class="me"></div>
+      <nav class="nav" aria-label="Main">
+        <a href="#/roadmap" data-tab="roadmap"><span class="nav-icon" aria-hidden="true">◫</span>Roadmap</a>
+        <a href="#/wiki" data-tab="wiki"><span class="nav-icon" aria-hidden="true">❏</span>Knowledge base</a>
+        <a href="#/career" data-tab="career"><span class="nav-icon" aria-hidden="true">↗</span>Career</a>
+      </nav>
+      <p class="sidebar-foot">Data Engineering Learning · v0.2</p>
+    </aside>
+    <main id="app" tabindex="-1">
+      <p class="loading">Loading your workspace…</p>
+    </main>
+  </div>
+
+  <div id="modal" class="modal" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="md.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

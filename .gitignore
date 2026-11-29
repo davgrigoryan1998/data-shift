@@ -1,0 +1,22 @@
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+
+# Game save (your progress lives here, on this machine)
+.kingdom/
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Data files you generate later (Parquet, CSV dumps...)
+data/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

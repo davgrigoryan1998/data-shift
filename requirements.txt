@@ -1,0 +1,8 @@
+# The game
+fastapi>=0.115
+uvicorn>=0.30
+psycopg[binary]>=3.2
+
+# Your own generator scripts (Level 1)
+faker>=30
+python-dotenv>=1.0
