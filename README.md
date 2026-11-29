@@ -10,7 +10,9 @@ The lessons follow *Fundamentals of Data Engineering* (Reis & Housley).
 
 ## Start playing
 
-From the project folder, in PowerShell:
+**The easy way:** double-click **Play Data Shift.cmd** in the project folder (or a desktop shortcut to it). The first start sets everything up. The game opens in your browser, and a small minimized window keeps it running: close that window to stop the game.
+
+**From a terminal**, in the project folder:
 
 ```powershell
 python -m venv .venv
