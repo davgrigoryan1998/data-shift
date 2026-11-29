@@ -117,7 +117,7 @@ LEVEL = {
                 "Install **DBeaver Community** from dbeaver.io/download (keep the default options).",
                 "Press **Run checks**.",
             ],
-            "check": checks.forge,
+            "check": checks.laptop_setup,
             "hints": [
                 {"cost": 1, "text": "Docker says WSL 2 is missing or too old: open PowerShell as administrator, run `wsl --update`, restart Windows, then start Docker Desktop again."},
                 {"cost": 1, "text": "Docker is installed but the engine isn't running: open Docker Desktop from the Start menu and wait until the status in the bottom-left corner turns green. The check talks to the engine, not to the app window."},

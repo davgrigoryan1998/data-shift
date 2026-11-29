@@ -1,4 +1,4 @@
-# Data Kingdom · Playline
+# Data Shift
 
 Learn data engineering by playing a game about your first data job.
 
@@ -16,14 +16,14 @@ From the project folder, in PowerShell:
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-python -m kingdom
+python -m datashift
 ```
 
 The game opens at http://127.0.0.1:8765. After the first time, you only need:
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
-python -m kingdom
+python -m datashift
 ```
 
 ## Task types
@@ -57,13 +57,13 @@ python -m kingdom
 ## Project folders
 
 ```
-data-kingdom/
-├── kingdom/      the game: local server, checks, content, web app
+data-shift/
+├── datashift/    the game: local server, checks, content, web app
 ├── generator/    YOUR data generator (Level 1)
 ├── sql/          YOUR SQL queries, checked by the game
 ├── notes/        YOUR notes for each task
 ├── .env          YOUR database settings (never committed)
-└── .kingdom/     your saved progress (never committed)
+└── .datashift/   your saved progress (never committed)
 ```
 
 ## Safety

@@ -5,7 +5,7 @@ import re
 
 from ..paths import ROOT
 from . import sqlgrade
-from .base import (Report, VaultError, check_table, connect, foreign_keys, has_unique, primary_key,
+from .base import (Report, DatabaseError, check_table, connect, foreign_keys, has_unique, primary_key,
                    read_env, rows, run, scalar, word_count)
 
 COUNTRIES = {"Malta", "Estonia", "Finland", "Ireland", "Germany", "Sweden", "Spain", "Brazil"}
@@ -14,7 +14,7 @@ COUNTRIES = {"Malta", "Estonia", "Finland", "Ireland", "Germany", "Sweden", "Spa
 def _db(rep: Report):
     try:
         return connect()
-    except VaultError as exc:
+    except DatabaseError as exc:
         rep.fail("Connect to the database", str(exc))
         rep.extra["no_harm"] = True  # a stopped database isn't a mistake: incidents don't take trust for it
         return None

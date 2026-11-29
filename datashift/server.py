@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from . import game
 from .paths import WEB
 
-app = FastAPI(title="Data Kingdom", docs_url=None, redoc_url=None)
+app = FastAPI(title="Data Shift", docs_url=None, redoc_url=None)
 
 
 class QuizIn(BaseModel):

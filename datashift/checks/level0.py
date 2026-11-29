@@ -1,4 +1,4 @@
-"""Level 0 checks: are the Ledgerwright's tools installed?"""
+"""Level 0 checks: are the data engineer's tools installed?"""
 from __future__ import annotations
 
 import os
@@ -32,7 +32,7 @@ def _find_dbeaver() -> str | None:
     return None
 
 
-def forge(ctx) -> Report:
+def laptop_setup(ctx) -> Report:
     rep = Report()
     v = sys.version_info
     rep.check("Python 3.10 or newer", v >= (3, 10), f"Found Python {v.major}.{v.minor}.{v.micro}")

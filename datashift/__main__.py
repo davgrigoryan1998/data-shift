@@ -1,11 +1,11 @@
-"""Start the game: python -m kingdom"""
+"""Start the game: python -m datashift"""
 import argparse
 import threading
 import webbrowser
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(prog="python -m kingdom", description="Open the gates of Vael.")
+    parser = argparse.ArgumentParser(prog="python -m datashift", description="Start Data Shift.")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--no-browser", action="store_true", help="don't open a browser tab")
     args = parser.parse_args()
@@ -19,7 +19,7 @@ def main() -> None:
         raise SystemExit(1)
 
     url = f"http://127.0.0.1:{args.port}"
-    print(f"\n  The gates of Vael open at {url}\n  Press Ctrl+C to leave the kingdom.\n")
+    print(f"\n  Data Shift is running at {url}\n  Press Ctrl+C to stop it.\n")
     if not args.no_browser:
         threading.Timer(1.2, lambda: webbrowser.open(url)).start()
     # Bound to 127.0.0.1 only: the checker reads your files and database, so it must not be reachable from the network.

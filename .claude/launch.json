@@ -2,9 +2,9 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "data-kingdom",
+      "name": "data-shift",
       "runtimeExecutable": ".venv/Scripts/python.exe",
-      "runtimeArgs": ["-m", "kingdom", "--no-browser"],
+      "runtimeArgs": ["-m", "datashift", "--no-browser"],
       "port": 8765
     }
   ]

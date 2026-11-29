@@ -1,4 +1,4 @@
-﻿"""Game state and rules: progress, unlocking, rewards. Saved to .kingdom/save.json."""
+"""Game state and rules: progress, unlocking, rewards. Saved to .datashift/save.json."""
 from __future__ import annotations
 
 import datetime as dt

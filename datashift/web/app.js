@@ -604,6 +604,6 @@
 
   refresh().catch((e) => {
     $("#app").replaceChildren(h("div", { class: "view" }, h("h1", null, "Can't reach the game server"),
-      h("p", null, e.message), h("p", { class: "muted" }, "Start it from the project folder with: python -m kingdom")));
+      h("p", null, e.message), h("p", { class: "muted" }, "Start it from the project folder with: python -m datashift")));
   });
 })();

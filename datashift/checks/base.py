@@ -77,7 +77,7 @@ def word_count(path: Path) -> int:
 
 # ---------- database ----------
 
-class VaultError(Exception):
+class DatabaseError(Exception):
     pass
 
 
@@ -95,11 +95,11 @@ def conn_params() -> dict:
 
 
 def connect():
-    """Open a read-only connection to the player's Postgres vault."""
+    """Open a read-only connection to the player's Postgres database."""
     try:
         import psycopg
     except ImportError as exc:
-        raise VaultError("The psycopg package is missing. Run: python -m pip install -r requirements.txt") from exc
+        raise DatabaseError("The psycopg package is missing. Run: python -m pip install -r requirements.txt") from exc
     p = conn_params()
     # Session-wide settings: every statement is read-only, slow queries are cut off, times are shown in UTC.
     options = "-c default_transaction_read_only=on -c statement_timeout=30000 -c TimeZone=UTC"
@@ -107,7 +107,7 @@ def connect():
         conn = psycopg.connect(**p, autocommit=True, options=options)
     except Exception as exc:  # noqa: BLE001 - we want a friendly message for every failure
         first = str(exc).strip().splitlines()[0] if str(exc).strip() else exc.__class__.__name__
-        raise VaultError(
+        raise DatabaseError(
             f"Could not reach Postgres at {p['host']}:{p['port']} (database '{p['dbname']}', user '{p['user']}'): {first}. "
             "Is Docker Desktop running, and did you run `docker compose up -d`?"
         ) from exc

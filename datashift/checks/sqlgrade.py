@@ -6,7 +6,7 @@ from collections import Counter
 from decimal import Decimal
 
 from ..paths import ROOT
-from .base import Report, VaultError, connect
+from .base import Report, DatabaseError, connect
 
 
 def _norm(v):
@@ -40,7 +40,7 @@ def grade(rel_path: str, reference: str, expected_cols: list[str], *, ordered: b
 
     try:
         conn = connect()
-    except VaultError as exc:
+    except DatabaseError as exc:
         rep.fail("Connect to the database", str(exc))
         return rep
 
