@@ -25,6 +25,11 @@ class HintIn(BaseModel):
     index: int
 
 
+class ReviewIn(BaseModel):
+    card: str
+    choice: int
+
+
 def _call(fn, *args):
     try:
         return fn(*args)
@@ -55,6 +60,11 @@ def puzzle(mid: str, body: PuzzleIn):
 @app.post("/api/missions/{mid}/hint")
 def hint(mid: str, body: HintIn):
     return _call(game.buy_hint, mid, body.index)
+
+
+@app.post("/api/review/answer")
+def review_answer(body: ReviewIn):
+    return _call(game.review_answer, body.card, body.choice)
 
 
 @app.post("/api/reset")

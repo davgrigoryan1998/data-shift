@@ -3,6 +3,10 @@ fastapi>=0.115
 uvicorn>=0.30
 psycopg[binary]>=3.2
 
-# Your own generator scripts (Level 1)
+# Your own scripts (Level 1: the generator)
 faker>=30
 python-dotenv>=1.0
+
+# Files and the data lake (Level 2): the game's checks use them too
+duckdb>=1.1
+pyarrow>=17

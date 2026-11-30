@@ -120,14 +120,16 @@ LEVEL = {
                 You're building a **source system**: the kind of database an app writes to. At a real company you'd read from the app's database. Here you have your own, so you can learn safely.
 
                 Work in **VS Code** and your **terminal**. When the database is running, connect to it from **DBeaver** with the same settings from your `.env` file.
+
+                **Plan B (PostgreSQL installed on Windows, no Docker):** skip the compose file and `docker compose`. In DBeaver, connect as `postgres` with the password from the installer, then run `CREATE DATABASE playline;`. Put the same user, password and `POSTGRES_DB=playline` in `.env`.
             """),
             "objectives": [
-                "Create `docker-compose.yml` in the project folder. It runs the `postgres:16` image, publishes port 5432, reads settings from `.env` (`env_file: .env`) and saves data in a **named volume** mounted at `/var/lib/postgresql/data`.",
+                "Create `docker-compose.yml` in the project folder. It runs the `postgres:16` image, publishes port 5432, reads settings from `.env` (`env_file: .env`) and saves data in a **named volume** mounted at `/var/lib/postgresql/data`. *(Plan B: skip this.)*",
                 "Create `.env` in the project folder with `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB`. Add `POSTGRES_PORT` too if port 5432 is already in use. Choose a real password.",
                 "Check that Git ignores `.env`. This project's `.gitignore` already lists it. Run `git status`: `.env` must **not** appear.",
-                "Start the database with `docker compose up -d` and watch the logs with `docker compose logs -f`.",
+                "Start the database with `docker compose up -d` and watch the logs with `docker compose logs -f`. *(Plan B: the Windows service is already running.)*",
                 "Connect in **DBeaver**: New connection → PostgreSQL → host `localhost`, plus your port, database, user and password.",
-                "In `notes/1.2-database.md`, write 2–3 sentences: why run Postgres in a container instead of installing it on Windows? What would you lose without the volume?",
+                "In `notes/1.2-database.md`, write 2–3 sentences: why run Postgres in a container instead of installing it on Windows? What would you lose without the volume? *(Plan B: what would a container give you that your Windows install doesn't?)*",
             ],
             "check": checks.setup_database,
             "hints": [

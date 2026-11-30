@@ -4,7 +4,9 @@ Learn data engineering by playing a game about your first data job.
 
 You join **Playline**, a young online sportsbook and casino, as a data intern. Your colleagues send you real tasks: set up a database, generate realistic data, fix a broken revenue report, solve an incident. Each level is a new stage of the company, and your job title grows from *Data Intern* to *Head of Data*.
 
-The game gives you the tasks and checks your work. **You do the work in real tools on your own computer**: VS Code, the terminal, Docker, Postgres and DBeaver, and later dbt, Airflow and a cloud warehouse. When you press **Run checks**, the game looks at your real files and your real database.
+The game gives you the tasks and checks your work. **You do the work in real tools on your own computer**: VS Code, the terminal, Docker, Postgres, DBeaver and DuckDB, and later dbt, Airflow and a cloud warehouse. When you press **Run checks**, the game looks at your real files and your real database.
+
+**No Docker on your computer?** Docker on Windows needs WSL 2, which doesn't install everywhere. Install PostgreSQL for Windows instead (task 0.2 explains how). Every task until Level 6 works with it.
 
 The lessons follow *Fundamentals of Data Engineering* (Reis & Housley).
 
@@ -42,14 +44,22 @@ python -m datashift
 - **Stars** (1–3) are your review score for each task. Hints and mistakes cost stars.
 - **Coffee ☕** buys hints: "ask a senior".
 
+## Daily review
+
+Every finished task unlocks a few **review cards**: short new questions about its ideas. The game uses spaced repetition: a card you know comes back after 3, 7, 14 and 30 days, and a card you miss comes back tomorrow. Up to 10 cards a day, about five minutes.
+
+- Finishing your review keeps your **🔥 streak** going and earns coffee (one extra for a perfect review). Days with nothing due don't break the streak.
+- Each right answer is worth XP, so remembering counts, not just showing up.
+- Cards marked **🎤** are typical junior data engineer interview questions. The Career page shows how many you know well.
+
 ## Roadmap
 
 | Level | Name | Topic | Status |
 |---|---|---|---|
 | 0 | Onboarding | What a data engineer does, your tools | playable |
 | 1 | The First Database | Source systems, Postgres, SQL | playable |
-| 2 | Storage and File Formats | CSV, JSON, Parquet, partitions | coming soon |
-| 3 | Moving Data | Batch ingestion, incremental loads, idempotency | coming soon |
+| 2 | Storage and File Formats | CSV, JSON, Parquet, partitions, DuckDB, idempotency | playable |
+| 3 | Moving Data | Batch ingestion, incremental loads, CDC | coming soon |
 | 4 | The Data Warehouse | Cloud warehouse, advanced SQL, query cost | coming soon |
 | 5 | Data Modeling with dbt | Staging, tests, star schema, history | coming soon |
 | 6 | Automation with Airflow | Scheduling, dependencies, retries | coming soon |
@@ -62,8 +72,11 @@ python -m datashift
 data-shift/
 ├── datashift/    the game: local server, checks, content, web app
 ├── generator/    YOUR data generator (Level 1)
+├── pipelines/    YOUR export and cleaning scripts (Level 2+)
 ├── sql/          YOUR SQL queries, checked by the game
 ├── notes/        YOUR notes for each task
+├── inbox/        files that partners send to Playline (input for some tasks)
+├── data/         YOUR data lake and other data files (never committed)
 ├── .env          YOUR database settings (never committed)
 └── .datashift/   your saved progress (never committed)
 ```

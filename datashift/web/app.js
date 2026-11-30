@@ -160,8 +160,13 @@
       h("p", { class: "me-next" }, r.next ? (r.next.xp - p.xp) + " XP to " + r.next.name : "Top of the ladder"),
       h("div", { class: "me-stats" },
         h("span", { title: "Coffee: spend it to ask a senior for a hint" }, "☕ " + p.coffee),
+        h("span", { title: "Daily review streak" }, "🔥 " + G.review.streak),
         h("span", { title: "Stars from task reviews" }, "★ " + p.stars + "/" + p.max_stars),
         h("span", { title: "Tasks done" }, "✓ " + p.missions_done + "/" + p.missions_total)));
+    const due = G.review.queue.length;
+    const count = $("#review-count");
+    count.textContent = due ? String(due) : "";
+    count.hidden = !due;
   }
 
   // ------------------------------------------------------------ chat
@@ -235,6 +240,8 @@
     } else {
       v.append(h("div", { class: "card empty-state" }, h("p", null, "🎉 You finished every task that's available. New levels are coming soon.")));
     }
+    const cta = reviewCta();
+    if (cta) v.append(cta);
     const list = h("ol", { class: "levels" });
     for (const l of G.levels) {
       const done = l.missions.filter((m) => m.status === "done").length;
@@ -527,6 +534,141 @@
     return p;
   }
 
+  // ------------------------------------------------------------ daily review
+  const rv = { order: {}, last: null };
+  const BOX_LABELS = ["New", "1 day", "3 days", "7 days", "14 days", "30 days"];
+
+  function shuffled(cid, n) {
+    if (!rv.order[cid]) {
+      const a = Array.from({ length: n }, (_, i) => i);
+      for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+      rv.order[cid] = a;
+    }
+    return rv.order[cid];
+  }
+
+  function fmtDate(iso) {
+    const d = new Date(iso + "T12:00:00");
+    const days = Math.round((d - new Date(new Date().toDateString() + " 12:00:00")) / 86400000);
+    if (days <= 0) return "today";
+    if (days === 1) return "tomorrow";
+    return "in " + days + " days (" + d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) + ")";
+  }
+
+  function showReviewDone(res) {
+    const s = res.session;
+    const parts = [
+      h("div", { class: "reward-icon", "aria-hidden": "true" }, "🔥"),
+      h("p", { class: "eyebrow" }, "Daily review done"),
+      h("h2", { class: "reward-title" }, s.streak + "-day streak"),
+      h("p", { class: "muted" }, s.right + " right, " + s.wrong + " to practise again tomorrow."),
+      h("div", { class: "gains" },
+        h("span", { class: "gain xp" }, "+" + s.xp + " XP"),
+        h("span", { class: "gain coffee" }, "+" + s.coffee + " ☕")),
+    ];
+    if (s.wrong === 0) parts.push(h("p", { class: "small muted" }, "Perfect review: one extra coffee for you."));
+    if (res.rank_up) parts.push(h("div", { class: "promo" }, h("strong", null, "Promotion! 🎊"), h("span", null, "You're now a " + res.rank_up + ".")));
+    const extras = (res.achievements || []).map((a) => h("li", null, "🏆 Badge: " + a.name + " · " + a.desc));
+    if (extras.length) parts.push(h("ul", { class: "reward-extras" }, extras));
+    parts.push(h("div", { class: "modal-actions" },
+      h("button", { class: "btn primary", type: "button", onclick: () => { closeModal(); location.hash = "#/roadmap"; } }, "Back to work →")));
+    openModal(parts);
+  }
+
+  function reviewCardEl(card, answered) {
+    const order = shuffled(card.id, card.options.length);
+    const res = answered && answered.res;
+    const box = h("div", { class: "card review-card" + (res ? (res.correct ? " is-right" : " is-wrong") : "") });
+    box.append(h("div", { class: "review-meta" },
+      card.interview ? h("span", { class: "pill t-sql" }, "🎤 Interview question") : null,
+      h("span", { class: "muted small" }, "From task " + card.mission + " · " + card.mission_title)));
+    box.append(h("p", { class: "q-text" }, mdInline(card.q)));
+    const opts = h("div", { class: "options" });
+    order.forEach((oi, pos) => {
+      let cls = "option";
+      if (res) {
+        if (oi === res.answer) cls += " correct";
+        else if (oi === answered.choice) cls += " wrong";
+      }
+      opts.append(h("button", {
+        class: cls, type: "button", disabled: !!res || ui.busy || null,
+        onclick: () => act(async () => {
+          const r = await api("/api/review/answer", { card: card.id, choice: oi });
+          rv.last = { card, choice: oi, res: r };
+          return r;
+        }),
+      }, h("span", { class: "opt-key" }, "ABCDEF"[pos]), mdInline(card.options[oi])));
+    });
+    box.append(opts);
+    if (res) {
+      box.append(h("p", { class: res.correct ? "explain" : "nudge" },
+        res.correct ? "✓ Right! +" + res.xp + " XP. " : "✕ Not quite. ", mdInline(res.explain)));
+      box.append(h("p", { class: "muted small" }, res.correct
+        ? "This card moves up to box " + res.box + ". You'll see it again in " + res.next_days + " days."
+        : "Back to box 1: you'll see it again tomorrow. Mistakes are how memory gets stronger."));
+      const finish = !!res.session;
+      box.append(h("div", { class: "row-actions" },
+        h("button", { class: "btn primary big", type: "button", "data-autofocus": "1", onclick: () => {
+          rv.last = null;
+          if (finish) showReviewDone(res);
+          render();
+        } }, finish ? "Finish review" : "Next card →")));
+    }
+    return box;
+  }
+
+  function viewReview() {
+    const R = G.review;
+    const v = h("div", { class: "view" });
+    v.append(h("header", { class: "page-head" },
+      h("p", { class: "eyebrow" }, "Spaced repetition · up to " + R.per_day + " cards a day"),
+      h("h1", null, "Daily review"),
+      h("p", { class: "lede" }, "Short questions about what you've already learned. Cards you know come back less and less often. Cards you miss come back tomorrow. A few minutes a day is how ideas stay in your head, and how you get ready for interviews.")));
+
+    v.append(h("section", { class: "review-stats" },
+      h("div", { class: "card stat" }, h("span", { class: "stat-num" }, "🔥 " + R.streak), h("span", { class: "stat-label" }, "day streak · best " + R.best)),
+      h("div", { class: "card stat" }, h("span", { class: "stat-num" }, R.mastered + "/" + R.unlocked), h("span", { class: "stat-label" }, "cards mastered")),
+      h("div", { class: "card stat" }, h("span", { class: "stat-num" }, "🎤 " + R.interview_ready + "/" + R.interview_total), h("span", { class: "stat-label" }, "interview questions you know well")),
+      h("div", { class: "card stat" }, h("span", { class: "stat-num" }, R.unlocked + "/" + R.total), h("span", { class: "stat-label" }, "cards unlocked"))));
+
+    if (rv.last) {
+      v.append(reviewCardEl(rv.last.card, rv.last));
+    } else if (R.queue.length) {
+      const done = R.today.right + R.today.wrong;
+      v.append(h("div", { class: "review-progress" },
+        h("span", { class: "muted small" }, "Card " + (done + 1) + " of " + (done + R.queue.length) + " today"),
+        h("span", { class: "bar" }, h("span", { style: "width:" + Math.round(done / (done + R.queue.length) * 100) + "%" }))));
+      v.append(reviewCardEl(R.queue[0], null));
+    } else if (!R.unlocked) {
+      v.append(h("div", { class: "card empty-state" }, h("p", null, "Your first cards unlock when you finish a task. Start with ", h("a", { href: "#/roadmap" }, "the roadmap"), ".")));
+    } else {
+      v.append(h("div", { class: "card review-done" },
+        h("p", { class: "reward-icon", "aria-hidden": "true" }, R.done_today ? "✅" : "🌙"),
+        h("h2", null, R.done_today ? "You're done for today" : "Nothing to review today"),
+        h("p", { class: "muted" }, (R.done_today ? R.today.right + " right, " + R.today.wrong + " to practise again. " : "") +
+          (R.next_due ? "Next cards: " + fmtDate(R.next_due) + "." : "Finish more tasks to unlock new cards.")),
+        h("a", { class: "btn", href: "#/roadmap" }, "Back to work →")));
+    }
+
+    v.append(h("section", { class: "card" }, h("h2", { class: "card-title" }, "Your memory boxes"),
+      h("p", { class: "muted small" }, "Every right answer moves a card one box to the right, so you see it less often. A wrong answer sends it back to the first box."),
+      h("div", { class: "boxes" }, R.boxes.map((n, i) => h("div", { class: "mbox" + (i >= 4 ? " mastered" : "") },
+        h("span", { class: "mbox-n" }, String(n)), h("span", { class: "mbox-l" }, BOX_LABELS[i]))))));
+    return v;
+  }
+
+  function reviewCta() {
+    const R = G.review;
+    if (!R.unlocked) return null;
+    const due = R.queue.length;
+    return h("a", { class: "card review-cta" + (due ? " due" : ""), href: "#/review" },
+      h("span", { class: "next-icon", "aria-hidden": "true" }, due ? "🧠" : "✅"),
+      h("span", { class: "next-text" },
+        h("span", { class: "eyebrow" }, "Daily review" + (R.streak ? " · 🔥 " + R.streak + "-day streak" : "")),
+        h("span", { class: "cta-title" }, due ? due + " card" + (due > 1 ? "s" : "") + " to review (about " + Math.max(1, Math.round(due * 0.4)) + " min)" : "Done for today. See you tomorrow!")),
+      due ? h("span", { class: "btn" }, "Review →") : null);
+  }
+
   // ------------------------------------------------------------ knowledge base / career
   function viewWiki() {
     const open = G.codex.filter((c) => c.text);
@@ -552,6 +694,11 @@
       h("section", { class: "card" }, h("h2", { class: "card-title" }, "Career ladder"),
         h("ol", { class: "ladder" }, p.ranks.map((r) => h("li", { class: p.rank.name === r.name ? "current" : p.xp >= r.xp ? "reached" : "" },
           h("span", null, r.name), h("span", { class: "muted small" }, r.xp + " XP"))))),
+      h("section", { class: "card" }, h("h2", { class: "card-title" }, "Interview readiness"),
+        h("p", { class: "muted small" }, "Review cards marked 🎤 are typical questions from junior data engineer interviews. A card counts as known once it's in box 3 or higher in your ", h("a", { href: "#/review" }, "daily review"), "."),
+        h("div", { class: "ready-row" },
+          h("span", { class: "bar" }, h("span", { style: "width:" + Math.round(G.review.interview_ready / Math.max(1, G.review.interview_total) * 100) + "%" })),
+          h("span", { class: "small" }, G.review.interview_ready + " of " + G.review.interview_total + " known"))),
       h("section", { class: "card" }, h("h2", { class: "card-title" }, "Skills"),
         h("ul", { class: "skills" }, Object.entries(p.skills).map(([k, v]) =>
           h("li", null, h("span", null, k), h("span", { class: "bar" }, h("span", { style: "width:" + Math.round(v / maxSkill * 100) + "%" })), h("span", { class: "muted small" }, v + " XP"))))),
@@ -565,6 +712,7 @@
           if (!confirm("Delete all your progress and start again?")) return;
           await api("/api/reset", {});
           Object.keys(localStorage).filter((k) => k.startsWith("pl-seen-")).forEach((k) => localStorage.removeItem(k));
+          rv.last = null;
           location.hash = "#/roadmap";
           refresh();
         } }, "Reset progress"))));
@@ -587,6 +735,7 @@
     if (r.view === "level") v = viewLevel(r.arg);
     else if (r.view === "task") v = viewTask(r.arg);
     else if (r.view === "wiki") v = viewWiki();
+    else if (r.view === "review") v = viewReview();
     else if (r.view === "career") v = viewCareer();
     else v = viewRoadmap();
     if (location.hash !== renderedRoute) { v.classList.add("enter"); renderedRoute = location.hash; }

@@ -1,0 +1,553 @@
+from ..checks import level2 as checks
+from ._md import md
+
+LEVEL = {
+    "id": 2,
+    "name": "Storage and File Formats",
+    "topic": "CSV, JSON, Parquet, partitions, DuckDB",
+    "book": "Fundamentals of Data Engineering, Ch. 6 and Appendix A",
+    "stage": "Playline grows: 40 people · 20,000 players",
+    "blurb": "Analysts want a year of bets, fast, without slowing down the app. Build Playline's first data lake from files, learn why formats matter, and clean a messy feed from a new partner.",
+    "missions": [
+        # ------------------------------------------------------------------ 2.1
+        {
+            "id": "2.1",
+            "type": "lore",
+            "title": "Rows, columns and files",
+            "skill": "Storage",
+            "xp": 40,
+            "coffee": 2,
+            "story": [
+                ("system", "Monday, 10:00 · #data-team"),
+                ("sam", "Hey team. The app was slow again last night. Someone ran a report that read every bet we've ever had 😩"),
+                ("lena", "That's our cue. Analysts need their own copy of the data, stored in a way that's made for big questions. Today: files, formats, and our first **data lake**."),
+            ],
+            "body": md("""
+                ## Rows or columns?
+
+                The app's database stores data **row by row**: all nine columns of one bet sit together on disk. That's perfect for "save this bet" or "get bet 81122".
+
+                Analytics is different. "Total stake per month" needs only two columns, `placed_at` and `stake`, but from *every* bet. A row store reads all nine columns to use two. A **columnar** format stores each column together, so a query reads only the columns it needs.
+
+                ## Three formats you'll meet every week
+
+                | | CSV | JSON Lines | Parquet |
+                |---|---|---|---|
+                | What it is | Text. One row per line, commas between values | Text. One JSON object per line | Binary. Stored by column, with a schema |
+                | Types | None, everything is text | A few: numbers, strings, true/false. No dates | Real types: integers, decimals, timestamps |
+                | Nested data | No | Yes | Yes |
+                | Size | Big | Biggest (field names repeat on every line) | Small (compressed) |
+                | Opens in Excel | Yes | No | No |
+                | Best for | Sharing with people and old tools | APIs and events | Analytics and long-term storage |
+
+                CSV looks simple, but it breaks in many ways: a comma inside a name, a line break inside a comment, a strange encoding, a decimal comma ("1,50" in Germany), a date like 03/04/2026 (March or April?).
+
+                **Avro** is one more you'll hear about: binary and row-based, with a schema. It's common in streaming systems such as Kafka, where records are written one at a time.
+
+                ## Why Parquet is small and fast
+
+                - **Columns compress well.** A `status` column is just `won, lost, lost, won…`. Parquet stores each distinct value once (*dictionary encoding*) and repeats as "lost × 7" (*run-length encoding*).
+                - **Statistics.** A file is split into *row groups*, and each one stores the min and max of every column. A query for November skips row groups whose newest `placed_at` is in October, without reading them.
+                - **The schema travels with the file.** The reader knows `stake` is decimal(10,2) and `placed_at` is a UTC timestamp. Nobody has to guess.
+
+                ## Data lakes and object storage
+
+                In the cloud, files live in **object storage** (Amazon S3, Google Cloud Storage, Azure Blob Storage): cheap, almost unlimited and very durable. Objects are written once and replaced as a whole, never edited in place. A collection of Parquet files in object storage is a **data lake**. Engines such as DuckDB, Spark and cloud warehouses query the files directly.
+
+                **Storage and compute are separate**: you pay for storage all the time, and for compute only while a query runs. On your laptop, the folder `data/lake/` plays the part of object storage.
+
+                ## Partitions
+
+                If most questions are about one month, store each month in its own folder:
+
+                ```
+                data/lake/bets/placed_month=2026-10/data_0.parquet
+                data/lake/bets/placed_month=2026-11/data_0.parquet
+                ```
+
+                Folder names like `key=value` are called **Hive-style partitions**. A query with `WHERE placed_month = '2026-11'` reads one folder and skips the rest. This is *partition pruning*.
+
+                Choose the partition column with care: one that queries filter on, with a sensible number of values. Partitioning by `bet_id` would create millions of tiny files, and tiny files are slow, because every file must be opened and has its own metadata.
+            """),
+            "quiz": [
+                {"id": "q1", "q": "Priya needs total stake per month over 100 million bets. The table has nine columns. Which storage reads the least data?",
+                 "options": ["A CSV file, because it's simple text", "The app's row-based database", "Parquet, because it reads only the `placed_at` and `stake` columns", "JSON Lines, because it's flexible"],
+                 "answer": 2,
+                 "explain": "A columnar format reads only the columns the query uses. Here that's two out of nine, and those two are compressed too.",
+                 "nudge": "How many of the nine columns does the question really need?"},
+                {"id": "q2", "q": "Maya opens a CSV export in Excel and some stakes look 100 times too big. The same file looks fine on Priya's laptop. What's the most likely reason?",
+                 "options": ["The file is broken", "CSV has no types, so Excel guesses, and its guess depends on the computer's language settings (decimal point or comma)", "Excel can't open big files", "Parquet would have the same problem"],
+                 "answer": 1,
+                 "explain": "In a CSV everything is text, so the reader decides what \"1.50\" means. With German or Russian settings, the dot isn't a decimal separator. Typed formats like Parquet don't have this problem.",
+                 "nudge": "Same file, different computers."},
+                {"id": "q3", "q": "The lake is partitioned by `placed_month`. A query asks for bets with `placed_month = '2026-11'`. What does the engine read?",
+                 "options": ["Every file, then it filters", "Only the files in the placed_month=2026-11 folder", "Only the first file", "Nothing, partitions are just for humans"],
+                 "answer": 1,
+                 "explain": "That's partition pruning: the folder name tells the engine which files can contain matching rows, so it skips all the others.",
+                 "nudge": "What does the folder name tell the engine?"},
+                {"id": "q4", "q": "You have a billion bets. Which partition column is the worst choice?",
+                 "options": ["placed_month", "placed_date", "country (8 values)", "bet_id"],
+                 "answer": 3,
+                 "explain": "A billion different values means a billion folders with tiny files. Partition by something queries filter on, with a sensible number of values.",
+                 "nudge": "How many folders would you get?"},
+                {"id": "q5", "q": "Why is a Parquet file usually much smaller than the same data as CSV?",
+                 "options": ["Parquet removes the rows you don't need", "Values from one column are stored together, and similar values compress very well", "Parquet rounds the numbers", "CSV files store everything twice"],
+                 "answer": 1,
+                 "explain": "Column by column, the data is very repetitive (statuses, countries, dates close together), so dictionary and run-length encoding make it tiny. No data is lost.",
+                 "nudge": "Think about what a single column of status values looks like."},
+            ],
+            "hints": [],
+            "codex": {"title": "Rows, columns and formats", "text": md("""
+                **Row storage** (OLTP databases): all columns of a row together. Great for single records. **Columnar storage** (Parquet, warehouses): each column together. Great for scanning a few columns of many rows.
+
+                **CSV**: text, no types, opens everywhere, breaks easily. **JSON Lines**: one object per line, nested, the format of events and APIs. **Parquet**: columnar, typed, compressed, with min/max statistics. **Avro**: binary rows with a schema, common in streaming.
+
+                **Object storage** (S3, GCS, Azure Blob) holds the files of a **data lake**. Storage and compute are separate.
+            """)},
+            "debrief": [("lena", "Good. Now let's make some real files and see the difference with our own eyes.")],
+        },
+        # ------------------------------------------------------------------ 2.2
+        {
+            "id": "2.2",
+            "type": "field",
+            "title": "Export the bets",
+            "skill": "Storage",
+            "xp": 80,
+            "coffee": 3,
+            "story": [
+                ("priya", "Hi! I'm Priya, Playline's new data analyst 👋 I want to analyze a year of bets in Python, but Sam says I'm not allowed to touch his database."),
+                ("sam", "Please don't. One export a night, that's all I ask 🙏"),
+                ("lena", "Let's write that export. Give Priya the same bets in two formats, CSV and Parquet, and then we compare them."),
+            ],
+            "body": md("""
+                You'll use two real tools that come with this game (they're in `requirements.txt`):
+
+                - **DuckDB**: a small analytics database that runs inside Python. No server, no setup. It can read straight from Postgres and write Parquet with one SQL statement.
+                - **pyarrow**: the standard Python library for Parquet and Arrow tables.
+
+                Use either one, or both. If you run your scripts with your own virtual environment, install them there: `python -m pip install duckdb pyarrow`
+
+                **The CSV rules**
+
+                - A header row with the nine bet columns, commas between values, UTF-8.
+                - Timestamps in ISO 8601 **with a time zone**, for example `2026-11-03T18:42:10+00:00`.
+                - NULL is an empty value (so only open bets have an empty `settled_at`).
+
+                **The Parquet rules**
+
+                - The same nine columns, with real types: integers for ids, **decimal(10,2)** for money (never float), and **timestamps with a time zone** (UTC).
+            """),
+            "objectives": [
+                "Write `pipelines/export_bets.py`. It reads **all bets** from Postgres (settings from `.env`, as always) and writes `data/lake/raw/bets.csv` and `data/lake/raw/bets.parquet`. The script creates the folders if they don't exist.",
+                "Open the CSV in VS Code and look at the first lines. Does it follow the rules?",
+                "Look at the Parquet schema: `python -c \"import pyarrow.parquet as pq; print(pq.read_schema('data/lake/raw/bets.parquet'))\"`",
+                "In `notes/2.2-formats.md`, write down both file sizes and explain in your own words why they're so different (at least 25 words).",
+                "`data/` is in `.gitignore`. Data files don't belong in Git, only the code that makes them.",
+            ],
+            "check": checks.export_files,
+            "hints": [
+                {"cost": 1, "text": "DuckDB can read your Postgres tables directly:\n\n```python\nimport os\nimport duckdb\nfrom dotenv import load_dotenv\n\nload_dotenv()\ncon = duckdb.connect()\ncon.execute(\"SET TimeZone = 'UTC'\")\ncon.execute(\"INSTALL postgres; LOAD postgres;\")\ndsn = (f\"host=localhost port={os.getenv('POSTGRES_PORT', '5432')} dbname={os.environ['POSTGRES_DB']} \"\n       f\"user={os.environ['POSTGRES_USER']} password={os.environ['POSTGRES_PASSWORD']}\")\ncon.execute(f\"ATTACH '{dsn}' AS pg (TYPE postgres, READ_ONLY)\")\nprint(con.sql(\"SELECT count(*) FROM pg.public.bets\"))\n```"},
+                {"cost": 1, "text": "DuckDB writes files with `COPY`:\n\n```sql\nCOPY (SELECT * FROM pg.public.bets ORDER BY bet_id)\n  TO 'data/lake/raw/bets.parquet' (FORMAT parquet);\nCOPY (SELECT * FROM pg.public.bets ORDER BY bet_id)\n  TO 'data/lake/raw/bets.csv' (HEADER, TIMESTAMPFORMAT '%Y-%m-%dT%H:%M:%S%z');\n```\n\nSet `TimeZone` to UTC first, or the times are written in your laptop's time zone."},
+                {"cost": 2, "text": "With psycopg + pyarrow instead, give pyarrow the types yourself:\n\n```python\nimport pyarrow as pa, pyarrow.parquet as pq\nschema = pa.schema([\n    (\"bet_id\", pa.int64()), (\"player_id\", pa.int64()), (\"game_id\", pa.int64()),\n    (\"stake\", pa.decimal128(10, 2)), (\"payout\", pa.decimal128(10, 2)), (\"status\", pa.string()),\n    (\"placed_at\", pa.timestamp(\"us\", tz=\"UTC\")), (\"settled_at\", pa.timestamp(\"us\", tz=\"UTC\")),\n    (\"updated_at\", pa.timestamp(\"us\", tz=\"UTC\")),\n])\ntable = pa.Table.from_pylist([dict(zip(schema.names, r)) for r in rows], schema=schema)\npq.write_table(table, \"data/lake/raw/bets.parquet\")\n```\n\nFor the CSV, Python's `csv` module and `value.isoformat()` do the job."},
+            ],
+            "codex": {"title": "Exporting data safely", "text": md("""
+                Read from the source **once** and give people files, so their questions never slow down the app.
+
+                **CSV for people**: header, UTF-8, ISO 8601 times with a time zone, empty for NULL. **Parquet for machines**: real types (decimal money, UTC timestamps), compressed, often 3–10× smaller.
+
+                **DuckDB** runs inside your script, reads Postgres, CSV, JSON and Parquet, and writes files with `COPY … TO`.
+            """)},
+            "debrief": [("priya", "The Parquet file loads in a second, and every type is already right. I'm never going back to CSV 😍")],
+        },
+        # ------------------------------------------------------------------ 2.3
+        {
+            "id": "2.3",
+            "type": "field",
+            "title": "Partition the lake",
+            "skill": "Storage",
+            "xp": 90,
+            "coffee": 4,
+            "story": [
+                ("priya", "One more thing… Most of my questions are about one month. But every query reads the whole year."),
+                ("lena", "Then let's partition. One folder per month. And think ahead: in a year, this table will be ten times bigger."),
+            ],
+            "body": md("""
+                Write the bets again, this time as a partitioned dataset:
+
+                ```
+                data/lake/bets/
+                ├── placed_month=2025-12/data_0.parquet
+                ├── placed_month=2026-01/data_0.parquet
+                └── …
+                ```
+
+                **Rules**
+
+                - Folder names are Hive-style: `placed_month=YYYY-MM`, the month of `placed_at` **in UTC**.
+                - Every bet is in exactly one folder, and it's the right one.
+                - One file (or a few) per month, not thousands.
+                - The columns inside the files stay the same as in task 2.2. Most tools leave the partition column out of the files, because the folder name already holds it. That's fine.
+
+                **Two good ways to do it**
+
+                - DuckDB: `COPY (…) TO 'data/lake/bets' (FORMAT parquet, PARTITION_BY (placed_month))`
+                - pyarrow: `pq.write_to_dataset(table, 'data/lake/bets', partition_cols=['placed_month'])`
+            """),
+            "objectives": [
+                "Write `pipelines/partition_bets.py`. It reads the bets (from Postgres, or from your `data/lake/raw/bets.parquet`) and writes the partitioned lake to `data/lake/bets/`.",
+                "Run it, and look at the folders in Explorer or VS Code.",
+                "See pruning with your own eyes. In DuckDB, run `EXPLAIN ANALYZE SELECT count(*) FROM read_parquet('data/lake/bets/*/*.parquet', hive_partitioning = true) WHERE placed_month = '2026-10';` and the same query without `WHERE`. How many files does each one read?",
+                "Press **Run checks**. The game compares every month in your lake with the database.",
+            ],
+            "check": checks.partitioned,
+            "hints": [
+                {"cost": 1, "text": "Bets on the edge of a month are in the wrong folder? Your month was calculated in your laptop's time zone. A bet at 00:30 on 1 November in Tallinn is still October in UTC. In DuckDB, run `SET TimeZone = 'UTC'` first. In Python, convert with `.astimezone(timezone.utc)`."},
+                {"cost": 1, "text": "DuckDB complains that the folder already exists? Look up the `OVERWRITE` and `OVERWRITE_OR_IGNORE` options of `COPY`. Think carefully about what each one does with the files from the last run. You'll need that soon…"},
+                {"cost": 2, "text": "A full DuckDB version:\n\n```sql\nSET TimeZone = 'UTC';\nCOPY (\n  SELECT *, strftime(placed_at, '%Y-%m') AS placed_month\n  FROM read_parquet('data/lake/raw/bets.parquet')\n) TO 'data/lake/bets' (FORMAT parquet, PARTITION_BY (placed_month), OVERWRITE);\n```"},
+            ],
+            "codex": {"title": "Data lakes and partitions", "text": md("""
+                A **data lake** is a collection of files (usually Parquet) in object storage, queried in place.
+
+                **Hive-style partitions**: folders named `key=value`. Filters on the key skip whole folders (**partition pruning**).
+
+                A good partition key: often filtered on, not too many values. Thousands of **tiny files** make every query slow. Use UTC for time-based keys.
+            """)},
+            "debrief": [("priya", "November loads in 0.1 seconds now. It's like magic ✨"), ("lena", "Not magic. Partition pruning 😉")],
+        },
+        # ------------------------------------------------------------------ 2.4
+        {
+            "id": "2.4",
+            "type": "sql",
+            "title": "Query the lake",
+            "skill": "SQL",
+            "xp": 80,
+            "coffee": 3,
+            "story": [
+                ("maya", "Priya tells me I can get my numbers now without bothering Sam's database. Wonderful."),
+                ("maya", "I need **GGR, settled bets and the margin for every month**. And yes, I'll compare them with the database."),
+            ],
+            "body": md("""
+                Answer Maya's question with **DuckDB**, reading your partitioned lake, not Postgres.
+
+                | column | meaning |
+                |---|---|
+                | month | `'YYYY-MM'` as text, the UTC month of `placed_at` |
+                | ggr | stakes − payouts of settled (won or lost) bets, rounded to 2 decimals |
+                | settled_bets | the number of settled bets |
+                | margin_pct | 100 × ggr ÷ the stakes of settled bets, rounded to 2 decimals |
+
+                Sorted by month, oldest first. The game runs your file in DuckDB from the project folder, answers the same question from Postgres, and compares. **The lake must agree with the source.**
+
+                **Three ways to run DuckDB**
+
+                - **DuckDB CLI**: install it with `winget install DuckDB.cli`, open a terminal in the project folder, type `duckdb`, then `.read sql/2.4_lake_monthly.sql`
+                - **DBeaver**: New connection → DuckDB → path `:memory:`. Relative paths start from DBeaver's own folder, so run `SET file_search_path = 'C:/path/to/data-shift';` first (with your real path).
+                - **Python**: `python -c "import duckdb; print(duckdb.sql(open('sql/2.4_lake_monthly.sql').read()))"`
+            """),
+            "objectives": [
+                "Read the lake with `read_parquet('data/lake/bets/*/*.parquet', hive_partitioning = true)`.",
+                "Save your query in `sql/2.4_lake_monthly.sql`, then press **Run checks**.",
+                "Bonus: time the same question on Postgres (in DBeaver) and on the lake (in DuckDB). Which one is faster on your laptop?",
+            ],
+            "sql": {"file": "sql/2.4_lake_monthly.sql", "columns": ["month", "ggr", "settled_bets", "margin_pct"]},
+            "check": checks.lake_monthly,
+            "hints": [
+                {"cost": 1, "text": "With `hive_partitioning = true`, the folder name becomes a column for free: you can select and group by `placed_month` directly."},
+                {"cost": 1, "text": "Filter first, then aggregate: `WHERE status IN ('won', 'lost')`. And `margin_pct = round(100 * sum(stake - payout) / sum(stake), 2)`."},
+            ],
+            "codex": {"title": "Querying files with DuckDB", "text": md("""
+                `SELECT … FROM read_parquet('data/lake/bets/*/*.parquet', hive_partitioning = true)` queries files like a table. The partition folders become columns.
+
+                DuckDB is an **in-process OLAP engine**: no server, columnar, very fast on one machine. Great for local pipelines, tests and exploring files.
+            """)},
+            "debrief": [("maya", "Same numbers as the database, to the cent, and Sam didn't even notice. Perfect.")],
+        },
+        # ------------------------------------------------------------------ 2.5
+        {
+            "id": "2.5",
+            "type": "lore",
+            "title": "JSON, schemas and messy partners",
+            "skill": "Ingestion",
+            "xp": 40,
+            "coffee": 2,
+            "story": [
+                ("daniel", "Good news: we signed a deal with **SpinForge**, a slot game studio. Their games go live on Playline next week 🎰"),
+                ("daniel", "Bad news: for responsible gaming, I need every round every player plays. SpinForge sends them as JSON files. Have a look. It's… creative."),
+            ],
+            "body": md("""
+                ## JSON Lines
+
+                One JSON object per line. It's easy to append to, easy to stream, and easy to split into pieces, so it's the usual way to send events between companies:
+
+                ```
+                {"round_id": "SF-001", "player": {"id": 1391}, "bet": {"amount": "0.60"}}
+                {"round_id": "SF-002", "player": {"id": 1512}, "bet": {"amount": "1.50"}}
+                ```
+
+                ## Nested data
+
+                Objects can sit inside objects. To make a table, you **flatten** them: `player.id` becomes a `player_id` column. Lists inside a record need *unnesting*: one row per element.
+
+                ## Schema on write, schema on read
+
+                A database checks every row when it's written (**schema on write**): a wrong type is rejected at once. Files in a lake accept anything. The reader decides what the data means (**schema on read**). That's flexible, but it means every reader must understand every version of the data.
+
+                ## Schemas change
+
+                Partners add fields, rename them, change types and change units. Good partners add a version number and announce changes. Not all partners are good partners. Your pipeline should:
+
+                - know every version it supports, and map each one to **one clean schema**;
+                - **fail loudly** on a version it doesn't know, instead of guessing.
+
+                ## At-least-once delivery
+
+                Most systems promise delivery **at least once**: if the receiver doesn't confirm quickly, the sender sends the same record again. So duplicates are normal, not a mistake. Remove them with a unique key (like `round_id`). "Exactly once" is very hard to build. Idempotent processing is the practical answer.
+
+                ## Time, money and test data
+
+                - **Time**: always store UTC. `14:01+01:00` and `13:01Z` are the same moment. Without the offset, nobody can know.
+                - **Money**: some systems send *minor units* (cents) as integers. `150` means €1.50. Integers avoid float problems, but you must know the unit.
+                - **Test data**: partners often send their own test records to production. Find the flag and remove them.
+            """),
+            "quiz": [
+                {"id": "q1", "q": "A JSON line says `\"ts\": \"2026-11-29T00:30:00+01:00\"`. When is that in UTC?",
+                 "options": ["2026-11-29 00:30", "2026-11-29 01:30", "2026-11-28 23:30", "You can't know"],
+                 "answer": 2,
+                 "explain": "+01:00 means the local clock is one hour ahead of UTC, so subtract one hour. Note that the date changes too: in UTC it's still the 28th.",
+                 "nudge": "+01:00 means the local clock is ahead of UTC."},
+                {"id": "q2", "q": "Your server answered slowly, so the provider sent the same round twice. What's the right reaction?",
+                 "options": ["Complain to the provider: duplicates are a bug", "It's normal with at-least-once delivery. Deduplicate by round_id", "Sum both rows, the money is real", "Delete the whole file"],
+                 "answer": 1,
+                 "explain": "Re-sending is how at-least-once delivery works. Your pipeline should expect it and keep one row per unique key.",
+                 "nudge": "What does \"at least once\" promise?"},
+                {"id": "q3", "q": "What does **schema on read** mean?",
+                 "options": ["The database rejects bad rows on insert", "Raw files are stored as they arrive, and types and meaning are applied when you read them", "Nobody can read the schema", "The schema is printed on every page"],
+                 "answer": 1,
+                 "explain": "In a lake, files are written as they come. The reader applies the schema. Flexible, but every reader must handle every version.",
+                 "nudge": "When is the schema applied: when writing, or when reading?"},
+                {"id": "q4", "q": "Version 2 of the feed sends `\"bet_cents\": 150`. What's the stake in your clean table, in euros?",
+                 "options": ["150.00", "15.00", "1.50", "0.15"],
+                 "answer": 2,
+                 "explain": "Cents are minor units: divide by 100. Always check the unit of a money field before you sum it.",
+                 "nudge": "100 cents = 1 euro."},
+                {"id": "q5", "q": "Tomorrow a record arrives with `\"schema_version\": 3`. Your pipeline only knows versions 1 and 2. What should it do?",
+                 "options": ["Guess, using version 2's rules", "Skip it silently", "Stop loudly (or move those records aside) and alert someone, instead of guessing", "Convert it to CSV"],
+                 "answer": 2,
+                 "explain": "Guessing loads wrong numbers quietly, which is the worst kind of bug. Failing loudly, or quarantining unknown records, keeps bad data out and tells a human.",
+                 "nudge": "Which is worse: a pipeline that stops, or numbers that are quietly wrong?"},
+            ],
+            "hints": [],
+            "codex": {"title": "JSON and changing schemas", "text": md("""
+                **JSON Lines**: one object per line, the usual format for events. **Flatten** nested objects into columns.
+
+                **Schema on write** (databases) rejects bad data early. **Schema on read** (lakes) leaves it to the reader.
+
+                Map every known version to one clean schema. **Fail loudly** on unknown versions. Delivery is usually **at least once**, so deduplicate by a unique key. Store times in **UTC**, and know your money's unit.
+            """)},
+            "debrief": [("daniel", "Great. Now you know what to look for. Here comes the real file…")],
+        },
+        # ------------------------------------------------------------------ 2.6
+        {
+            "id": "2.6",
+            "type": "field",
+            "title": "Clean the partner feed",
+            "skill": "Ingestion",
+            "xp": 100,
+            "coffee": 4,
+            "story": [
+                ("daniel", "This is yesterday's file from SpinForge: `inbox/spinforge_rounds_2026-11-29.jsonl`. I need one clean table. One row per real round, times in UTC, money in euros."),
+                ("lena", "Look at the file before you write any code. Really look. Count the versions, find the duplicates. Five minutes of reading saves an hour of debugging."),
+            ],
+            "body": md("""
+                **The clean table**: `data/lake/provider_rounds.parquet`
+
+                | column | type | rule |
+                |---|---|---|
+                | round_id | text | one row per round |
+                | played_at | timestamp, UTC | when the round was played |
+                | player_id | integer | |
+                | game_code | text | for example `dragon-gold` |
+                | stake | decimal(10,2) | in **euros** |
+                | win | decimal(10,2) | in **euros**, 0 for lost rounds |
+                | schema_version | integer | which format the record came in |
+
+                Only real rounds: SpinForge's own test rounds (`"test": true`) are not real money.
+
+                **Tools**: Python's `json` module (read the file line by line) plus pyarrow. Or DuckDB, which reads JSON Lines directly: `read_json('inbox/spinforge_rounds_2026-11-29.jsonl', union_by_name = true)` puts the fields from every version into one table.
+            """),
+            "objectives": [
+                "Explore first: open the file in VS Code (or DuckDB). How many formats are there? What changes between them, and when? Write what you find in `notes/2.6-feed.md` (at least 30 words).",
+                "Write `pipelines/clean_feed.py`. It reads the file, cleans it and writes `data/lake/provider_rounds.parquet`.",
+                "Press **Run checks**. The game compares your file with the correct answer, round by round.",
+            ],
+            "check": checks.clean_feed,
+            "hints": [
+                {"cost": 1, "text": "Search the file for `\"schema_version\":2`. What time is the first one? Put a version 1 line and a version 2 line next to each other and compare every field: names, nesting, units, time format."},
+                {"cost": 1, "text": "Time zones: in Python, `datetime.fromisoformat(ts.replace(\"Z\", \"+00:00\")).astimezone(timezone.utc)` handles both formats. In DuckDB, `CAST(ts AS TIMESTAMPTZ)` does it, after `SET TimeZone = 'UTC'`."},
+                {"cost": 2, "text": "The shape of a DuckDB solution:\n\n```sql\nSET TimeZone = 'UTC';\nCOPY (\n  SELECT round_id,\n         CAST(ts AS TIMESTAMPTZ) AS played_at,\n         coalesce(player.id, player_id) AS player_id,\n         coalesce(game.code, game_code) AS game_code,\n         … AS stake,   -- v1: bet.amount (text, euros) · v2: bet_cents\n         … AS win,     -- v1: win.amount, or NULL when lost · v2: win_cents\n         schema_version\n  FROM read_json('inbox/spinforge_rounds_2026-11-29.jsonl', union_by_name = true)\n  WHERE test IS NULL OR NOT test\n  QUALIFY row_number() OVER (PARTITION BY round_id) = 1\n) TO 'data/lake/provider_rounds.parquet' (FORMAT parquet);\n```"},
+            ],
+            "codex": {"title": "Cleaning a partner feed", "text": md("""
+                **Look before you code.** Count versions, compare fields, find duplicates and test records.
+
+                Then: map every version to one schema, **convert times to UTC**, **convert money to one unit** (and a decimal type), **remove test data**, and **deduplicate** by the unique key. Keep a `schema_version` column, so you can always tell where a row came from.
+            """)},
+            "debrief": [("daniel", "One clean row per round, in UTC, in euros. Now my team can actually see how long people play. Thank you, this really matters.")],
+        },
+        # ------------------------------------------------------------------ 2.7
+        {
+            "id": "2.7",
+            "type": "puzzle",
+            "title": "Pick the right format",
+            "skill": "Storage",
+            "xp": 50,
+            "coffee": 2,
+            "story": [
+                ("lena", "Everyone at Playline wants files now. Before we drown in them, let's agree on some rules."),
+                ("lena", "For each request: which format? And for big tables: which partition key? Get these right and future-you will thank you."),
+            ],
+            "body": "Click a card, then click where it belongs. Submit when every card is placed. Wrong cards go back to the pile.",
+            "puzzle": [
+                {"title": "Which format?",
+                 "categories": ["CSV", "JSON Lines", "Parquet", "Avro"],
+                 "items": [
+                     {"id": "a", "text": "Maya wants a monthly file she can open in Excel", "answer": "CSV",
+                      "explain": "People and spreadsheets read CSV. Just follow the rules: header, UTF-8, ISO dates."},
+                     {"id": "b", "text": "Five years of bets for analysts, who scan a few columns at a time", "answer": "Parquet",
+                      "explain": "Columnar, compressed and typed. Made for analytics."},
+                     {"id": "c", "text": "A partner sends game events with nested, changing fields over an API", "answer": "JSON Lines",
+                      "explain": "Flexible and nested, one event per line. You clean it into Parquet later."},
+                     {"id": "d", "text": "Small messages on a Kafka stream, one record at a time, with a strict schema", "answer": "Avro",
+                      "explain": "Avro is binary, row-based and schema-first, which is why streaming systems love it."},
+                     {"id": "e", "text": "The regulator asks for a plain-text list of self-excluded players", "answer": "CSV",
+                      "explain": "Plain text that any program can read. Exactly what CSV is for."},
+                     {"id": "f", "text": "The cleaned SpinForge rounds, kept for years and queried with DuckDB", "answer": "Parquet",
+                      "explain": "Once data is clean, store it in Parquet: smaller, faster, and the types travel with it."},
+                     {"id": "g", "text": "The app writes a log line for every login, with a different set of fields each time", "answer": "JSON Lines",
+                      "explain": "Changing fields per record, appended all the time: JSON Lines."},
+                 ]},
+                {"title": "Which partition key?",
+                 "categories": ["Good choice", "Too many tiny files", "Queries can't use it"],
+                 "items": [
+                     {"id": "h", "text": "`placed_month`, when almost every report is monthly", "answer": "Good choice",
+                      "explain": "Queries filter on it, and there are only 12 values a year."},
+                     {"id": "i", "text": "`placed_date`, for a nightly job that rewrites only yesterday", "answer": "Good choice",
+                      "explain": "365 folders a year is fine, and the nightly job touches just one of them."},
+                     {"id": "j", "text": "`bet_id`", "answer": "Too many tiny files",
+                      "explain": "One folder per bet means millions of tiny files."},
+                     {"id": "k", "text": "`player_id`, with 20,000 players", "answer": "Too many tiny files",
+                      "explain": "20,000 folders, most with a few rows each. Far too small."},
+                     {"id": "l", "text": "`settled_at` to the minute", "answer": "Too many tiny files",
+                      "explain": "Half a million minutes a year. Each folder would hold almost nothing."},
+                     {"id": "m", "text": "`signup_channel`, but every report filters by month", "answer": "Queries can't use it",
+                      "explain": "A partition only helps when queries filter on it. These queries would still read every folder."},
+                     {"id": "n", "text": "`username`, for monthly finance reports", "answer": "Queries can't use it",
+                      "explain": "Finance never filters by username, so nothing can be skipped. (And it would create tiny files too.)"},
+                 ]},
+            ],
+            "hints": [
+                {"cost": 1, "text": "Avro and Parquet both have schemas. The difference: Avro stores rows (good for writing one record at a time), Parquet stores columns (good for scanning)."},
+                {"cost": 1, "text": "For a partition key, ask two questions: do queries filter on it? And how many folders would it create?"},
+            ],
+            "codex": {"title": "Choosing formats and partitions", "text": md("""
+                **CSV** for people and old tools. **JSON Lines** for events and APIs. **Avro** for streams. **Parquet** for analytics and storage.
+
+                A partition key must be **used by queries** and create a **sensible number of folders**.
+            """)},
+            "debrief": [("lena", "Clear rules, clear lake. Uh-oh… Maya just posted in #incidents.")],
+        },
+        # ------------------------------------------------------------------ 2.B
+        {
+            "id": "2.B",
+            "type": "boss",
+            "title": "Incident: the dashboard shows double money",
+            "skill": "Reliability",
+            "xp": 220,
+            "coffee": 6,
+            "story": [
+                ("system", "Monday, 08:10 · #incidents"),
+                ("maya", "🔴 Priya's dashboard says GGR doubled for some months. Overnight. If this reaches the CEO, we'll have a very long meeting."),
+                ("priya", "Sorry, that was me 😬 The partition script crashed halfway on Friday, so I just ran it again…"),
+                ("lena", "It's not your fault, Priya. A pipeline must be safe to run again. That property has a name: **idempotency**. Let's fix it properly."),
+            ],
+            "body": md("""
+                A job is **idempotent** when running it twice (or ten times) gives the same result as running it once. It's the most important property of a batch pipeline, because jobs *will* run again: after a crash, after a bug fix, or because a colleague didn't know it had already run.
+
+                **How file pipelines lose it**
+
+                - **Append mode**: every run adds new files next to the old ones. Random file names (`part-8f3a….parquet`) make it easy to miss.
+                - **Crashes**: a run that dies halfway leaves half-written folders behind.
+
+                **How to get it back**
+
+                - **Overwrite the partition**: delete a month's folder and write it again. Even safer: write to a temporary folder, then swap it in.
+                - Use **fixed file names**, so a new run replaces files instead of adding them.
+
+                A **backfill** means processing past data again, for example after a fix in the source. With partitions you rebuild only the month that changed, not everything.
+
+                **Team trust: 3 points.** A failed check in steps 2 and 3, or a wrong answer in the review, costs one point.
+            """),
+            "phases": [
+                {"title": "Make the lake match the database",
+                 "text": "If your partition script ever ran twice, your lake may already count some bets twice. Change `pipelines/partition_bets.py` so it **replaces** a month's old files instead of adding new ones. Run it, then run the checks. The game compares every month with the database and remembers your files.",
+                 "check": checks.incident_match, "costs_heart": False},
+                {"title": "Run it twice",
+                 "text": "Run `pipelines/partition_bets.py` **again**, exactly like a nightly job would, then run the checks. Every bet must still be counted once.",
+                 "check": checks.incident_rerun, "costs_heart": True},
+                {"title": "Backfill one month",
+                 "text": md("""
+                    Sam found a problem in **{{month}}**: the payment provider cancelled some bets after they were settled. Run his fix in DBeaver, on your database:
+
+                    ```sql
+                    UPDATE bets
+                    SET status = 'cancelled', payout = 0, updated_at = now()
+                    WHERE placed_at >= '{{start}}' AND placed_at < '{{end}}'
+                      AND status IN ('won', 'lost')
+                      AND bet_id % 25 = 0;
+                    ```
+
+                    Now the lake is out of date for that month. Give your script a `--month` option, and rebuild **only** that month:
+
+                    `python pipelines/partition_bets.py --month {{month}}`
+
+                    Every other month's files must stay exactly as they are.
+                 """),
+                 "check": checks.incident_backfill, "costs_heart": True},
+                {"title": "Post-incident review", "quiz": True,
+                 "text": "The dashboard is right again. Time for the review: what happened, and what did we learn?"},
+            ],
+            "quiz": [
+                {"id": "r1", "q": "What does it mean for a pipeline to be **idempotent**?",
+                 "options": ["It runs very fast", "Running it many times gives the same result as running it once", "It never crashes", "It only runs once a day"],
+                 "answer": 1,
+                 "explain": "Idempotency makes re-runs safe. And re-runs always happen, so it's not optional.",
+                 "nudge": "Think about what happened when Priya ran it again."},
+                {"id": "r2", "q": "A nightly job writes files with random names (`part-8f3a….parquet`) into the month folder. What happens on a re-run?",
+                 "options": ["The old files are replaced", "New files are added next to the old ones, so every bet is counted twice", "Nothing, Parquet prevents duplicates", "The job fails"],
+                 "answer": 1,
+                 "explain": "Random names never collide, so nothing gets replaced. The reader sees both copies. That's exactly what doubled Maya's numbers.",
+                 "nudge": "Do two random names ever match?"},
+                {"id": "r3", "q": "Sam fixes bets from last March in the database. What's the best way to update the lake?",
+                 "options": ["Rebuild the whole lake, just to be sure", "Rebuild only the placed_month for March: a backfill of one partition", "Append the fixed bets to the March folder", "Do nothing, the lake updates itself"],
+                 "answer": 1,
+                 "explain": "Rebuilding one partition is fast, cheap and leaves the rest untouched. Appending would create duplicates again.",
+                 "nudge": "Which months actually changed?"},
+            ],
+            "hints": [
+                {"cost": 1, "text": "Simplest idempotent pattern: before writing a month, delete its folder (`shutil.rmtree(path, ignore_errors=True)`), then write it fresh. In DuckDB, the `OVERWRITE` option of `COPY` deletes the target folder first, so use it only when you rewrite *everything*."},
+                {"cost": 2, "text": "A `--month` option, roughly:\n\n```python\nparser.add_argument(\"--month\")  # e.g. 2026-10\n...\nmonths = [args.month] if args.month else all_months\nfor m in months:\n    folder = LAKE / f\"placed_month={m}\"\n    shutil.rmtree(folder, ignore_errors=True)\n    folder.mkdir(parents=True)\n    con.execute(f\"COPY (SELECT * FROM bets WHERE strftime(placed_at, '%Y-%m') = '{m}') \"\n                f\"TO '{folder.as_posix()}/data_0.parquet' (FORMAT parquet)\")\n```"},
+            ],
+            "codex": {"title": "Idempotency and backfills", "text": md("""
+                **Idempotent**: running a job again gives the same result. Re-runs always happen, after crashes, fixes and mistakes.
+
+                For files: **overwrite whole partitions** (delete, then write, or write to a temporary folder and swap), and use **fixed file names**. Never append blindly.
+
+                A **backfill** reprocesses past data. With partitions, rebuild only what changed.
+            """)},
+            "debrief": [
+                ("maya", "The dashboard is right again, and Priya can re-run anything without fear. Thank you."),
+                ("lena", "That's Level 2 done 🎉 You built a data lake, cleaned a partner's feed, and made your pipeline safe to re-run. Next: moving data every night without copying everything every time."),
+            ],
+            "reward_title": "Lake Keeper",
+        },
+    ],
+}

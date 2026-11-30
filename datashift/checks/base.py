@@ -109,9 +109,39 @@ def connect():
         first = str(exc).strip().splitlines()[0] if str(exc).strip() else exc.__class__.__name__
         raise DatabaseError(
             f"Could not reach Postgres at {p['host']}:{p['port']} (database '{p['dbname']}', user '{p['user']}'): {first}. "
-            "Is Docker Desktop running, and did you run `docker compose up -d`?"
+            "Is your database running? With Docker: start Docker Desktop and run `docker compose up -d`. "
+            "With PostgreSQL installed on Windows: open Services and start the postgresql service."
         ) from exc
     return conn
+
+
+def port_open(host: str, port: int, timeout: float = 1.5) -> bool:
+    """True if something accepts TCP connections on host:port."""
+    import socket
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def find_native_postgres() -> str | None:
+    """Path to psql from a PostgreSQL installed directly on the computer (not in Docker), if any."""
+    found = shutil.which("psql")
+    if found:
+        return found
+    if os.name == "nt":
+        for var in ("ProgramFiles", "ProgramW6432", "ProgramFiles(x86)"):
+            base = os.environ.get(var)
+            if not base or not (Path(base) / "PostgreSQL").is_dir():
+                continue
+            for exe in sorted((Path(base) / "PostgreSQL").glob("*/bin/psql.exe"), reverse=True):
+                return str(exe)
+    else:
+        for c in ("/usr/bin/psql", "/usr/local/bin/psql", "/opt/homebrew/bin/psql", "/Applications/Postgres.app"):
+            if Path(c).exists():
+                return c
+    return None
 
 
 def rows(conn, sql: str, params: tuple = ()) -> list[tuple]:

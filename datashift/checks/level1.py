@@ -5,8 +5,8 @@ import re
 
 from ..paths import ROOT
 from . import sqlgrade
-from .base import (Report, DatabaseError, check_table, connect, foreign_keys, has_unique, primary_key,
-                   read_env, rows, run, scalar, word_count)
+from .base import (Report, DatabaseError, check_table, connect, find_native_postgres, foreign_keys, has_unique,
+                   primary_key, read_env, rows, run, scalar, word_count)
 
 COUNTRIES = {"Malta", "Estonia", "Finland", "Ireland", "Germany", "Sweden", "Spain", "Brazil"}
 
@@ -26,16 +26,29 @@ def setup_database(ctx) -> Report:
     rep = Report()
     compose = next((ROOT / n for n in ("docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml")
                     if (ROOT / n).exists()), None)
-    if rep.check("Compose file in the project folder", compose is not None,
-                 compose.name if compose else "Create docker-compose.yml next to README.md"):
+    native = None if compose else find_native_postgres()
+    if compose:
+        rep.check("Compose file in the project folder", True, compose.name)
         text = compose.read_text(encoding="utf-8", errors="replace")
         rep.check("It runs a postgres image", bool(re.search(r"image:\s*['\"]?postgres", text)),
                   "" if re.search(r"image:\s*['\"]?postgres", text) else "Add `image: postgres:16` to your service")
         rep.check("Data is saved in a volume", "/var/lib/postgresql/data" in text,
                   "" if "/var/lib/postgresql/data" in text else
                   "Mount a named volume at /var/lib/postgresql/data. Without it, your data is deleted with the container.")
+    elif native:
+        rep.check("PostgreSQL installed on this computer (Plan B, no Docker)", True,
+                  f"{native}. No compose file needed on this path.")
+    else:
+        rep.fail("Compose file in the project folder",
+                 "Create docker-compose.yml next to README.md. Without Docker, install PostgreSQL for Windows (task 0.2, Plan B).")
 
     env = read_env()
+    if native:
+        db = env.get("POSTGRES_DB", "")
+        own = bool(db) and db.lower() not in {"postgres", "template0", "template1"}
+        rep.check("Playline has its own database", own, db if own else
+                  "Don't use the built-in 'postgres' database. Create one in DBeaver (`CREATE DATABASE playline;`) "
+                  "and set POSTGRES_DB=playline in .env.")
     need = ["POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB"]
     missing = [k for k in need if not env.get(k)]
     rep.check("`.env` has the database settings", (ROOT / ".env").exists() and not missing,
@@ -71,12 +84,12 @@ PLAYER_COLS = {"player_id": "int", "username": "text", "email": "text", "country
                "signup_channel": "text", "registered_at": "ts", "updated_at": "ts"}
 
 
-def _no_password_in_code(rep: Report) -> None:
+def _no_password_in_code(rep: Report, folder: str = "generator") -> None:
     pw = read_env().get("POSTGRES_PASSWORD", "")
-    files = list((ROOT / "generator").glob("**/*.py"))
+    files = list((ROOT / folder).glob("**/*.py"))
     leaked = [f.relative_to(ROOT).as_posix() for f in files
               if len(pw) >= 4 and pw in f.read_text(encoding="utf-8", errors="replace")]
-    rep.check("No password written in the generator's code", not leaked,
+    rep.check(f"No password written in the code in `{folder}/`", not leaked,
               f"The database password is in {', '.join(leaked)}. Read it from .env instead." if leaked else "")
 
 

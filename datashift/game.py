@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
 import threading
 import traceback
@@ -12,13 +13,20 @@ from .paths import SAVE_DIR, SAVE_FILE
 
 LOCK = threading.RLock()
 
-# Your job title grows with XP.
+# Your job title grows with XP. Each level is worth about 700 XP, so every finished level is roughly one promotion.
 RANKS = [
-    (0, "Data Intern"), (150, "Junior Data Engineer"), (500, "Data Engineer"), (900, "Data Engineer II"),
-    (1400, "Senior Data Engineer"), (2000, "Staff Data Engineer"), (2700, "Head of Data"),
+    (0, "Data Intern"), (150, "Junior Data Engineer"), (750, "Data Engineer"), (1450, "Data Engineer II"),
+    (2600, "Senior Data Engineer"), (4000, "Staff Data Engineer"), (5400, "Head of Data"),
 ]
 SKILLS = ["Foundations", "Tools", "SQL", "Storage", "Ingestion", "Modeling", "Reliability"]
 START_COFFEE = 3
+
+# Daily review (spaced repetition, Leitner boxes). A right answer moves a card up a box and pushes its next
+# review further away. A wrong answer sends it back to box 1, due tomorrow.
+REVIEW_DAYS = {1: 1, 2: 3, 3: 7, 4: 14, 5: 30}
+REVIEW_PER_DAY = 10
+REVIEW_XP = 2
+MASTERED_BOX = 4
 
 
 class GameError(Exception):
@@ -27,16 +35,23 @@ class GameError(Exception):
 
 # ------------------------------------------------------------------ save file
 
+def _new_review() -> dict:
+    return {"cards": {}, "xp": 0, "streak": {"days": 0, "best": 0, "last": None},
+            "today": {"date": None, "right": 0, "wrong": 0, "rewarded": False}}
+
+
 def _new_save() -> dict:
     return {"version": 1, "coffee": START_COFFEE, "completed": {}, "hints": {}, "fails": {},
-            "quiz": {}, "puzzle": {}, "boss": {}, "titles": []}
+            "quiz": {}, "puzzle": {}, "boss": {}, "titles": [], "review": _new_review()}
 
 
 def load() -> dict:
     if SAVE_FILE.exists():
         try:
             data = json.loads(SAVE_FILE.read_text(encoding="utf-8"))
-            return {**_new_save(), **data}
+            s = {**_new_save(), **data}
+            s["review"] = {**_new_review(), **s.get("review", {})}
+            return s
         except (OSError, ValueError):
             SAVE_FILE.replace(SAVE_FILE.with_suffix(".broken.json"))
     return _new_save()
@@ -88,7 +103,7 @@ def mission_unlocked(s: dict, m: dict) -> bool:
 
 
 def xp_total(s: dict) -> int:
-    return sum(MISSIONS[mid]["xp"] for mid in s["completed"] if mid in MISSIONS)
+    return sum(MISSIONS[mid]["xp"] for mid in s["completed"] if mid in MISSIONS) + s["review"].get("xp", 0)
 
 
 def rank_of(xp: int) -> dict:
@@ -141,6 +156,18 @@ ACHIEVEMENTS = [
     {"id": "self-made", "name": "Self-made", "desc": "Finish Level 1 without asking a senior for help.",
      "test": lambda s: level_done(s, LEVELS[1]) and not any(
          s["hints"].get(m["id"]) for m in LEVELS[1]["missions"])},
+    {"id": "lake-builder", "name": "Lake builder", "desc": "Build a partitioned data lake.",
+     "test": lambda s: "2.3" in s["completed"]},
+    {"id": "feed-cleaner", "name": "Mess cleaner", "desc": "Clean the SpinForge feed: two schemas, duplicates and test rounds.",
+     "test": lambda s: "2.6" in s["completed"]},
+    {"id": "safe-rerun", "name": "Safe to re-run", "desc": "Make a pipeline idempotent and backfill one month.",
+     "test": lambda s: "2.B" in s["completed"]},
+    {"id": "streak-3", "name": "Warming up", "desc": "Finish your daily review 3 days in a row.",
+     "test": lambda s: s["review"]["streak"].get("best", 0) >= 3},
+    {"id": "streak-7", "name": "A week of review", "desc": "Finish your daily review 7 days in a row.",
+     "test": lambda s: s["review"]["streak"].get("best", 0) >= 7},
+    {"id": "sharp-memory", "name": "Sharp memory", "desc": f"Master 20 review cards (box {MASTERED_BOX} or higher).",
+     "test": lambda s: sum(1 for c in s["review"]["cards"].values() if c["box"] >= MASTERED_BOX) >= 20},
 ]
 
 
@@ -333,6 +360,131 @@ def buy_hint(mid: str, index: int) -> dict:
         return {"ok": True}
 
 
+# ------------------------------------------------------------------ daily review
+
+def _today() -> dt.date:
+    return dt.date.today()
+
+
+def _all_cards() -> dict[str, dict]:
+    """Every review card in the game: "mission:card" -> card (with its mission id)."""
+    return {f"{m['id']}:{c['id']}": {**c, "mission": m["id"]}
+            for lvl in LEVELS for m in lvl["missions"] for c in m.get("review", [])}
+
+
+CARDS = _all_cards()
+
+
+def _sync_cards(s: dict) -> None:
+    """Unlock the cards of finished tasks. New cards are due today."""
+    have = s["review"]["cards"]
+    today = _today().isoformat()
+    for cid, c in CARDS.items():
+        if c["mission"] in s["completed"] and cid not in have:
+            have[cid] = {"box": 0, "due": today, "right": 0, "wrong": 0}
+
+
+def _roll_day(s: dict) -> dict:
+    t = s["review"]["today"]
+    today = _today().isoformat()
+    if t.get("date") != today:
+        t.update({"date": today, "right": 0, "wrong": 0, "rewarded": False})
+    return t
+
+
+def _queue(s: dict) -> list[str]:
+    """Today's cards: due ones, oldest first, in a fixed daily shuffle, up to REVIEW_PER_DAY a day."""
+    today = _today().isoformat()
+    t = s["review"]["today"]
+    answered = (t["right"] + t["wrong"]) if t.get("date") == today else 0
+    due = [cid for cid, c in s["review"]["cards"].items() if c["due"] <= today and cid in CARDS]
+    due.sort(key=lambda cid: (s["review"]["cards"][cid]["due"], hashlib.md5(f"{today}{cid}".encode()).hexdigest()))
+    return due[:max(0, REVIEW_PER_DAY - answered)]
+
+
+def _streak_now(s: dict) -> int:
+    """The streak survives days with nothing to review. It breaks only if a card was due on a day you skipped."""
+    st = s["review"]["streak"]
+    if not st.get("last"):
+        return 0
+    last = dt.date.fromisoformat(st["last"])
+    yesterday = _today() - dt.timedelta(days=1)
+    if last >= yesterday:
+        return st["days"]
+    skipped = any(last < dt.date.fromisoformat(c["due"]) <= yesterday for c in s["review"]["cards"].values())
+    return 0 if skipped else st["days"]
+
+
+def review_answer(cid: str, choice: int) -> dict:
+    with LOCK:
+        s = load()
+        _sync_cards(s)
+        t = _roll_day(s)
+        if cid not in _queue(s):
+            raise GameError("That card isn't due today.")
+        card, state = CARDS[cid], s["review"]["cards"][cid]
+        before_rank = rank_of(xp_total(s))["index"]
+        before_ach = _unlocked_achievements(s)
+        today = _today()
+        correct = choice == card["answer"]
+        if correct:
+            state["box"] = min(max(state["box"] + 1, 2), 5)  # box 1 (tomorrow) is only for wrong answers
+            state["right"] += 1
+            t["right"] += 1
+            s["review"]["xp"] += REVIEW_XP
+        else:
+            state["box"] = 1
+            state["wrong"] += 1
+            t["wrong"] += 1
+        state["due"] = (today + dt.timedelta(days=REVIEW_DAYS[state["box"]])).isoformat()
+
+        session = None
+        if not _queue(s) and not t["rewarded"]:
+            st = s["review"]["streak"]
+            alive = _streak_now(s) > 0
+            if st.get("last") != today.isoformat():
+                st["days"] = st["days"] + 1 if alive else 1
+                st["last"] = today.isoformat()
+                st["best"] = max(st.get("best", 0), st["days"])
+            coffee = 1 + (1 if t["wrong"] == 0 else 0)
+            s["coffee"] += coffee
+            t["rewarded"] = True
+            session = {"right": t["right"], "wrong": t["wrong"], "coffee": coffee, "streak": st["days"],
+                       "xp": t["right"] * REVIEW_XP}
+        after = rank_of(xp_total(s))
+        new_ach = [a for a in ACHIEVEMENTS if a["id"] in _unlocked_achievements(s) - before_ach]
+        save(s)
+        return {"correct": correct, "answer": card["answer"], "explain": card["explain"], "box": state["box"],
+                "next_days": REVIEW_DAYS[state["box"]], "xp": REVIEW_XP if correct else 0, "session": session,
+                "rank_up": after["name"] if after["index"] > before_rank else None,
+                "achievements": [{"name": a["name"], "desc": a["desc"]} for a in new_ach]}
+
+
+def _review_payload(s: dict) -> dict:
+    _sync_cards(s)
+    t = s["review"]["today"]
+    today = _today().isoformat()
+    cards = s["review"]["cards"]
+    queue = _queue(s)
+    interview = [cid for cid, c in CARDS.items() if c.get("interview")]
+    upcoming = sorted(c["due"] for c in cards.values() if c["due"] > today)
+    return {
+        "queue": [{"id": cid, "q": CARDS[cid]["q"], "options": CARDS[cid]["options"], "box": cards[cid]["box"],
+                   "interview": bool(CARDS[cid].get("interview")), "mission": CARDS[cid]["mission"],
+                   "mission_title": MISSIONS[CARDS[cid]["mission"]]["title"]} for cid in queue],
+        "done_today": t.get("date") == today and t.get("rewarded", False),
+        "today": {"right": t["right"], "wrong": t["wrong"]} if t.get("date") == today else {"right": 0, "wrong": 0},
+        "streak": _streak_now(s), "best": s["review"]["streak"].get("best", 0),
+        "unlocked": len(cards), "total": len(CARDS),
+        "mastered": sum(1 for c in cards.values() if c["box"] >= MASTERED_BOX),
+        "boxes": [sum(1 for c in cards.values() if c["box"] == b) for b in range(6)],
+        "interview_total": len(interview),
+        "interview_ready": sum(1 for cid in interview if cards.get(cid, {}).get("box", 0) >= 3),
+        "next_due": upcoming[0] if upcoming else None,
+        "per_day": REVIEW_PER_DAY, "xp_per_card": REVIEW_XP,
+    }
+
+
 # ------------------------------------------------------------------ what the browser sees
 
 def _line(l) -> dict:
@@ -379,8 +531,16 @@ def _public_mission(s: dict, m: dict) -> dict:
         out["puzzle_round"] = cur
     if m["type"] == "boss":
         b = s["boss"].get(mid, {"phase": 0, "hearts": 3})
+        mark = b.get("mark") if isinstance(b.get("mark"), dict) else {}
+
+        def fill(text: str) -> str:
+            # Some steps depend on the player's own data, e.g. which month to backfill.
+            for k in ("month", "start", "end"):
+                text = text.replace("{{" + k + "}}", str(mark.get(k, "(shown after step 1)")))
+            return text
+
         out["boss"] = {"phase": len(m["phases"]) if done else b["phase"], "hearts": b["hearts"],
-                       "phases": [{"title": p["title"], "text": p["text"], "quiz": bool(p.get("quiz")),
+                       "phases": [{"title": p["title"], "text": fill(p["text"]), "quiz": bool(p.get("quiz")),
                                    "costs_heart": bool(p.get("costs_heart"))} for p in m["phases"]]}
     return out
 
@@ -410,6 +570,7 @@ def payload() -> dict:
         "npcs": NPCS,
         "levels": levels,
         "codex": codex,
+        "review": _review_payload(s),
         "player": {
             "xp": xp, "coffee": s["coffee"], "rank": rank_of(xp), "ranks": [{"xp": x, "name": n} for x, n in RANKS],
             "stars": sum(c["stars"] for c in s["completed"].values()),

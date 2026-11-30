@@ -1,5 +1,6 @@
-"""All game content: levels, missions, colleagues."""
-from . import level0, level1
+"""All game content: levels, missions, colleagues, review cards."""
+from . import level0, level1, level2
+from .review import REVIEW
 
 COMPANY = {"name": "Playline", "tagline": "Online sportsbook & casino"}
 
@@ -11,13 +12,12 @@ NPCS = {
     "maya": {"name": "Maya Chen", "role": "Head of Finance", "initials": "MC", "color": "amber"},
     "daniel": {"name": "Daniel Ruiz", "role": "Risk & Responsible Gaming", "initials": "DR", "color": "violet"},
     "jonas": {"name": "Jonas Berg", "role": "QA Engineer", "initials": "JB", "color": "rose"},
+    "priya": {"name": "Priya Nair", "role": "Data Analyst", "initials": "PN", "color": "cyan"},
 }
 
 # Levels shown on the roadmap but not built yet.
 FUTURE = [
-    {"id": 2, "name": "Storage and File Formats", "topic": "CSV, JSON, Parquet, partitions", "book": "Ch. 6 and Appendix A",
-     "stage": "Playline: 40 people · 20,000 players"},
-    {"id": 3, "name": "Moving Data", "topic": "Batch ingestion, incremental loads, idempotency", "book": "Ch. 7",
+    {"id": 3, "name": "Moving Data", "topic": "Batch ingestion, incremental loads, CDC", "book": "Ch. 7",
      "stage": "Playline: 60 people · 50,000 players"},
     {"id": 4, "name": "The Data Warehouse", "topic": "Cloud warehouse, advanced SQL, query cost", "book": "Ch. 3 and 8",
      "stage": "Playline: 90 people · 120,000 players"},
@@ -31,7 +31,7 @@ FUTURE = [
      "stage": "Playline goes international"},
 ]
 
-LEVELS = [level0.LEVEL, level1.LEVEL] + [
+LEVELS = [level0.LEVEL, level1.LEVEL, level2.LEVEL] + [
     {**f, "missions": [], "sealed": True, "blurb": "Coming soon. This level opens in a later update."} for f in FUTURE
 ]
 
@@ -39,3 +39,5 @@ MISSIONS = {m["id"]: m for lvl in LEVELS for m in lvl["missions"]}
 for lvl in LEVELS:
     for m in lvl["missions"]:
         m["level"] = lvl["id"]
+for _mid, _cards in REVIEW.items():
+    MISSIONS[_mid]["review"] = _cards

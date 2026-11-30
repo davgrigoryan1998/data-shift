@@ -6,7 +6,14 @@ cd /d "%~dp0"
 if not exist ".venv\Scripts\python.exe" (
   echo First start: setting up Data Shift. This takes a minute...
   python -m venv .venv || goto :nopython
+)
+
+rem Install the libraries again whenever requirements.txt changes (for example after an update with new levels).
+fc /b requirements.txt ".venv\installed-requirements.txt" >nul 2>&1
+if errorlevel 1 (
+  echo Installing the libraries Data Shift needs. This takes a minute...
   ".venv\Scripts\python.exe" -m pip install -q -r requirements.txt || goto :failed
+  copy /y requirements.txt ".venv\installed-requirements.txt" >nul
 )
 
 ".venv\Scripts\python.exe" -m datashift

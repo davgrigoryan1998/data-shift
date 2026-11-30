@@ -110,21 +110,30 @@ LEVEL = {
                 | VS Code | Writing code | you have it |
                 | **Docker Desktop** | Runs Postgres (and later Airflow) in containers | install it |
                 | **DBeaver Community** | A desktop app for databases: browse tables and run SQL | install it |
+
+                ## Plan B: no Docker on this computer?
+
+                Docker on Windows needs **WSL 2**, and on some computers WSL won't install (old Windows builds, preview updates, company laptops). Don't let that stop you. Install **PostgreSQL for Windows** instead: it runs as a normal Windows service, and every task until Level 6 works with it. You can add Docker later.
+
+                1. Download the installer from **postgresql.org/download/windows** (choose version 16 or newer).
+                2. Keep the default components and port 5432. Choose a strong password for the `postgres` user and **write it down**.
+                3. You can skip *Stack Builder* at the end.
             """),
             "objectives": [
                 "Install **WSL 2**: open PowerShell *as administrator*, run `wsl --install`, then restart Windows.",
                 "Install **Docker Desktop** from docs.docker.com/desktop/setup/install/windows-install. Start it and wait until it says *Engine running*.",
+                "*Plan B, only if WSL or Docker won't work:* install **PostgreSQL for Windows** instead (see above).",
                 "Install **DBeaver Community** from dbeaver.io/download (keep the default options).",
                 "Press **Run checks**.",
             ],
             "check": checks.laptop_setup,
             "hints": [
-                {"cost": 1, "text": "Docker says WSL 2 is missing or too old: open PowerShell as administrator, run `wsl --update`, restart Windows, then start Docker Desktop again."},
+                {"cost": 1, "text": "Docker says WSL 2 is missing or too old: open PowerShell as administrator, run `wsl --update`, restart Windows, then start Docker Desktop again. `wsl --install` fails with an error like `0xc1900401`? That's Windows, not you. Use Plan B and come back to Docker later."},
                 {"cost": 1, "text": "Docker is installed but the engine isn't running: open Docker Desktop from the Start menu and wait until the status in the bottom-left corner turns green. The check talks to the engine, not to the app window."},
                 {"cost": 1, "text": "DBeaver is installed but not found: the check looks in the normal install folders. Reinstall with the default options, or add DBeaver's folder to your PATH."},
             ],
             "codex": {"title": "Your toolbox", "text": md("""
-                - **Docker**: runs software in containers that you can delete and rebuild in seconds.
+                - **Docker**: runs software in containers that you can delete and rebuild in seconds. (No Docker yet? A normal PostgreSQL install works until Level 6.)
                 - **DBeaver**: a SQL client. Connect to databases, look at tables, run queries.
                 - **Git**: version history for your code and notes.
                 - **Python**: the most common language for data engineering scripts.

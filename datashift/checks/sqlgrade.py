@@ -1,7 +1,13 @@
-"""Grade a SQL file from the repo by comparing its result with a reference query."""
+"""Grade a SQL file from the repo by comparing its result with a reference query.
+
+Postgres tasks run the player's file on their own database. Lake tasks (Level 2+) run it in DuckDB over the
+player's Parquet files, and compare it with the same question answered from Postgres: the lake must agree
+with the source.
+"""
 from __future__ import annotations
 
 import datetime as dt
+import re
 from collections import Counter
 from decimal import Decimal
 
@@ -28,41 +34,60 @@ def _run(conn, sql: str):
         return cols, [tuple(_norm(v) for v in r) for r in cur.fetchall()]
 
 
-def grade(rel_path: str, reference: str, expected_cols: list[str], *, ordered: bool = False, key: str | None = None) -> Report:
-    rep = Report()
+def duck():
+    """An in-memory DuckDB session that finds relative paths from the project folder and shows times in UTC."""
+    import duckdb  # imported here so the game still starts if it's missing
+    con = duckdb.connect()
+    con.execute("SET TimeZone = 'UTC'")
+    con.execute(f"SET file_search_path = '{ROOT.as_posix()}'")
+    return con
+
+
+def _run_duck(con, sql: str):
+    res = con.execute(sql)
+    if res.description is None:
+        raise ValueError("The last statement in the file doesn't return rows. It must be a SELECT.")
+    cols = [d[0].lower() for d in res.description]
+    return cols, [tuple(_norm(v) for v in r) for r in res.fetchall()]
+
+
+def _load(rep: Report, rel_path: str) -> str | None:
     path = ROOT / rel_path
     if not rep.check(f"Query file found at `{rel_path}`", path.exists(),
                      "" if path.exists() else "Save your query in this file (create the folder if needed), then verify again."):
-        return rep
+        return None
     sql = path.read_text(encoding="utf-8-sig").strip()
     if not rep.check("The file has a query", bool(sql), "" if sql else "The file is empty."):
-        return rep
+        return None
+    return sql
 
+
+def _first_line(exc: Exception) -> str:
+    return str(exc).strip().splitlines()[0] if str(exc).strip() else exc.__class__.__name__
+
+
+def _reference(rep: Report, reference: str):
     try:
         conn = connect()
     except DatabaseError as exc:
         rep.fail("Connect to the database", str(exc))
-        return rep
-
+        return None
     with conn:
         try:
-            ref_cols, ref_rows = _run(conn, reference)
+            return _run(conn, reference)
         except Exception as exc:  # noqa: BLE001
             rep.fail("Your tables are ready",
-                     f"The expected answer couldn't run on your data, so a table or column from an earlier task is missing: {str(exc).splitlines()[0]}")
-            return rep
-        try:
-            cols, got = _run(conn, sql)
-        except Exception as exc:  # noqa: BLE001
-            msg = str(exc).strip().splitlines()[0] if str(exc).strip() else exc.__class__.__name__
-            rep.fail("Your query runs", msg)
-            return rep
-    rep.check("Your query runs", True, f"{len(got)} rows returned")
+                     f"The expected answer couldn't run on your data, so a table or column from an earlier task is missing: {_first_line(exc)}")
+            return None
 
+
+def _compare(rep: Report, ref, mine, expected_cols, ordered, key) -> None:
+    ref_cols, ref_rows = ref
+    cols, got = mine
     exp = [c.lower() for c in expected_cols]
     if not rep.check("Columns are named as asked", sorted(cols) == sorted(exp) and len(cols) == len(exp),
                      "" if sorted(cols) == sorted(exp) else f"Expected: {', '.join(exp)}. Yours: {', '.join(cols)}"):
-        return rep
+        return
     # Put the player's columns in the expected order.
     idx = [cols.index(c) for c in exp]
     got = [tuple(r[i] for i in idx) for r in got]
@@ -97,4 +122,59 @@ def grade(rel_path: str, reference: str, expected_cols: list[str], *, ordered: b
     if ordered and same:
         rep.check("Rows are in the right order", got == ref_rows,
                   "" if got == ref_rows else "The values are right but the order isn't. Check your ORDER BY.")
+
+
+def grade(rel_path: str, reference: str, expected_cols: list[str], *, ordered: bool = False, key: str | None = None) -> Report:
+    """Run the player's file on their Postgres database."""
+    rep = Report()
+    sql = _load(rep, rel_path)
+    if sql is None:
+        return rep
+    ref = _reference(rep, reference)
+    if ref is None:
+        return rep
+    try:
+        conn = connect()
+    except DatabaseError as exc:
+        rep.fail("Connect to the database", str(exc))
+        return rep
+    with conn:
+        try:
+            mine = _run(conn, sql)
+        except Exception as exc:  # noqa: BLE001
+            rep.fail("Your query runs", _first_line(exc))
+            return rep
+    rep.check("Your query runs", True, f"{len(mine[1])} rows returned")
+    _compare(rep, ref, mine, expected_cols, ordered, key)
+    return rep
+
+
+def grade_lake(rel_path: str, reference: str, expected_cols: list[str], *, ordered: bool = False,
+               key: str | None = None) -> Report:
+    """Run the player's file in DuckDB over the lake, and compare it with the reference answered by Postgres."""
+    rep = Report()
+    sql = _load(rep, rel_path)
+    if sql is None:
+        return rep
+    reads_lake = bool(re.search(r"read_parquet|\.parquet|data/lake", sql, re.I))
+    if not rep.check("The query reads the lake, not the database", reads_lake,
+                     "" if reads_lake else "Read the Parquet files, e.g. FROM read_parquet('data/lake/bets/*/*.parquet', hive_partitioning = true)"):
+        return rep
+    ref = _reference(rep, reference)
+    if ref is None:
+        return rep
+    try:
+        con = duck()
+    except ImportError:
+        rep.fail("DuckDB is installed", "Run: python -m pip install -r requirements.txt")
+        return rep
+    try:
+        mine = _run_duck(con, sql)
+    except Exception as exc:  # noqa: BLE001
+        rep.fail("Your query runs in DuckDB", _first_line(exc))
+        return rep
+    finally:
+        con.close()
+    rep.check("Your query runs in DuckDB", True, f"{len(mine[1])} rows returned")
+    _compare(rep, ref, mine, expected_cols, ordered, key)
     return rep
