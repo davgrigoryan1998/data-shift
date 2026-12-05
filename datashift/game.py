@@ -773,6 +773,42 @@ def write_portfolio() -> dict:
         return {"path": "PORTFOLIO.md", "text": text}
 
 
+# ------------------------------------------------------------------ live company numbers
+
+def company_stats() -> dict:
+    """Playline's numbers, read from the player's own database: the dashboard on the roadmap.
+    Read-only, like every check. If a table doesn't exist yet, that number is simply missing."""
+    from .checks.base import DatabaseError, conn_params, connect, port_open, rows
+    out: dict = {"online": False}
+    p = conn_params()
+    if not any(port_open(host, p["port"], 0.4) for host in ("127.0.0.1", "::1") if p["host"] == "localhost") \
+            and not (p["host"] != "localhost" and port_open(p["host"], p["port"], 0.8)):
+        return out  # nothing is listening: answer at once instead of waiting for a connection timeout
+    try:
+        conn = connect()
+    except DatabaseError:
+        return out
+    out["online"] = True
+    queries = {
+        "players": "SELECT count(*) FROM players",
+        "bets": "SELECT count(*) FROM bets",
+        "ggr_30d": """SELECT coalesce(sum(stake - payout), 0) FROM bets
+                      WHERE status IN ('won', 'lost') AND placed_at > (SELECT max(placed_at) - interval '30 days' FROM bets)""",
+        "margin": """SELECT 100 * (sum(stake) - sum(payout)) / nullif(sum(stake), 0) FROM bets WHERE status IN ('won', 'lost')""",
+        "games": "SELECT count(*) FROM games",
+    }
+    with conn:
+        for key, sql in queries.items():
+            try:
+                v = rows(conn, sql)[0][0]
+                out[key] = round(float(v), 2) if v is not None else None
+            except Exception:  # noqa: BLE001 - the table may not exist yet
+                out[key] = None
+    lake = ROOT / "data" / "lake"
+    out["lake_mb"] = round(sum(p.stat().st_size for p in lake.rglob("*") if p.is_file()) / 1e6, 1) if lake.is_dir() else None
+    return out
+
+
 # ------------------------------------------------------------------ what the browser sees
 
 def _line(l) -> dict:

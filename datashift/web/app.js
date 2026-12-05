@@ -106,7 +106,8 @@
       h("span", { class: "gain xp" }, "+" + r.xp + " XP"),
       h("span", { class: "gain coffee" }, "+" + r.coffee + " ☕")));
     if (r.rank_up) {
-      parts.push(h("div", { class: "promo" }, h("strong", null, "Promotion! 🎊"), h("span", null, "You're now a " + r.rank_up + ".")));
+      parts.push(h("div", { class: "promo" }, ICON("trophy", "promo-icon"), h("strong", null, "Promotion!"), h("span", { class: "promo-title" }, r.rank_up),
+        h("span", { class: "small" }, "New job title, same desk. Lena is very proud.")));
     }
     const extras = [];
     if (r.level_cleared) extras.push(h("li", null, "🏁 Level complete: " + r.level_cleared));
@@ -120,6 +121,7 @@
     actions.append(h("button", { class: "btn", type: "button", onclick: () => { closeModal(); location.hash = "#/roadmap"; } }, "Roadmap"));
     parts.push(actions);
     openModal(parts);
+    confetti(!!(r.rank_up || r.level_cleared));
   }
 
   // ------------------------------------------------------------ data flow
@@ -147,22 +149,62 @@
   }
 
   // ------------------------------------------------------------ sidebar profile
+  // ------------------------------------------------------------ celebrations
+  const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function confetti(big) {
+    if (calm()) return;
+    const c = h("canvas", { class: "confetti", "aria-hidden": "true" });
+    document.body.append(c);
+    const ctx = c.getContext("2d");
+    const W = (c.width = innerWidth), H = (c.height = innerHeight);
+    const colors = ["#0e9f6e", "#2fc48d", "#f5a524", "#2f6fdf", "#7c4ddb", "#d6456b"];
+    const parts = Array.from({ length: big ? 220 : 120 }, () => ({
+      x: W / 2 + (Math.random() - 0.5) * 160, y: H * 0.35, vx: (Math.random() - 0.5) * (big ? 22 : 15), vy: -Math.random() * 14 - 4,
+      s: 4 + Math.random() * 6, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4, c: colors[(Math.random() * colors.length) | 0],
+    }));
+    const t0 = performance.now();
+    (function frame(t) {
+      const k = (t - t0) / 2200;
+      ctx.clearRect(0, 0, W, H);
+      for (const p of parts) {
+        p.vy += 0.35; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+        ctx.save(); ctx.globalAlpha = Math.max(0, 1 - k); ctx.translate(p.x, p.y); ctx.rotate(p.r);
+        ctx.fillStyle = p.c; ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); ctx.restore();
+      }
+      if (k < 1) requestAnimationFrame(frame); else c.remove();
+    })(t0);
+  }
+
+  function floatXp(n) {
+    if (!n || calm()) return;
+    const me = $("#me");
+    const chip = h("span", { class: "xp-float" }, "+" + n + " XP");
+    me.append(chip);
+    setTimeout(() => chip.remove(), 1600);
+  }
+
+  // ------------------------------------------------------------ sidebar profile
+  let shownXp = null;
   function renderMe() {
     const p = G.player;
     const r = p.rank;
-    const pct = r.next ? Math.round(((p.xp - r.floor) / (r.next.xp - r.floor)) * 100) : 100;
+    const pctOf = (xp) => r.next ? Math.max(0, Math.min(100, Math.round(((xp - r.floor) / (r.next.xp - r.floor)) * 100))) : 100;
+    const pct = pctOf(p.xp);
+    const gained = shownXp != null && p.xp > shownXp ? p.xp - shownXp : 0;
+    const fill = h("span", { style: "width:" + (gained ? pctOf(shownXp) : pct) + "%" });
     $("#me").replaceChildren(
       h("div", { class: "me-top" },
         h("span", { class: "avatar me-avatar", "aria-hidden": "true" }, "You"),
-        h("div", null, h("p", { class: "me-title" }, r.name), h("p", { class: "me-sub" }, p.xp + " XP"))),
-      h("div", { class: "bar", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(pct), "aria-label": "XP to next job title" },
-        h("span", { style: "width:" + pct + "%" })),
+        h("div", null, h("p", { class: "me-title" }, r.name), h("p", { class: "me-sub num" }, p.xp + " XP"))),
+      h("div", { class: "bar", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(pct), "aria-label": "XP to next job title" }, fill),
       h("p", { class: "me-next" }, r.next ? (r.next.xp - p.xp) + " XP to " + r.next.name : "Top of the ladder"),
       h("div", { class: "me-stats" },
-        h("span", { title: "Coffee: spend it to ask a senior for a hint" }, "☕ " + p.coffee),
-        h("span", { title: "Daily review streak" }, "🔥 " + G.review.streak),
-        h("span", { title: "Stars from task reviews" }, "★ " + p.stars + "/" + p.max_stars),
-        h("span", { title: "Tasks done" }, "✓ " + p.missions_done + "/" + p.missions_total)));
+        h("span", { title: "Coffee: spend it to ask a senior for a hint" }, ICON("coffee"), String(p.coffee)),
+        h("span", { title: "Daily review streak", class: G.review.streak ? "hot" : "" }, ICON("flame"), String(G.review.streak)),
+        h("span", { title: "Stars from task reviews" }, ICON("star"), p.stars + "/" + p.max_stars),
+        h("span", { title: "Tasks done" }, ICON("check"), p.missions_done + "/" + p.missions_total)));
+    if (gained) { requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = pct + "%"; })); floatXp(gained); }
+    shownXp = p.xp;
     const due = G.review.queue.length;
     const count = $("#review-count");
     count.textContent = due ? String(due) : "";
@@ -226,57 +268,154 @@
     return hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
   }
 
+  // Playline's numbers from the player's own database, fetched in the background.
+  let CO = null;
+  let coFetched = 0;
+  function loadCompany() {
+    if (Date.now() - coFetched < 30000) return;
+    coFetched = Date.now();
+    api("/api/company").then((c) => { CO = c; const box = $("#company"); if (box) box.replaceWith(companyEl(true)); }).catch(() => {});
+  }
+
+  function countUp(el, to, fmt) {
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) { el.textContent = fmt(to); return; }
+    const t0 = performance.now();
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / 900);
+      el.textContent = fmt(to * (1 - Math.pow(1 - k, 3)));
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  const STAGES = ["Startup", "Startup", "Growing", "Scale-up", "Scale-up", "Established", "Established", "Market leader", "International"];
+  function companyEl(animate) {
+    const levelsDone = G.levels.filter((l) => l.done).length;
+    const n0 = (v) => Math.round(v).toLocaleString();
+    const eur = (v) => "€" + Math.round(v).toLocaleString();
+    const pct = (v) => v.toFixed(1) + "%";
+    const tile = (icon, label, value, fmt, hint) => {
+      const num = h("span", { class: "kpi-num" }, value == null ? "–" : fmt(animate ? 0 : value));
+      if (animate && value != null) countUp(num, value, fmt);
+      return h("div", { class: "kpi" + (value == null ? " empty" : "") }, h("span", { class: "kpi-label" }, ICON(icon), label), num,
+        hint ? h("span", { class: "kpi-hint" }, hint) : null);
+    };
+    const c = CO || {};
+    const body = !CO ? h("p", { class: "muted small" }, "Connecting to your database…")
+      : !c.online ? h("p", { class: "company-off" }, ICON("plug"), "Your database is offline, so the dashboard is empty. Start Docker Desktop (or your PostgreSQL service) to bring Playline to life.")
+      : h("div", { class: "kpis" },
+        tile("users", "Players", c.players, n0, c.players == null ? "Task 1.3 creates them" : null),
+        tile("ticket", "Bets", c.bets, n0, c.bets == null ? "Task 1.5 creates them" : null),
+        tile("coins", "GGR, last 30 days", c.ggr_30d, eur, null),
+        tile("chart", "House margin", c.margin, pct, null));
+    return h("section", { class: "card company", id: "company" },
+      h("div", { class: "company-head" },
+        h("span", { class: "company-logo" }, "P"),
+        h("div", null, h("p", { class: "company-name" }, "Playline ", h("span", { class: "stage-pill" }, STAGES[levelsDone] || "Startup")),
+          h("p", { class: "muted small" }, (G.levels.find((l) => l.unlocked && !l.done) || G.levels[0]).stage || "")),
+        h("span", { class: "live" + (c.online ? " on" : "") }, !CO ? "Connecting…" : c.online ? "Live from your database" : "Offline")),
+      body);
+  }
+
+  const TYPE_ICON = { lore: "lesson", field: "wrench", sql: "search", puzzle: "puzzle", boss: "siren" };
+
+  // A level as a path of task nodes, like a map through one floor of the office.
+  function levelMap(l) {
+    const ms = l.missions;
+    const n = ms.length;
+    const pts = ms.map((m, i) => ({ x: n > 1 ? 6 + i * (88 / (n - 1)) : 50, y: 38 + 24 * Math.sin(i * 1.15 + 0.4) }));
+    const curve = (upto) => pts.slice(0, upto + 1).map((p, i) => {
+      if (i === 0) return "M" + p.x * 10 + " " + p.y * 2;
+      const a = pts[i - 1];
+      const mx = (a.x + p.x) * 5;
+      return "C" + mx + " " + a.y * 2 + " " + mx + " " + p.y * 2 + " " + p.x * 10 + " " + p.y * 2;
+    }).join(" ");
+    const lastDone = ms.reduce((acc, m, i) => (m.status === "done" ? i : acc), -1);
+    const openIdx = ms.findIndex((m) => m.status === "open");
+    const reach = openIdx >= 0 ? openIdx : lastDone;
+    const svg = '<svg viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true">' +
+      '<path class="trail" d="' + curve(n - 1) + '"/>' +
+      (reach > 0 ? '<path class="trail done" d="' + curve(reach) + '"/>' : "") + "</svg>";
+    const map = h("div", { class: "map", html: svg });
+    ms.forEach((m, i) => {
+      const p = pts[i];
+      const inner = [
+        h("span", { class: "node-dot" }, m.status === "done" ? ICON("check") : m.status === "locked" ? ICON("lock") : ICON(TYPE_ICON[m.type])),
+        h("span", { class: "node-label" }, h("span", { class: "node-id" }, m.id), h("span", { class: "node-title" }, m.title)),
+        m.status === "done" ? h("span", { class: "node-stars" }, "★".repeat(m.stars) + "☆".repeat(3 - m.stars)) : null,
+        m.status === "open" ? h("span", { class: "you" }, "You") : null,
+      ];
+      const attrs = { class: "node s-" + m.status + " t-" + m.type + (m.type === "boss" ? " boss" : ""), style: "left:" + p.x + "%;top:" + p.y + "%",
+        title: m.title + " · " + TYPES[m.type].label + " · +" + m.xp + " XP" };
+      map.append(m.status === "locked" ? h("span", attrs, inner) : h("a", { ...attrs, href: "#/task/" + m.id }, inner));
+    });
+    return h("div", { class: "map-wrap" }, map);
+  }
+
+  function todayCard(href, icon, eyebrow, title, due, btn) {
+    return h("a", { class: "card today" + (due ? " due" : ""), href },
+      h("span", { class: "today-icon" }, ICON(icon)),
+      h("span", { class: "next-text" }, h("span", { class: "eyebrow" }, eyebrow), h("span", { class: "cta-title" }, title)),
+      btn ? h("span", { class: "btn" }, btn) : null);
+  }
+
   function viewRoadmap() {
+    loadCompany();
     const nxt = nextOpen();
     const v = h("div", { class: "view" });
     v.append(h("header", { class: "page-head" },
       h("p", { class: "eyebrow" }, G.company.name + " · " + G.company.tagline),
-      h("h1", null, hello() + " 👋"),
-      h("p", { class: "lede" }, "You joined Playline's data team. Each level is a new stage of the company, with real tasks from your colleagues. You do the work in your own tools, and the game checks it.")));
+      h("h1", null, hello() + ", " + G.player.rank.name.toLowerCase().replace(/^\w/, (c) => c.toUpperCase())),
+      h("p", { class: "lede" }, "Each level is a new stage of the company, with real tasks from your colleagues. You do the work in your own tools, and the game checks it.")));
+    v.append(companyEl(false));
+
+    const today = h("div", { class: "today-grid" });
     if (nxt) {
-      v.append(h("a", { class: "card next-task", href: "#/task/" + nxt.m.id },
-        h("span", { class: "next-icon t-" + nxt.m.type, "aria-hidden": "true" }, TYPES[nxt.m.type].icon),
+      today.append(h("a", { class: "card next-task", href: "#/task/" + nxt.m.id },
+        h("span", { class: "next-icon t-" + nxt.m.type }, ICON(TYPE_ICON[nxt.m.type])),
         h("span", { class: "next-text" },
           h("span", { class: "eyebrow" }, "Your next task · Level " + nxt.l.id),
           h("span", { class: "next-title" }, nxt.m.title),
           h("span", { class: "next-meta" }, TYPES[nxt.m.type].label + " · " + nxt.m.skill + " · +" + nxt.m.xp + " XP")),
-        h("span", { class: "btn primary" }, "Open →")));
+        h("span", { class: "btn primary" }, "Open", ICON("arrow"))));
     } else {
-      v.append(h("div", { class: "card empty-state" }, h("p", null, "🎉 You finished every task that's available. New levels are coming soon.")));
+      today.append(h("div", { class: "card empty-state" }, h("p", null, "You finished every task that's available. New levels are coming soon.")));
     }
-    const cta = reviewCta();
-    if (cta) v.append(cta);
+    const R = G.review;
+    if (R.unlocked) {
+      const due = R.queue.length;
+      today.append(todayCard("#/review", "refresh", "Daily review" + (R.streak ? " · " + R.streak + "-day streak" : ""),
+        due ? due + " card" + (due > 1 ? "s" : "") + " to review" : "Done for today", due > 0, due ? "Review" : null));
+    }
     const O = G.oncall;
     if (O.offered.length || O.picked) {
-      v.append(h("a", { class: "card review-cta" + (O.done_today ? "" : " due"), href: "#/oncall" },
-        h("span", { class: "next-icon", "aria-hidden": "true" }, O.done_today ? "✅" : "📟"),
-        h("span", { class: "next-text" },
-          h("span", { class: "eyebrow" }, "On call · " + O.solved + " of " + O.total + " alerts solved"),
-          h("span", { class: "cta-title" }, O.done_today ? "Today's alert is handled." : O.picked ? "You have an open alert: " + O.picked.title : O.offered.length + " new alert" + (O.offered.length > 1 ? "s" : "") + " in #alerts (about 3 min)")),
-        O.done_today ? null : h("span", { class: "btn" }, "Open →")));
+      today.append(todayCard("#/oncall", "bell", "On call · " + O.solved + "/" + O.total + " solved",
+        O.done_today ? "Today's alert is handled" : O.picked ? "Open alert: " + O.picked.title : O.offered.length + " new alert" + (O.offered.length > 1 ? "s" : ""),
+        !O.done_today, O.done_today ? null : "Open"));
     }
-    const list = h("ol", { class: "levels" });
+    v.append(today);
+
+    const floors = h("section", { class: "floors" }, h("h2", { class: "section-title" }, "The road to Head of Data"));
     for (const l of G.levels) {
       const done = l.missions.filter((m) => m.status === "done").length;
       const total = l.missions.length;
       const state = l.sealed ? "soon" : l.done ? "done" : l.unlocked ? "active" : "locked";
       const badge = { soon: "Coming soon", done: "Done", active: "In progress", locked: "Locked" }[state];
-      const inner = [
+      const head = h("div", { class: "floor-head" },
         h("span", { class: "lvl-num" }, String(l.id)),
         h("span", { class: "lvl-main" },
-          h("span", { class: "lvl-name" }, l.name),
-          h("span", { class: "lvl-topic" }, l.topic),
-          l.stage ? h("span", { class: "lvl-stage" }, l.stage) : null),
+          h("a", { class: "lvl-name", href: l.unlocked ? "#/level/" + l.id : null }, l.name),
+          h("span", { class: "lvl-topic" }, l.topic + (l.stage ? " · " + l.stage : ""))),
         h("span", { class: "lvl-side" },
           h("span", { class: "badge b-" + state }, badge),
-          total ? h("span", { class: "lvl-count" }, done + "/" + total + " tasks") : null,
-          total ? h("span", { class: "bar small" }, h("span", { style: "width:" + Math.round(done / total * 100) + "%" })) : null),
-      ];
-      list.append(h("li", null, l.unlocked
-        ? h("a", { class: "card lvl " + state, href: "#/level/" + l.id }, inner)
-        : h("div", { class: "card lvl " + state }, inner)));
+          total ? h("span", { class: "lvl-count" }, done + "/" + total) : null));
+      const showMap = total && state === "active";
+      const starsWon = l.missions.reduce((a, m) => a + (m.stars || 0), 0);
+      if (state === "done") head.querySelector(".lvl-side").prepend(h("span", { class: "floor-stars" }, ICON("star"), starsWon + "/" + total * 3));
+      floors.append(h("div", { class: "card floor " + state }, head, showMap ? levelMap(l) : null));
     }
-    v.append(h("section", null, h("h2", { class: "section-title" }, "Roadmap"), list));
+    v.append(floors);
     return v;
   }
 
@@ -286,12 +425,12 @@
     if (!l || !l.unlocked) return h("div", { class: "view" }, h("p", null, "This level is locked."), h("a", { href: "#/roadmap" }, "Back to the roadmap"));
     const rows = l.missions.map((m) => {
       const t = TYPES[m.type];
-      const statusIcon = m.status === "done" ? "✓" : m.status === "locked" ? "🔒" : "○";
+      const statusIcon = m.status === "done" ? ICON("check") : m.status === "locked" ? ICON("lock") : "";
       const inner = [
         h("span", { class: "task-status s-" + m.status, "aria-label": m.status }, statusIcon),
         h("span", { class: "task-id" }, m.id),
         h("span", { class: "task-title" }, m.title),
-        h("span", { class: "pill t-" + m.type }, t.icon + " " + t.label),
+        h("span", { class: "pill t-" + m.type }, ICON(TYPE_ICON[m.type]), t.label),
         h("span", { class: "task-xp" }, "+" + m.xp + " XP"),
         m.status === "done" ? stars(m.stars) : h("span", { class: "task-stars-empty" }),
       ];
@@ -345,7 +484,7 @@
       h("section", { class: "card details" },
         h("h2", { class: "card-title" }, "Details"),
         h("dl", null,
-          h("dt", null, "Type"), h("dd", null, h("span", { class: "pill t-" + m.type }, t.icon + " " + t.label)),
+          h("dt", null, "Type"), h("dd", null, h("span", { class: "pill t-" + m.type }, ICON(TYPE_ICON[m.type]), t.label)),
           h("dt", null, "Skill"), h("dd", null, m.skill),
           h("dt", null, "Reward"), h("dd", null, "+" + m.xp + " XP · +" + m.coffee + " ☕"),
           h("dt", null, "Status"), h("dd", null, m.status === "done" ? h("span", { class: "badge b-done" }, "Done") : h("span", { class: "badge b-active" }, "In progress")),
@@ -630,6 +769,7 @@
     parts.push(h("div", { class: "modal-actions" },
       h("button", { class: "btn primary", type: "button", onclick: () => { closeModal(); location.hash = "#/roadmap"; } }, "Back to work →")));
     openModal(parts);
+    confetti(false);
   }
 
   function reviewCardEl(card, answered) {
@@ -717,18 +857,6 @@
       h("div", { class: "boxes" }, R.boxes.map((n, i) => h("div", { class: "mbox" + (i >= 4 ? " mastered" : "") },
         h("span", { class: "mbox-n" }, String(n)), h("span", { class: "mbox-l" }, BOX_LABELS[i]))))));
     return v;
-  }
-
-  function reviewCta() {
-    const R = G.review;
-    if (!R.unlocked) return null;
-    const due = R.queue.length;
-    return h("a", { class: "card review-cta" + (due ? " due" : ""), href: "#/review" },
-      h("span", { class: "next-icon", "aria-hidden": "true" }, due ? "🧠" : "✅"),
-      h("span", { class: "next-text" },
-        h("span", { class: "eyebrow" }, "Daily review" + (R.streak ? " · 🔥 " + R.streak + "-day streak" : "")),
-        h("span", { class: "cta-title" }, due ? due + " card" + (due > 1 ? "s" : "") + " to review (about " + Math.max(1, Math.round(due * 0.4)) + " min)" : "Done for today. See you tomorrow!")),
-      due ? h("span", { class: "btn" }, "Review →") : null);
   }
 
   // ------------------------------------------------------------ on call
@@ -892,6 +1020,27 @@
     } catch (e) { toast(e.message, "bad"); }
   }
 
+  // A web of the seven skills. Each axis fills as you earn XP in that skill.
+  function skillRadar(skills, max) {
+    const keys = Object.keys(skills);
+    const n = keys.length, cx = 150, cy = 140, R = 100;
+    const pt = (i, f) => {
+      const a = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+      return [cx + Math.cos(a) * R * f, cy + Math.sin(a) * R * f];
+    };
+    const poly = (f) => keys.map((_, i) => pt(i, typeof f === "function" ? f(i) : f).map((v) => v.toFixed(1)).join(",")).join(" ");
+    let s = '<svg viewBox="-45 0 390 280" class="radar" role="img" aria-label="Skill radar">';
+    for (const f of [0.25, 0.5, 0.75, 1]) s += '<polygon class="radar-grid" points="' + poly(f) + '"/>';
+    keys.forEach((_, i) => { const [x, y] = pt(i, 1); s += '<line class="radar-grid" x1="' + cx + '" y1="' + cy + '" x2="' + x.toFixed(1) + '" y2="' + y.toFixed(1) + '"/>'; });
+    s += '<polygon class="radar-shape" points="' + poly((i) => Math.max(0.04, skills[keys[i]] / max)) + '"/>';
+    keys.forEach((k, i) => {
+      const [x, y] = pt(i, 1.2);
+      const anchor = Math.abs(x - cx) < 10 ? "middle" : x < cx ? "end" : "start";
+      s += '<text class="radar-label" x="' + x.toFixed(1) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="' + anchor + '">' + k + "</text>";
+    });
+    return h("div", { class: "radar-box", html: s + "</svg>" });
+  }
+
   // ------------------------------------------------------------ knowledge base / career
   function viewWiki() {
     const open = G.codex.filter((c) => c.text);
@@ -932,9 +1081,10 @@
           h("span", { class: "bar" }, h("span", { style: "width:" + Math.round(G.review.interview_ready / Math.max(1, G.review.interview_total) * 100) + "%" })),
           h("span", { class: "small" }, G.review.interview_ready + " of " + G.review.interview_total + " known")),
         h("div", { class: "row-actions" }, h("a", { class: "btn", href: "#/interview" }, "🎤 Practise a mock interview"))),
-      h("section", { class: "card" }, h("h2", { class: "card-title" }, "Skills"),
-        h("ul", { class: "skills" }, Object.entries(p.skills).map(([k, v]) =>
-          h("li", null, h("span", null, k), h("span", { class: "bar" }, h("span", { style: "width:" + Math.round(v / maxSkill * 100) + "%" })), h("span", { class: "muted small" }, v + " XP"))))),
+      h("section", { class: "card skills-card" }, h("h2", { class: "card-title" }, "Skills"),
+        h("div", { class: "skills-wrap" }, skillRadar(p.skills, maxSkill),
+          h("ul", { class: "skills" }, Object.entries(p.skills).map(([k, v]) =>
+            h("li", null, h("span", null, k), h("span", { class: "bar" }, h("span", { style: "width:" + Math.round(v / maxSkill * 100) + "%" })), h("span", { class: "muted small num" }, v + " XP")))))),
       h("section", { class: "card" }, h("h2", { class: "card-title" }, "Badges"),
         h("ul", { class: "badges" }, p.achievements.map((a) => h("li", { class: a.on ? "on" : "" },
           h("span", { class: "badge-icon", "aria-hidden": "true" }, a.on ? "🏆" : "🔒"),

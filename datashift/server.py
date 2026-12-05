@@ -76,6 +76,11 @@ def hint(mid: str, body: HintIn):
     return _call(game.buy_hint, mid, body.index)
 
 
+@app.get("/api/company")
+def company():
+    return game.company_stats()
+
+
 @app.post("/api/review/answer")
 def review_answer(body: ReviewIn):
     return _call(game.review_answer, body.card, body.choice)

@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -19,14 +19,14 @@
       </a>
       <div id="me" class="me"></div>
       <nav class="nav" aria-label="Main">
-        <a href="#/roadmap" data-tab="roadmap"><span class="nav-icon" aria-hidden="true">◫</span>Roadmap</a>
-        <a href="#/review" data-tab="review"><span class="nav-icon" aria-hidden="true">↻</span>Daily review<span id="review-count" class="nav-count" hidden></span></a>
-        <a href="#/oncall" data-tab="oncall"><span class="nav-icon" aria-hidden="true">⚑</span>On call<span id="oncall-count" class="nav-count" hidden></span></a>
-        <a href="#/interview" data-tab="interview"><span class="nav-icon" aria-hidden="true">◎</span>Interview</a>
-        <a href="#/wiki" data-tab="wiki"><span class="nav-icon" aria-hidden="true">❏</span>Knowledge base</a>
-        <a href="#/career" data-tab="career"><span class="nav-icon" aria-hidden="true">↗</span>Career</a>
+        <a href="#/roadmap" data-tab="roadmap"><span class="nav-icon" data-icon="map"></span>Roadmap</a>
+        <a href="#/review" data-tab="review"><span class="nav-icon" data-icon="refresh"></span>Daily review<span id="review-count" class="nav-count" hidden></span></a>
+        <a href="#/oncall" data-tab="oncall"><span class="nav-icon" data-icon="bell"></span>On call<span id="oncall-count" class="nav-count" hidden></span></a>
+        <a href="#/interview" data-tab="interview"><span class="nav-icon" data-icon="mic"></span>Interview</a>
+        <a href="#/wiki" data-tab="wiki"><span class="nav-icon" data-icon="book"></span>Knowledge base</a>
+        <a href="#/career" data-tab="career"><span class="nav-icon" data-icon="briefcase"></span>Career</a>
       </nav>
-      <p class="sidebar-foot">Data Shift · v0.4</p>
+      <p class="sidebar-foot">Data Shift · v0.5</p>
     </aside>
     <main id="app" tabindex="-1">
       <p class="loading">Loading your workspace…</p>
@@ -37,6 +37,8 @@
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="md.js"></script>
+  <script src="icons.js"></script>
+  <script>document.querySelectorAll("[data-icon]").forEach((el) => el.append(ICON(el.dataset.icon)));</script>
   <script src="app.js"></script>
 </body>
 </html>
