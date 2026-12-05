@@ -354,6 +354,35 @@ pre.code code { background: none; border: 0; padding: 0; color: inherit; font-si
 .mbox-l { font-size: 0.72rem; color: var(--muted); text-align: center; }
 .ready-row { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; margin-top: 10px; }
 
+.small-btn { font-size: 0.76rem; padding: 4px 10px; margin-top: 6px; align-self: flex-start; }
+
+/* clarify the request */
+.clarify { display: flex; flex-direction: column; gap: 12px; border-color: color-mix(in srgb, var(--t-lore) 40%, var(--line)); }
+.option.picked { border-color: var(--t-lore); background: color-mix(in srgb, var(--t-lore) 10%, var(--surface)); }
+.option.picked .opt-key { background: var(--t-lore); color: #fff; }
+.qa { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); }
+.qa.bad { background: var(--xp-soft); }
+.qa.missed { opacity: 0.85; }
+.qa-q { font-weight: 600; font-size: 0.92rem; }
+
+/* on call */
+.alerts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.alert { display: flex; flex-direction: column; gap: 10px; text-align: left; font: inherit; color: var(--text); cursor: pointer; transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s; }
+.alert:hover:not(:disabled) { transform: translateY(-2px); box-shadow: var(--shadow-lg); border-color: var(--bad); }
+.alert-top { display: flex; justify-content: space-between; align-items: center; }
+.alert-title { font-weight: 700; font-size: 1.05rem; }
+.alert-from { display: flex; align-items: center; gap: 8px; }
+.alert-from .avatar { width: 28px; height: 28px; font-size: 0.7rem; }
+.sev-chip { font-size: 0.72rem; font-weight: 700; padding: 2px 9px; border-radius: 99px; background: var(--ok-soft); color: var(--ok); }
+.d2 .sev-chip { background: var(--xp-soft); color: var(--xp); }
+.d3 .sev-chip { background: var(--bad-soft); color: var(--bad); }
+.review-meta .avatar { width: 28px; height: 28px; font-size: 0.7rem; }
+
+/* interview */
+.iv-left { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--bad); }
+.iv-bar > span { background: var(--bad); transition: width 1s linear; }
+.portfolio-preview { text-align: left; max-height: 55vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; font-size: 0.9rem; }
+
 /* knowledge base and career */
 .wiki { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
 .article { display: flex; flex-direction: column; gap: 8px; }

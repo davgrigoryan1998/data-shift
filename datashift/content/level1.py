@@ -461,9 +461,31 @@ LEVEL = {
             "xp": 80,
             "coffee": 3,
             "story": [
-                ("daniel", "Hi! I'm Daniel, I work on risk and responsible gaming. In every country, I need the three players who bet the most money."),
+                ("daniel", "Hi! I'm Daniel, I work on risk and responsible gaming. Can you get me a list of our biggest players? Thanks!"),
                 ("daniel", "Two reasons. The VIP team wants to look after them. And my team must check that they're not betting more than they can afford. It's a legal requirement."),
+                ("lena", "\"Biggest players\" can mean five different things. Before you write any SQL, ask Daniel what he really needs. You get time for **four** questions, so choose well."),
             ],
+            "clarify": {
+                "npc": "daniel",
+                "intro": "Daniel has a few minutes before his next meeting. Choose **4** questions to ask him.",
+                "pick": 4,
+                "options": [
+                    {"id": "a", "good": True, "text": "What does \"biggest\" mean: money staked, money lost, or money deposited?",
+                     "reply": ("daniel", "Money staked. We call it **turnover**: the total stake of their settled bets, so won or lost. Open and cancelled bets don't count yet.")},
+                    {"id": "b", "good": True, "text": "Do you want one list for the whole company, or a list per country?",
+                     "reply": ("daniel", "Per country. Every market has its own regulator. The **top 3 in each country** is enough.")},
+                    {"id": "c", "good": True, "text": "Do you need anything to compare them with, like their share of the country's turnover?",
+                     "reply": ("daniel", "Yes, great question! Their **share of the country's total turnover**, in percent. 2% is normal, 20% from one person worries me.")},
+                    {"id": "d", "good": True, "text": "What should happen if two players have exactly the same turnover?",
+                     "reply": ("daniel", "Hm, rare, but give the **lower player_id** the better rank. I need exactly three per country, not four.")},
+                    {"id": "e", "good": False, "text": "Which colors would you like for the chart?",
+                     "reply": ("lena", "He didn't ask for a chart. Find out *what* to calculate first. The way it looks comes much later.")},
+                    {"id": "f", "good": False, "text": "Should I email the list with names and emails to the VIP team directly?",
+                     "reply": ("daniel", "Please don't! That's personal data. It only goes through approved tools, and that isn't our question today anyway.")},
+                    {"id": "g", "good": False, "text": "Can I do it in Python instead of SQL?",
+                     "reply": ("lena", "That's your choice, not Daniel's. Use your questions to understand *his* problem.")},
+                ],
+            },
             "body": md("""
                 Return exactly these columns:
 

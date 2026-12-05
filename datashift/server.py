@@ -30,6 +30,20 @@ class ReviewIn(BaseModel):
     choice: int
 
 
+class ClarifyIn(BaseModel):
+    picks: list[str]
+
+
+class OncallIn(BaseModel):
+    id: str
+    choice: int | None = None
+
+
+class InterviewIn(BaseModel):
+    card: str
+    choice: int
+
+
 def _call(fn, *args):
     try:
         return fn(*args)
@@ -65,6 +79,46 @@ def hint(mid: str, body: HintIn):
 @app.post("/api/review/answer")
 def review_answer(body: ReviewIn):
     return _call(game.review_answer, body.card, body.choice)
+
+
+@app.post("/api/review/freeze")
+def buy_freeze():
+    return _call(game.buy_freeze)
+
+
+@app.post("/api/missions/{mid}/clarify")
+def clarify(mid: str, body: ClarifyIn):
+    return _call(game.clarify, mid, body.picks)
+
+
+@app.post("/api/oncall/pick")
+def oncall_pick(body: OncallIn):
+    return _call(game.oncall_pick, body.id)
+
+
+@app.post("/api/oncall/answer")
+def oncall_answer(body: OncallIn):
+    return _call(game.oncall_answer, body.id, body.choice)
+
+
+@app.post("/api/interview/start")
+def interview_start():
+    return _call(game.interview_start)
+
+
+@app.post("/api/interview/answer")
+def interview_answer(body: InterviewIn):
+    return _call(game.interview_answer, body.card, body.choice)
+
+
+@app.post("/api/interview/finish")
+def interview_finish():
+    return _call(game.interview_finish)
+
+
+@app.post("/api/portfolio")
+def portfolio():
+    return _call(game.write_portfolio)
 
 
 @app.post("/api/reset")

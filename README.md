@@ -51,6 +51,14 @@ Every finished task unlocks a few **review cards**: short new questions about it
 - Finishing your review keeps your **🔥 streak** going and earns coffee (one extra for a perfect review). Days with nothing due don't break the streak.
 - Each right answer is worth XP, so remembering counts, not just showing up.
 - Cards marked **🎤** are typical junior data engineer interview questions. The Career page shows how many you know well.
+- **🧊 Streak freezes** cost 3 coffee each (you can hold 2). Each one saves your streak for one missed day.
+
+## More ways to practise
+
+- **❓ Clarify the request.** Some colleagues ask for vague things ("our biggest players", "the usual numbers"). Before the task starts, you choose which questions to ask. Good questions make the task clear; useless ones cost a star.
+- **📟 On call.** Every day, up to three short alerts from #alerts: a broken query, a bad pipeline, a leaked secret. Take one, find the bug, one answer only. Alerts unlock as you learn the ideas behind them.
+- **🎤 Mock interview.** Six questions from the ideas you've unlocked, 45 seconds each. It doesn't change your review cards.
+- **📄 Portfolio.** On the Career page, the game writes `PORTFOLIO.md`: what you built, with links to your own code. Commit it with your work.
 
 ## Roadmap
 

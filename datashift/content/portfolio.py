@@ -1,0 +1,27 @@
+"""What each finished task adds to PORTFOLIO.md: a one-line description an employer can read, and the player's files."""
+
+PORTFOLIO = {
+    "0.2": {"title": "A data engineer's workstation", "text": "Set up Python, Git, VS Code, a local PostgreSQL (Docker or native) and DBeaver."},
+    "1.2": {"title": "A local Postgres source system", "text": "Ran PostgreSQL with persistent storage, with credentials kept in an ignored `.env` file and never committed.",
+            "files": ["docker-compose.yml"]},
+    "1.3": {"title": "A synthetic data generator", "text": "Generated realistic players (uneven markets, unique keys, believable sign-up dates) with Python and Faker, safe to re-run.",
+            "files": ["generator/generate.py"]},
+    "1.5": {"title": "A relational model for a betting app", "text": "Designed games, bets and transactions with primary and foreign keys and exact money types, and bulk-loaded 100,000+ bets with a realistic house margin.",
+            "files": ["generator/generate.py"]},
+    "1.7": {"title": "Fixed a broken revenue report", "text": "Found and fixed fan-out, a LEFT JOIN that acted as an inner join, a moving time window and wrong revenue logic, so GGR matched Finance to the cent.",
+            "files": ["sql/1.7_ggr.sql", "notes/1.7-ggr.md"]},
+    "1.8": {"title": "Top players per market", "text": "Clarified a vague request, then used window functions (ROW_NUMBER, SUM OVER) for the top 3 players per country and their share of turnover.",
+            "files": ["sql/1.8_top_players.sql"]},
+    "1.B": {"title": "Made a data generator deterministic", "text": "Solved an incident where test data changed on every run: fixed seeds, clock, id sequences and loop order.",
+            "files": ["generator/generate.py"]},
+    "2.2": {"title": "Exports in CSV and Parquet", "text": "Exported all bets to well-formed CSV and typed Parquet (decimal money, UTC timestamps), and measured the size difference.",
+            "files": ["pipelines/export_bets.py", "notes/2.2-formats.md"]},
+    "2.3": {"title": "A partitioned data lake", "text": "Built a Hive-partitioned Parquet lake by month, verified against the source month by month.",
+            "files": ["pipelines/partition_bets.py"]},
+    "2.4": {"title": "Analytics on the lake with DuckDB", "text": "Answered Finance's monthly GGR and margin questions from Parquet files, matching the source database exactly.",
+            "files": ["sql/2.4_lake_monthly.sql"]},
+    "2.6": {"title": "Cleaned a messy partner feed", "text": "Turned a JSON Lines feed with two schema versions, re-sent duplicates, test records, local times and money in cents into one clean UTC table.",
+            "files": ["pipelines/clean_feed.py", "notes/2.6-feed.md"]},
+    "2.B": {"title": "Idempotent pipeline and backfill", "text": "Solved a double-counting incident: made partition writes safe to re-run, then backfilled a single month after a source fix.",
+            "files": ["pipelines/partition_bets.py"]},
+}

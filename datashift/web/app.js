@@ -167,6 +167,10 @@
     const count = $("#review-count");
     count.textContent = due ? String(due) : "";
     count.hidden = !due;
+    const alert = $("#oncall-count");
+    const waiting = G.oncall.offered.length > 0 && !G.oncall.done_today;
+    alert.textContent = waiting ? "1" : "";
+    alert.hidden = !waiting;
   }
 
   // ------------------------------------------------------------ chat
@@ -242,6 +246,15 @@
     }
     const cta = reviewCta();
     if (cta) v.append(cta);
+    const O = G.oncall;
+    if (O.offered.length || O.picked) {
+      v.append(h("a", { class: "card review-cta" + (O.done_today ? "" : " due"), href: "#/oncall" },
+        h("span", { class: "next-icon", "aria-hidden": "true" }, O.done_today ? "✅" : "📟"),
+        h("span", { class: "next-text" },
+          h("span", { class: "eyebrow" }, "On call · " + O.solved + " of " + O.total + " alerts solved"),
+          h("span", { class: "cta-title" }, O.done_today ? "Today's alert is handled." : O.picked ? "You have an open alert: " + O.picked.title : O.offered.length + " new alert" + (O.offered.length > 1 ? "s" : "") + " in #alerts (about 3 min)")),
+        O.done_today ? null : h("span", { class: "btn" }, "Open →")));
+    }
     const list = h("ol", { class: "levels" });
     for (const l of G.levels) {
       const done = l.missions.filter((m) => m.status === "done").length;
@@ -310,7 +323,10 @@
     const chat = chatEl(m);
     main.append(chat.el);
 
-    if (chat.finished) {
+    if (chat.finished && m.clarify && !m.clarify.done) {
+      main.append(clarifyPanel(m));
+    } else if (chat.finished) {
+      if (m.clarify) main.append(clarifyResult(m));
       if (m.status === "done" && m.debrief.length) {
         main.append(h("section", { class: "card done-card" }, h("p", { class: "eyebrow ok" }, "✓ Done"), h("div", { class: "chat compact" }, m.debrief.map(msgEl))));
       }
@@ -334,7 +350,7 @@
           h("dt", null, "Reward"), h("dd", null, "+" + m.xp + " XP · +" + m.coffee + " ☕"),
           h("dt", null, "Status"), h("dd", null, m.status === "done" ? h("span", { class: "badge b-done" }, "Done") : h("span", { class: "badge b-active" }, "In progress")),
           m.status === "done" ? [h("dt", null, "Review"), h("dd", null, stars(m.stars))] : null)),
-      m.hints.length && chat.finished ? hintsPanel(m) : null);
+      m.hints.length && chat.finished && !(m.clarify && !m.clarify.done) ? hintsPanel(m) : null);
 
     return h("div", { class: "view" },
       h("a", { class: "back", href: "#/level/" + l.id }, "← Level " + l.id + " · " + l.name),
@@ -342,6 +358,46 @@
         h("p", { class: "eyebrow" }, "Task " + m.id),
         h("h1", null, m.title)),
       h("div", { class: "task-layout" }, main, side));
+  }
+
+  // ------------------------------------------------------------ clarify the request
+  const picks = {};
+  function clarifyPanel(m) {
+    const c = m.clarify;
+    const sel = (picks[m.id] = picks[m.id] || new Set());
+    const npc = G.npcs[c.npc] || {};
+    const box = h("section", { class: "card clarify" },
+      h("p", { class: "eyebrow" }, "❓ Clarify the request"),
+      h("p", null, mdInline(c.intro)),
+      h("p", { class: "muted small" }, "Good questions make the task clear. Useless ones waste " + (npc.name || "their").split(" ")[0] + "'s time and cost a star from your review."));
+    const list = h("div", { class: "options" });
+    c.options.forEach((o) => {
+      const on = sel.has(o.id);
+      list.append(h("button", {
+        type: "button", class: "option" + (on ? " picked" : ""), "aria-pressed": on ? "true" : "false",
+        disabled: (!on && sel.size >= c.pick) || ui.busy || null,
+        onclick: () => { on ? sel.delete(o.id) : sel.add(o.id); render(); },
+      }, h("span", { class: "opt-key" }, on ? "✓" : ""), mdInline(o.text)));
+    });
+    box.append(list);
+    box.append(h("div", { class: "row-actions" },
+      h("button", { class: "btn primary big", type: "button", disabled: sel.size !== c.pick || ui.busy || null,
+        onclick: () => act(async () => {
+          const res = await api("/api/missions/" + m.id + "/clarify", { picks: [...sel] });
+          toast(res.bad ? res.bad + " question" + (res.bad > 1 ? "s" : "") + " didn't help. That costs a star." : "Great questions! The task is clear now.", res.bad ? "bad" : "good");
+          return res;
+        }) }, "Ask " + c.pick + " questions"),
+      h("span", { class: "muted small" }, sel.size + " of " + c.pick + " chosen")));
+    return box;
+  }
+
+  function clarifyResult(m) {
+    const c = m.clarify;
+    return h("section", { class: "card clarify done" },
+      h("p", { class: "eyebrow" }, "❓ What you found out"),
+      h("div", { class: "chat compact" }, c.answers.map((a) => h("div", { class: "qa" + (a.asked ? "" : " missed") + (a.good ? "" : " bad") },
+        h("p", { class: "qa-q" }, a.asked ? (a.good ? "✓ " : "✕ ") : "＋ ", mdInline(a.text), a.asked ? null : h("span", { class: "muted small" }, " (you didn't ask this, but you'll need it)")),
+        msgEl(a.reply)))));
   }
 
   function reportEl(rep) {
@@ -567,6 +623,7 @@
         h("span", { class: "gain coffee" }, "+" + s.coffee + " ☕")),
     ];
     if (s.wrong === 0) parts.push(h("p", { class: "small muted" }, "Perfect review: one extra coffee for you."));
+    if (s.freezes_used) parts.push(h("p", { class: "small muted" }, "🧊 " + s.freezes_used + " streak freeze" + (s.freezes_used > 1 ? "s" : "") + " saved your streak."));
     if (res.rank_up) parts.push(h("div", { class: "promo" }, h("strong", null, "Promotion! 🎊"), h("span", null, "You're now a " + res.rank_up + ".")));
     const extras = (res.achievements || []).map((a) => h("li", null, "🏆 Badge: " + a.name + " · " + a.desc));
     if (extras.length) parts.push(h("ul", { class: "reward-extras" }, extras));
@@ -627,6 +684,11 @@
 
     v.append(h("section", { class: "review-stats" },
       h("div", { class: "card stat" }, h("span", { class: "stat-num" }, "🔥 " + R.streak), h("span", { class: "stat-label" }, "day streak · best " + R.best)),
+      h("div", { class: "card stat" }, h("span", { class: "stat-num" }, "🧊 " + R.freezes + "/" + R.max_freezes),
+        h("span", { class: "stat-label" }, "streak freezes: each one saves your streak for a missed day"),
+        R.freezes < R.max_freezes ? h("button", { class: "btn small-btn", type: "button", disabled: G.player.coffee < R.freeze_cost || ui.busy || null,
+          onclick: () => act(async () => { const r = await api("/api/review/freeze", {}); toast("Streak freeze ready 🧊", "good"); return r; }) },
+          "Buy one · " + R.freeze_cost + " ☕") : null),
       h("div", { class: "card stat" }, h("span", { class: "stat-num" }, R.mastered + "/" + R.unlocked), h("span", { class: "stat-label" }, "cards mastered")),
       h("div", { class: "card stat" }, h("span", { class: "stat-num" }, "🎤 " + R.interview_ready + "/" + R.interview_total), h("span", { class: "stat-label" }, "interview questions you know well")),
       h("div", { class: "card stat" }, h("span", { class: "stat-num" }, R.unlocked + "/" + R.total), h("span", { class: "stat-label" }, "cards unlocked"))));
@@ -669,6 +731,167 @@
       due ? h("span", { class: "btn" }, "Review →") : null);
   }
 
+  // ------------------------------------------------------------ on call
+  const DIFF = { 1: "Easy", 2: "Medium", 3: "Hard" };
+
+  function viewOncall() {
+    const O = G.oncall;
+    const v = h("div", { class: "view" });
+    v.append(h("header", { class: "page-head" },
+      h("p", { class: "eyebrow" }, "📟 #alerts · one alert a day · " + O.solved + " of " + O.total + " solved"),
+      h("h1", null, "On call"),
+      h("p", { class: "lede" }, "Real data engineers spend part of their week on call: something breaks, and they find out why. Every day you get up to three alerts. Take one, read the code, find the bug. You get one answer, so think first.")));
+
+    if (!O.unlocked) {
+      v.append(h("div", { class: "card empty-state" }, h("p", null, "No alerts for you yet. They unlock as you finish tasks in Level 1.")));
+      return v;
+    }
+    if (!O.picked) {
+      if (!O.offered.length) {
+        v.append(h("div", { class: "card empty-state" }, h("p", null, "🎉 You've solved every alert you've unlocked so far. Finish more tasks for new ones.")));
+        return v;
+      }
+      v.append(h("h2", { class: "section-title" }, "Today's alerts: choose one"));
+      v.append(h("div", { class: "alerts" }, O.offered.map((a) => {
+        const npc = G.npcs[a.npc] || {};
+        return h("button", { type: "button", class: "card alert d" + a.difficulty, disabled: ui.busy || null,
+          onclick: () => act(() => api("/api/oncall/pick", { id: a.id })) },
+          h("span", { class: "alert-top" }, h("span", { class: "sev-chip" }, DIFF[a.difficulty]), h("span", { class: "muted small" }, "+" + a.xp + " XP · +1 ☕")),
+          h("span", { class: "alert-title" }, a.title),
+          h("span", { class: "alert-from" }, avatar(npc), h("span", { class: "muted small" }, "from " + (npc.name || ""))));
+      })));
+      return v;
+    }
+
+    const a = O.picked;
+    const npc = G.npcs[a.npc] || {};
+    const res = a.result;
+    const order = shuffled("oc:" + a.id, a.options.length);
+    const card = h("section", { class: "card review-card d" + a.difficulty + (res ? (res.correct ? " is-right" : " is-wrong") : "") },
+      h("div", { class: "review-meta" }, h("span", { class: "sev-chip" }, DIFF[a.difficulty]), avatar(npc),
+        h("span", null, h("strong", null, a.title), h("span", { class: "muted small" }, " · from " + npc.name))),
+      md(a.text));
+    const opts = h("div", { class: "options" });
+    order.forEach((oi, pos) => {
+      let cls = "option";
+      if (res) { if (oi === res.answer) cls += " correct"; else if (oi === res.choice) cls += " wrong"; }
+      opts.append(h("button", { type: "button", class: cls, disabled: !!res || ui.busy || null,
+        onclick: () => act(async () => {
+          const r = await api("/api/oncall/answer", { id: a.id, choice: oi });
+          toast(r.correct ? "Fixed! +" + r.xp + " XP, +1 ☕" : "Not this time. Read the explanation, the alert can come back another day.", r.correct ? "good" : "bad");
+          if (r.rank_up) toast("Promotion! You're now a " + r.rank_up + ".", "good");
+          return r;
+        }) }, h("span", { class: "opt-key" }, "ABCDEF"[pos]), mdInline(a.options[oi])));
+    });
+    card.append(opts);
+    if (res) {
+      card.append(h("p", { class: res.correct ? "explain" : "nudge" }, res.correct ? "✓ " : "✕ ", mdInline(res.explain)));
+      card.append(h("p", { class: "muted small" }, "That's today's alert. New alerts tomorrow."));
+    }
+    v.append(card);
+    return v;
+  }
+
+  // ------------------------------------------------------------ mock interview
+  const iv = { qs: null, i: 0, results: [], left: 0, timer: null, done: null, last: null };
+
+  function stopTimer() { if (iv.timer) { clearInterval(iv.timer); iv.timer = null; } }
+  function startTimer() {
+    stopTimer();
+    iv.left = iv.seconds;
+    iv.timer = setInterval(() => {
+      iv.left--;
+      const bar = $("#iv-time");
+      if (bar) { bar.style.width = Math.max(0, iv.left / iv.seconds * 100) + "%"; $("#iv-left").textContent = Math.max(0, iv.left) + " s"; }
+      if (iv.left <= 0) { stopTimer(); answerIv(-1); }
+    }, 1000);
+  }
+  async function answerIv(choice) {
+    const q = iv.qs[iv.i];
+    stopTimer();
+    try {
+      const r = await api("/api/interview/answer", { card: q.id, choice });
+      iv.last = { q, choice, r };
+      iv.results.push(r.correct);
+    } catch (e) { toast(e.message, "bad"); }
+    render();
+  }
+  async function nextIv() {
+    iv.last = null;
+    iv.i++;
+    if (iv.i >= iv.qs.length) {
+      iv.done = await api("/api/interview/finish", {});
+      iv.qs = null;
+      G = await api("/api/game");
+    } else startTimer();
+    render();
+  }
+
+  function viewInterview() {
+    const v = h("div", { class: "view" });
+    v.append(h("header", { class: "page-head" },
+      h("p", { class: "eyebrow" }, "🎤 Practice · doesn't change your review cards"),
+      h("h1", null, "Mock interview"),
+      h("p", { class: "lede" }, "A hiring manager asks " + 6 + " questions about ideas you've already learned, interview questions first. You have 45 seconds for each one, like a real conversation: no time to look things up.")));
+    if (iv.qs) {
+      const q = iv.qs[iv.i];
+      const last = iv.last;
+      const card = h("section", { class: "card review-card" + (last ? (last.r.correct ? " is-right" : " is-wrong") : "") });
+      card.append(h("div", { class: "review-meta" },
+        h("span", { class: "muted small" }, "Question " + (iv.i + 1) + " of " + iv.qs.length),
+        q.interview ? h("span", { class: "pill t-sql" }, "🎤 Interview question") : null,
+        last ? null : h("span", { class: "iv-left", id: "iv-left" }, iv.left + " s")));
+      if (!last) card.append(h("span", { class: "bar iv-bar" }, h("span", { id: "iv-time", style: "width:" + (iv.left / iv.seconds * 100) + "%" })));
+      card.append(h("p", { class: "q-text" }, mdInline(q.q)));
+      const order = shuffled("iv:" + q.id + ":" + iv.runId, q.options.length);
+      const opts = h("div", { class: "options" });
+      order.forEach((oi, pos) => {
+        let cls = "option";
+        if (last) { if (oi === last.r.answer) cls += " correct"; else if (oi === last.choice) cls += " wrong"; }
+        opts.append(h("button", { type: "button", class: cls, disabled: !!last || null, onclick: () => answerIv(oi) },
+          h("span", { class: "opt-key" }, "ABCDEF"[pos]), mdInline(q.options[oi])));
+      });
+      card.append(opts);
+      if (last) {
+        card.append(h("p", { class: last.r.correct ? "explain" : "nudge" },
+          last.choice === -1 ? "⏱ Time's up. " : last.r.correct ? "✓ " : "✕ ", mdInline(last.r.explain)));
+        card.append(h("div", { class: "row-actions" }, h("button", { class: "btn primary big", type: "button", "data-autofocus": "1", onclick: nextIv },
+          iv.i + 1 < iv.qs.length ? "Next question →" : "See the result")));
+      }
+      v.append(card);
+      return v;
+    }
+    if (iv.done) {
+      const d = iv.done;
+      v.append(h("section", { class: "card review-done" },
+        h("p", { class: "reward-icon", "aria-hidden": "true" }, d.right === d.total ? "🎉" : d.right / d.total >= 0.7 ? "🙂" : "📚"),
+        h("h2", null, d.right + " of " + d.total + " right"),
+        h("p", null, d.verdict),
+        h("p", { class: "muted small" }, (d.new_best ? "New personal best! " : "") + (d.coffee ? "+1 ☕ for a strong interview today." : "")),
+        h("div", { class: "row-actions" },
+          h("button", { class: "btn primary", type: "button", onclick: startInterview }, "Try another interview"),
+          h("a", { class: "btn", href: "#/review" }, "Daily review"))));
+      return v;
+    }
+    const I = G.interview;
+    v.append(h("section", { class: "card review-done" },
+      h("p", { class: "reward-icon", "aria-hidden": "true" }, "🎤"),
+      h("h2", null, "Ready when you are"),
+      h("p", { class: "muted" }, I.runs ? "Best so far: " + I.best + " of " + I.best_total + " · " + I.runs + " interview" + (I.runs > 1 ? "s" : "") + " done" : "Your first interview. Breathe, and read each question twice."),
+      h("button", { class: "btn primary big", type: "button", disabled: G.review.unlocked < 4 || null, onclick: startInterview }, "Start the interview"),
+      G.review.unlocked < 4 ? h("p", { class: "muted small" }, "Finish a few more tasks first: you need at least 4 review cards.") : null));
+    return v;
+  }
+
+  async function startInterview() {
+    try {
+      const r = await api("/api/interview/start", {});
+      Object.assign(iv, { qs: r.questions, seconds: r.seconds, i: 0, results: [], done: null, last: null, runId: Date.now() });
+      startTimer();
+      render();
+    } catch (e) { toast(e.message, "bad"); }
+  }
+
   // ------------------------------------------------------------ knowledge base / career
   function viewWiki() {
     const open = G.codex.filter((c) => c.text);
@@ -694,11 +917,21 @@
       h("section", { class: "card" }, h("h2", { class: "card-title" }, "Career ladder"),
         h("ol", { class: "ladder" }, p.ranks.map((r) => h("li", { class: p.rank.name === r.name ? "current" : p.xp >= r.xp ? "reached" : "" },
           h("span", null, r.name), h("span", { class: "muted small" }, r.xp + " XP"))))),
+      h("section", { class: "card" }, h("h2", { class: "card-title" }, "Your portfolio"),
+        h("p", { class: "muted small" }, "The game writes ", h("code", null, "PORTFOLIO.md"), " in your project folder: what you built, with links to your own code. Commit it with your work, and anyone who opens your GitHub repo can see it."),
+        h("div", { class: "row-actions" },
+          h("button", { class: "btn primary", type: "button", disabled: ui.busy || null, onclick: () => act(async () => {
+            const r = await api("/api/portfolio", {});
+            openModal([h("p", { class: "eyebrow" }, "Saved to " + r.path), h("div", { class: "portfolio-preview" }, md(r.text)),
+              h("div", { class: "modal-actions" }, h("button", { class: "btn primary", type: "button", onclick: closeModal }, "Close"))]);
+            return null;
+          }) }, G.portfolio_exists ? "Update PORTFOLIO.md" : "Write PORTFOLIO.md"))),
       h("section", { class: "card" }, h("h2", { class: "card-title" }, "Interview readiness"),
         h("p", { class: "muted small" }, "Review cards marked 🎤 are typical questions from junior data engineer interviews. A card counts as known once it's in box 3 or higher in your ", h("a", { href: "#/review" }, "daily review"), "."),
         h("div", { class: "ready-row" },
           h("span", { class: "bar" }, h("span", { style: "width:" + Math.round(G.review.interview_ready / Math.max(1, G.review.interview_total) * 100) + "%" })),
-          h("span", { class: "small" }, G.review.interview_ready + " of " + G.review.interview_total + " known"))),
+          h("span", { class: "small" }, G.review.interview_ready + " of " + G.review.interview_total + " known")),
+        h("div", { class: "row-actions" }, h("a", { class: "btn", href: "#/interview" }, "🎤 Practise a mock interview"))),
       h("section", { class: "card" }, h("h2", { class: "card-title" }, "Skills"),
         h("ul", { class: "skills" }, Object.entries(p.skills).map(([k, v]) =>
           h("li", null, h("span", null, k), h("span", { class: "bar" }, h("span", { style: "width:" + Math.round(v / maxSkill * 100) + "%" })), h("span", { class: "muted small" }, v + " XP"))))),
@@ -736,6 +969,8 @@
     else if (r.view === "task") v = viewTask(r.arg);
     else if (r.view === "wiki") v = viewWiki();
     else if (r.view === "review") v = viewReview();
+    else if (r.view === "oncall") v = viewOncall();
+    else if (r.view === "interview") v = viewInterview();
     else if (r.view === "career") v = viewCareer();
     else v = viewRoadmap();
     if (location.hash !== renderedRoute) { v.classList.add("enter"); renderedRoute = location.hash; }

@@ -224,8 +224,28 @@ LEVEL = {
             "coffee": 3,
             "story": [
                 ("maya", "Priya tells me I can get my numbers now without bothering Sam's database. Wonderful."),
-                ("maya", "I need **GGR, settled bets and the margin for every month**. And yes, I'll compare them with the database."),
+                ("maya", "Can you send me the monthly numbers? You know, the usual ones."),
+                ("lena", "\"The usual ones\" 😅 Ask before you build. You have time for **three** questions."),
             ],
+            "clarify": {
+                "npc": "maya",
+                "intro": "Maya is between two calls. Choose **3** questions to ask her.",
+                "pick": 3,
+                "options": [
+                    {"id": "a", "good": True, "text": "Which numbers exactly do you need for each month?",
+                     "reply": ("maya", "**GGR**, the number of **settled bets**, and the **margin** in percent. GGR divided by the stakes, so the board can see how much we keep.")},
+                    {"id": "b", "good": True, "text": "Which bets count, and how do you decide which month a bet belongs to?",
+                     "reply": ("maya", "Only **settled** bets, won or lost. A bet belongs to the month it was **placed**, in **UTC**. We're in several time zones, so UTC is the only fair clock.")},
+                    {"id": "c", "good": True, "text": "Should I calculate it from the lake or from the app's database?",
+                     "reply": ("sam", "From the **lake**, please! That's why you built it 🙏 Maya can compare with the database once, to be sure.")},
+                    {"id": "d", "good": False, "text": "Do you want the months in a pie chart?",
+                     "reply": ("maya", "A pie chart of months? No. Just give me the right numbers first.")},
+                    {"id": "e", "good": False, "text": "Can I take a few weeks to build a perfect dashboard?",
+                     "reply": ("maya", "I need it this week. A correct table beats a perfect dashboard that's late.")},
+                    {"id": "f", "good": False, "text": "Is it OK if the numbers are a little bit different from the database?",
+                     "reply": ("maya", "No. Finance numbers must match to the cent. If the lake and the database disagree, one of them is wrong.")},
+                ],
+            },
             "body": md("""
                 Answer Maya's question with **DuckDB**, reading your partitioned lake, not Postgres.
 

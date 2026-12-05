@@ -29,6 +29,12 @@ def _find_dbeaver() -> str | None:
     for c in candidates:
         if c.exists():
             return str(c)
+    if os.name == "nt":
+        # Microsoft Store installs live in a protected WindowsApps folder. Their per-user data folder shows they're installed.
+        packages = Path(os.environ.get("LOCALAPPDATA", "")) / "Packages"
+        if packages.is_dir():
+            for p in packages.glob("DBeaverCorp.DBeaver*"):
+                return f"Microsoft Store app ({p.name.split('_')[0]})"
     return None
 
 
