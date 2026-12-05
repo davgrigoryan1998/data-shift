@@ -311,8 +311,8 @@
         tile("chart", "House margin", c.margin, pct, null));
     return h("section", { class: "card company", id: "company" },
       h("div", { class: "company-head" },
-        h("span", { class: "company-logo" }, "P"),
-        h("div", null, h("p", { class: "company-name" }, "Playline ", h("span", { class: "stage-pill" }, STAGES[levelsDone] || "Startup")),
+        h("span", { class: "company-logo", html: '<svg aria-hidden="true"><use href="#pl-logo"/></svg>' }),
+        h("div", null, h("p", { class: "company-name" }, h("span", { class: "wordmark" }, "Play", h("span", null, "line")), h("span", { class: "stage-pill" }, STAGES[levelsDone] || "Startup")),
           h("p", { class: "muted small" }, (G.levels.find((l) => l.unlocked && !l.done) || G.levels[0]).stage || "")),
         h("span", { class: "live" + (c.online ? " on" : "") }, !CO ? "Connecting…" : c.online ? "Live from your database" : "Offline")),
       body);
