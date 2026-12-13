@@ -149,6 +149,58 @@ def grade(rel_path: str, reference: str, expected_cols: list[str], *, ordered: b
     return rep
 
 
+WAREHOUSE = ROOT / "data" / "warehouse.duckdb"
+
+
+def open_warehouse():
+    """Open the player's DuckDB warehouse read-only. Raises RuntimeError with a friendly message."""
+    import duckdb
+    if not WAREHOUSE.exists():
+        raise RuntimeError("data/warehouse.duckdb doesn't exist yet. Your ingestion script creates it.")
+    try:
+        con = duckdb.connect(str(WAREHOUSE), read_only=True)
+    except Exception as exc:  # noqa: BLE001
+        msg = _first_line(exc)
+        if "lock" in msg.lower() or "being used" in msg.lower():
+            raise RuntimeError("The warehouse file is open in another program (DBeaver, a DuckDB shell or your script). "
+                               "Close it there, then run the checks again.") from exc
+        raise RuntimeError(f"Could not open data/warehouse.duckdb: {msg}") from exc
+    con.execute("SET TimeZone = 'UTC'")
+    con.execute(f"SET file_search_path = '{ROOT.as_posix()}'")
+    return con
+
+
+def grade_warehouse(rel_path: str, reference: str, expected_cols: list[str], *, ordered: bool = False,
+                    key: str | None = None) -> Report:
+    """Run the player's file on their DuckDB warehouse, and compare it with the reference answered by Postgres."""
+    rep = Report()
+    sql = _load(rep, rel_path)
+    if sql is None:
+        return rep
+    reads_wh = bool(re.search(r"\braw\.", sql, re.I))
+    if not rep.check("The query reads the warehouse (the raw schema)", reads_wh,
+                     "" if reads_wh else "Read your warehouse table, e.g. FROM raw.bets"):
+        return rep
+    ref = _reference(rep, reference)
+    if ref is None:
+        return rep
+    try:
+        con = open_warehouse()
+    except (ImportError, RuntimeError) as exc:
+        rep.fail("Open your warehouse", str(exc))
+        return rep
+    try:
+        mine = _run_duck(con, sql)
+    except Exception as exc:  # noqa: BLE001
+        rep.fail("Your query runs in the warehouse", _first_line(exc))
+        return rep
+    finally:
+        con.close()
+    rep.check("Your query runs in the warehouse", True, f"{len(mine[1])} rows returned")
+    _compare(rep, ref, mine, expected_cols, ordered, key)
+    return rep
+
+
 def grade_lake(rel_path: str, reference: str, expected_cols: list[str], *, ordered: bool = False,
                key: str | None = None) -> Report:
     """Run the player's file in DuckDB over the lake, and compare it with the reference answered by Postgres."""

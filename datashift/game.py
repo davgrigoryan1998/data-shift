@@ -184,6 +184,10 @@ ACHIEVEMENTS = [
      "test": lambda s: "2.6" in s["completed"]},
     {"id": "safe-rerun", "name": "Safe to re-run", "desc": "Make a pipeline idempotent and backfill one month.",
      "test": lambda s: "2.B" in s["completed"]},
+    {"id": "first-warehouse", "name": "Warehouse keeper", "desc": "Load bets into your own warehouse, then keep it fresh incrementally.",
+     "test": lambda s: "3.3" in s["completed"]},
+    {"id": "guardian", "name": "Silent bug hunter", "desc": "Catch a silent data bug with reconciliation, and fix the pipeline.",
+     "test": lambda s: "3.B" in s["completed"]},
     {"id": "streak-3", "name": "Warming up", "desc": "Finish your daily review 3 days in a row.",
      "test": lambda s: s["review"]["streak"].get("best", 0) >= 3},
     {"id": "streak-7", "name": "A week of review", "desc": "Finish your daily review 7 days in a row.",
@@ -460,7 +464,9 @@ def _queue(s: dict) -> list[str]:
     t = s["review"]["today"]
     answered = (t["right"] + t["wrong"]) if t.get("date") == today else 0
     due = [cid for cid, c in s["review"]["cards"].items() if c["due"] <= today and cid in CARDS]
-    due.sort(key=lambda cid: (s["review"]["cards"][cid]["due"], hashlib.md5(f"{today}{cid}".encode()).hexdigest()))
+    # Cards you've seen before (especially ones you missed) come first; brand-new cards fill the rest of the day.
+    due.sort(key=lambda cid: (s["review"]["cards"][cid]["box"] == 0, s["review"]["cards"][cid]["due"],
+                              hashlib.md5(f"{today}{cid}".encode()).hexdigest()))
     return due[:max(0, REVIEW_PER_DAY - answered)]
 
 
@@ -758,6 +764,8 @@ def _portfolio_md(s: dict) -> str:
         tools += ["DuckDB", "Parquet", "pyarrow"]
     if "2.6" in done:
         tools.append("JSON Lines")
+    if "3.3" in done:
+        tools.append("incremental loads (watermarks, MERGE)")
     lines += ["## Tools", "", " · ".join(tools), "",
               f"*Written by Data Shift on {_today().isoformat()}. Run it again after new tasks to update this page.*", ""]
     return "\n".join(lines)

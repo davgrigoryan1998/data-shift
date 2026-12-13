@@ -21,7 +21,31 @@
     }
     return el;
   }
-  const md = (src, cls) => h("div", { class: "md " + (cls || ""), html: MD.render(src) });
+  const md = (src, cls) => {
+    const el = h("div", { class: "md " + (cls || ""), html: MD.render(src) });
+    // Every code block gets a Copy button, so nobody has to retype YAML or SQL by hand.
+    el.querySelectorAll("pre.code").forEach((pre) => {
+      const btn = h("button", { type: "button", class: "copy-btn", "aria-label": "Copy this code" }, "Copy");
+      btn.addEventListener("click", async () => {
+        const code = pre.querySelector("code");
+        let ok = false;
+        try { await navigator.clipboard.writeText(code.textContent); ok = true; } catch (e) { /* try the older way below */ }
+        if (!ok) {
+          const range = document.createRange();
+          range.selectNodeContents(code);
+          const sel = getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+          try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+          if (ok) sel.removeAllRanges();
+        }
+        btn.textContent = ok ? "Copied ✓" : "Selected: press Ctrl+C";
+        setTimeout(() => { btn.textContent = "Copy"; }, 1800);
+      });
+      pre.append(btn);
+    });
+    return el;
+  };
   const mdInline = (src) => h("span", { html: MD.inline(src) });
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -366,7 +390,7 @@
     const v = h("div", { class: "view" });
     v.append(h("header", { class: "page-head" },
       h("p", { class: "eyebrow" }, G.company.name + " · " + G.company.tagline),
-      h("h1", null, hello() + ", " + G.player.rank.name.toLowerCase().replace(/^\w/, (c) => c.toUpperCase())),
+      h("h1", null, hello() + ", " + G.player.rank.name),
       h("p", { class: "lede" }, "Each level is a new stage of the company, with real tasks from your colleagues. You do the work in your own tools, and the game checks it.")));
     v.append(companyEl(false));
 

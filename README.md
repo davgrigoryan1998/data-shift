@@ -67,7 +67,7 @@ Every finished task unlocks a few **review cards**: short new questions about it
 | 0 | Onboarding | What a data engineer does, your tools | playable |
 | 1 | The First Database | Source systems, Postgres, SQL | playable |
 | 2 | Storage and File Formats | CSV, JSON, Parquet, partitions, DuckDB, idempotency | playable |
-| 3 | Moving Data | Batch ingestion, incremental loads, CDC | coming soon |
+| 3 | Moving Data | Full and incremental loads into a DuckDB warehouse, watermarks, upserts, reconciliation, CDC | playable |
 | 4 | The Data Warehouse | Cloud warehouse, advanced SQL, query cost | coming soon |
 | 5 | Data Modeling with dbt | Staging, tests, star schema, history | coming soon |
 | 6 | Automation with Airflow | Scheduling, dependencies, retries | coming soon |
@@ -84,7 +84,8 @@ data-shift/
 ├── sql/          YOUR SQL queries, checked by the game
 ├── notes/        YOUR notes for each task
 ├── inbox/        files that partners send to Playline (input for some tasks)
-├── data/         YOUR data lake and other data files (never committed)
+├── data/         YOUR data lake, warehouse and other data files (never committed)
+├── tests/        the game's own test suite
 ├── .env          YOUR database settings (never committed)
 └── .datashift/   your saved progress (never committed)
 ```
@@ -92,5 +93,16 @@ data-shift/
 ## Safety
 
 - The game server only listens on `127.0.0.1` (your own computer).
-- Checks never change anything: database queries run in read-only sessions, and file checks only read.
+- Checks never change anything: database queries run in read-only sessions, the warehouse is opened read-only, and file checks only read.
+- One tool does write to your database, and only when you run it: `python -m datashift.tools.app_activity` (Level 3) acts like Playline's app, placing and settling bets.
 - `.env` and your saved progress are in `.gitignore`. Keep it that way.
+
+## For developers
+
+Run the test suite from the project folder:
+
+```powershell
+python -m unittest discover -s tests -t . -v
+```
+
+The tests run in a temporary folder (`DATASHIFT_ROOT`), so your files and progress are never touched. Checks that need Postgres use an in-memory DuckDB stand-in. The real Postgres queries are only exercised when you play.

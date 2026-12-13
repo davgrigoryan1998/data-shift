@@ -55,10 +55,13 @@ def setup_database(ctx) -> Report:
               "Create .env in the project folder" if not (ROOT / ".env").exists() else
               (f"Missing or empty: {', '.join(missing)}" if missing else ", ".join(need)))
     pw = env.get("POSTGRES_PASSWORD", "")
-    weak = {"postgres", "password", "admin", "123456", "12345678", "root", "secret", "qwerty"}
+    weak = {"postgres", "password", "admin", "123456", "12345678", "root", "secret", "qwerty",
+            "change-me-to-something-long", "playline"}
     strong = len(pw) >= 8 and pw.lower() not in weak
     rep.check("The password is strong enough", strong,
-              "" if strong else "Use at least 8 characters, and nothing like 'postgres' or 'password'")
+              "" if strong else
+              ("Change the example password from the task to your own" if pw.lower() == "change-me-to-something-long" else
+               "Use at least 8 characters, and nothing like 'postgres' or 'password'"))
 
     code, _ = run(["git", "-C", str(ROOT), "check-ignore", "-q", ".env"])
     rep.check("Git ignores `.env`", code == 0, "" if code == 0 else "Add a line `.env` to .gitignore")

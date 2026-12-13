@@ -265,6 +265,63 @@ ONCALL = [
                  "It reads stake_eur automatically", "It skips the record"],
      "answer": 1,
      "explain": "An `else` branch is a guess about the future. Match every known version explicitly, and raise an error (or quarantine the record) for anything else."},
+    # ------------------------------------------------------------------ Level 3 ideas
+    {"id": "oc-watermark-clock", "after": "3.3", "difficulty": 2, "npc": "lena", "title": "A few bets never arrive",
+     "text": md("""
+        Once or twice a day, a bet exists in the app but never reaches the warehouse. The pipeline does this:
+
+        ```python
+        started = datetime.now(timezone.utc)
+        rows = read("SELECT * FROM bets WHERE updated_at > %s", last_watermark)
+        upsert(rows)
+        save_watermark(started)
+        ```
+
+        What's the bug?
+     """),
+     "options": ["The upsert is too slow", "The watermark is the clock time, not the data. A row committed during the run with an earlier updated_at falls behind the new watermark",
+                 "updated_at should be placed_at", "The query needs ORDER BY"],
+     "answer": 1,
+     "explain": "Take the new watermark from the rows you actually loaded (max(updated_at)), and consider a small lookback for late commits."},
+    {"id": "oc-insert-dupes", "after": "3.3", "difficulty": 1, "npc": "priya", "title": "Bets counted twice",
+     "text": md("""
+        Priya counts settled bets in the warehouse and gets more than the app. The incremental run does:
+
+        ```sql
+        INSERT INTO raw.bets SELECT * FROM changes;
+        ```
+
+        Why?
+     """),
+     "options": ["DuckDB counts wrong", "A settled bet is inserted next to its old open version. Upsert by bet_id instead",
+                 "The changes table is empty", "Settled bets are stored twice in Postgres"],
+     "answer": 1,
+     "explain": "Changed rows already exist in the warehouse. Replace them (MERGE, INSERT OR REPLACE, or delete-then-insert)."},
+    {"id": "oc-save-first", "after": "3.3", "difficulty": 3, "npc": "sam", "title": "The crash that lost an hour",
+     "text": md("""
+        The job crashed halfway at 14:05. It was restarted at 14:10 and finished fine. But the warehouse is missing every change between 13:00 and 14:00. The code:
+
+        ```python
+        save_watermark(new_watermark)   # first, so we don't forget
+        upsert(rows)                    # the crash happened here
+        ```
+
+        What's the fix?
+     """),
+     "options": ["Restart faster", "Save the watermark only after the rows are written, ideally in the same transaction",
+                 "Run the job every minute", "Delete the watermark after each run"],
+     "answer": 1,
+     "explain": "Progress must be recorded after the work is done. Otherwise a crash skips data forever."},
+    {"id": "oc-deletes", "after": "3.1", "difficulty": 2, "npc": "maya", "title": "Chargebacks that never left",
+     "text": md("""
+        The app deletes a deposit when the bank reverses it (a chargeback). Finance says the warehouse still shows deposits that no longer exist. The pipeline loads `transactions` incrementally by `updated_at`.
+
+        Why are the deposits still there?
+     """),
+     "options": ["The warehouse is slow", "A deleted row has no updated_at to find, so incremental loads never see deletes. Use CDC or soft deletes",
+                 "Deposits can't be deleted", "The watermark is too new"],
+     "answer": 1,
+     "explain": "Deletes are invisible to queries on the current table. The change log (CDC) or a deleted_at column makes them visible."},
     {"id": "oc-backfill-all", "after": "2.B", "difficulty": 3, "npc": "maya", "title": "A one-row fix, a three-hour job",
      "text": md("""
         Sam fixed 12 bets from last March. The team re-runs the full lake rebuild, which takes three hours and rewrites five years of files. During the rebuild, the dashboard shows half-empty months.

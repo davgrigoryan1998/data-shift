@@ -171,7 +171,7 @@ def export_files(ctx) -> Report:
             if con:
                 with con:
                     n, stake, payout = con.execute(
-                        "SELECT count(*), sum(stake), sum(payout) FROM read_parquet(?)", [RAW_PARQUET.as_posix()]).fetchone()
+                        "SELECT count(*), sum(stake), sum(payout) FROM read_parquet(?)", [RAW_PARQUET.as_posix()]).fetchall()[0]
                 ok = n == db["count"] and _same_money(stake, db["stake"]) and _same_money(payout, db["payout"])
                 rep.check("The Parquet file has the same bets and money as the database", ok,
                           f"{n:,} bets, stakes {float(stake or 0):,.2f}" if ok else

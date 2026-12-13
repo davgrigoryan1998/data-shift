@@ -136,6 +136,14 @@ LEVEL = {
                 **The Parquet rules**
 
                 - The same nine columns, with real types: integers for ids, **decimal(10,2)** for money (never float), and **timestamps with a time zone** (UTC).
+
+                ## Steps
+
+                1. Create `pipelines/export_bets.py`. Load `.env` and open a DuckDB connection, the same way your generator opens Postgres. Set the time zone to UTC.
+                2. Attach your Postgres database to DuckDB (hint 1 shows how), and check that `SELECT count(*)` finds all your bets.
+                3. Write the CSV with `COPY … TO 'data/lake/raw/bets.csv'`. Open it in VS Code: is there a header? Do the times end with `+00` or `+00:00`?
+                4. Write the Parquet file with `COPY … TO 'data/lake/raw/bets.parquet' (FORMAT parquet)`, and print its schema (see the criteria below).
+                5. Compare the sizes: `Get-ChildItem data\\lake\\raw` in PowerShell. Write them in your notes, with your explanation.
             """),
             "objectives": [
                 "Write `pipelines/export_bets.py`. It reads **all bets** from Postgres (settings from `.env`, as always) and writes `data/lake/raw/bets.csv` and `data/lake/raw/bets.parquet`. The script creates the folders if they don't exist.",
@@ -192,6 +200,14 @@ LEVEL = {
 
                 - DuckDB: `COPY (…) TO 'data/lake/bets' (FORMAT parquet, PARTITION_BY (placed_month))`
                 - pyarrow: `pq.write_to_dataset(table, 'data/lake/bets', partition_cols=['placed_month'])`
+
+                ## Steps
+
+                1. Read the bets from your raw Parquet file (faster than Postgres, and it doesn't touch the app).
+                2. Add a column `placed_month` with the UTC month of `placed_at`, as text like `2026-10`.
+                3. Write the data partitioned by that column into `data/lake/bets`.
+                4. Open the folder in VS Code: one `placed_month=…` folder per month, each with a Parquet file inside?
+                5. Try the `EXPLAIN ANALYZE` from the criteria below, with and without the `WHERE`.
             """),
             "objectives": [
                 "Write `pipelines/partition_bets.py`. It reads the bets (from Postgres, or from your `data/lake/raw/bets.parquet`) and writes the partitioned lake to `data/lake/bets/`.",
@@ -263,6 +279,13 @@ LEVEL = {
                 - **DuckDB CLI**: install it with `winget install DuckDB.cli`, open a terminal in the project folder, type `duckdb`, then `.read sql/2.4_lake_monthly.sql`
                 - **DBeaver**: New connection → DuckDB → path `:memory:`. Relative paths start from DBeaver's own folder, so run `SET file_search_path = 'C:/path/to/data-shift';` first (with your real path).
                 - **Python**: `python -c "import duckdb; print(duckdb.sql(open('sql/2.4_lake_monthly.sql').read()))"`
+
+                ## Steps
+
+                1. Start small: `SELECT count(*) FROM read_parquet('data/lake/bets/*/*.parquet', hive_partitioning = true)`. Does it match your number of bets?
+                2. Add the settled-bets filter and `GROUP BY placed_month`, with `count(*)` first.
+                3. Add GGR, then the margin, then the rounding and the column names.
+                4. Save it in the file and run the checks.
             """),
             "objectives": [
                 "Read the lake with `read_parquet('data/lake/bets/*/*.parquet', hive_partitioning = true)`.",
@@ -394,6 +417,15 @@ LEVEL = {
                 Only real rounds: SpinForge's own test rounds (`"test": true`) are not real money.
 
                 **Tools**: Python's `json` module (read the file line by line) plus pyarrow. Or DuckDB, which reads JSON Lines directly: `read_json('inbox/spinforge_rounds_2026-11-29.jsonl', union_by_name = true)` puts the fields from every version into one table.
+
+                ## Steps
+
+                1. **Look.** Open the file in VS Code and read the first lines. Then search for `"schema_version":2` and compare a line of each version, field by field.
+                2. **Count.** In DuckDB, read the file and answer: how many rows per `schema_version`? How many `round_id`s appear more than once? How many rows have `"test": true`?
+                3. **Write down what you found** in `notes/2.6-feed.md`, before you write any cleaning code.
+                4. **Map both versions to one shape.** For each column of the clean table, decide where it comes from in version 1 and in version 2, and in which unit.
+                5. **Clean:** remove test rounds, keep one row per `round_id`, convert times to UTC and cents to euros.
+                6. **Write** `data/lake/provider_rounds.parquet`, then count its rows again. Do they match what you expected from step 2?
             """),
             "objectives": [
                 "Explore first: open the file in VS Code (or DuckDB). How many formats are there? What changes between them, and when? Write what you find in `notes/2.6-feed.md` (at least 30 words).",

@@ -1,0 +1,148 @@
+"""Simulate Playline's betting app working for a while, on YOUR database (Level 3).
+
+The game's checks never write to your database. This tool does, on purpose and only when you run it,
+so that your source system changes the way a real app's database does:
+
+    python -m datashift.tools.app_activity              # new bets come in, open bets get settled
+    python -m datashift.tools.app_activity --new 500 --settle 800
+    python -m datashift.tools.app_activity --backdated  # Level 3 incident: settlements with old timestamps
+
+Normal activity sets updated_at to the time of the change, as a well-behaved app should.
+--backdated imitates a buggy settlement service: it settles old open bets but writes the match's end time
+(an old time) into settled_at AND updated_at. A pipeline that only reads "updated_at > last watermark"
+will never see those changes.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import random
+import sys
+
+from ..checks.base import conn_params
+from ..paths import ROOT
+
+WAREHOUSE = ROOT / "data" / "warehouse.duckdb"
+
+
+def _connect():
+    import psycopg
+    p = conn_params()
+    return psycopg.connect(**p, options="-c TimeZone=UTC")
+
+
+def _identity(cur) -> str:
+    """bet_id may be GENERATED ALWAYS AS IDENTITY. Then inserting our own ids needs OVERRIDING SYSTEM VALUE."""
+    cur.execute("""SELECT identity_generation FROM information_schema.columns
+                   WHERE table_schema = 'public' AND table_name = 'bets' AND column_name = 'bet_id'""")
+    row = cur.fetchone()
+    return " OVERRIDING SYSTEM VALUE" if row and row[0] == "ALWAYS" else ""
+
+
+def _warehouse_watermark():
+    """The newest watermark your warehouse has loaded, if there is one."""
+    if not WAREHOUSE.exists():
+        return None
+    try:
+        import duckdb
+        con = duckdb.connect(str(WAREHOUSE), read_only=True)
+        try:
+            con.execute("SET TimeZone = 'UTC'")
+            mark = con.execute("SELECT watermark FROM raw._loads ORDER BY loaded_at DESC LIMIT 1").fetchall()[0][0]
+            if mark is not None and getattr(mark, "tzinfo", None) is None:
+                mark = mark.replace(tzinfo=dt.timezone.utc)  # a plain timestamp: we treat it as UTC
+            return mark
+        finally:
+            con.close()
+    except Exception:  # noqa: BLE001 - no warehouse yet, or it's open in another program
+        return None
+
+
+def normal(cur, n_new: int, n_settle: int, rnd: random.Random) -> str:
+    cur.execute("SELECT greatest(max(updated_at), max(placed_at)) + interval '1 hour', max(bet_id) FROM bets")
+    base, max_id = cur.fetchone()
+    cur.execute("SELECT player_id FROM players ORDER BY player_id")
+    players = [r[0] for r in cur.fetchall()]
+    cur.execute("SELECT game_id, min_stake FROM games ORDER BY game_id")
+    games = cur.fetchall()
+    if not players or not games:
+        raise SystemExit("Your database needs players and games first (tasks 1.3 and 1.5).")
+
+    # Open bets get settled: won or lost, with the settlement time as their last change.
+    cur.execute("SELECT bet_id, stake FROM bets WHERE status = 'open' ORDER BY placed_at, bet_id LIMIT %s", (n_settle,))
+    to_settle = cur.fetchall()
+    settled = []
+    for i, (bet_id, stake) in enumerate(to_settle):
+        won = rnd.random() < 0.44
+        payout = round(float(stake) * rnd.choice([1.8, 2.0, 2.2, 2.5]), 2) if won else 0
+        settled.append(("won" if won else "lost", payout, i, bet_id))
+    cur.executemany("""UPDATE bets SET status = %s, payout = %s,
+                              settled_at = %s::timestamptz + make_interval(secs => %s * 7),
+                              updated_at = %s::timestamptz + make_interval(secs => %s * 7)
+                       WHERE bet_id = %s""",
+                    [(st, pay, base, i, base, i, bid) for st, pay, i, bid in settled])
+
+    # New bets arrive. They're open: nobody knows the result yet.
+    rows = []
+    for i in range(n_new):
+        game_id, min_stake = rnd.choice(games)
+        stake = max(float(min_stake), round(rnd.lognormvariate(1.0, 0.8), 2))
+        rows.append((max_id + 1 + i, rnd.choice(players), game_id, stake, i))
+    over = _identity(cur)
+    cur.executemany(f"""INSERT INTO bets (bet_id, player_id, game_id, stake, payout, status, placed_at, settled_at, updated_at)
+                        {over} VALUES (%s, %s, %s, %s, 0, 'open',
+                                %s::timestamptz + interval '1 hour' + make_interval(secs => %s * 11), NULL,
+                                %s::timestamptz + interval '1 hour' + make_interval(secs => %s * 11))""",
+                    [(bid, pid, gid, st, base, i, base, i) for bid, pid, gid, st, i in rows])
+    return f"{len(settled):,} open bets were settled and {len(rows):,} new bets were placed (around {base:%Y-%m-%d %H:%M} UTC)."
+
+
+def backdated(cur, n: int, rnd: random.Random) -> str:
+    mark = _warehouse_watermark()
+    if mark is None:
+        raise SystemExit("Load your warehouse first (task 3.2), and close any program that has data/warehouse.duckdb open.")
+    cur.execute("""SELECT bet_id, stake, placed_at FROM bets
+                   WHERE status = 'open' AND placed_at < %s - interval '1 hour'
+                   ORDER BY bet_id LIMIT %s""", (mark, n))
+    old = cur.fetchall()
+    if not old:
+        raise SystemExit("There are no old open bets to settle. Run the normal activity once, load, then try again.")
+    out = []
+    for bet_id, stake, placed_at in old:
+        won = rnd.random() < 0.44
+        payout = round(float(stake) * 2, 2) if won else 0
+        # The bug: the match's end time (old) is written as the time of the change.
+        end = min(placed_at + (mark - placed_at) / 2, placed_at + dt.timedelta(hours=2))
+        out.append(("won" if won else "lost", payout, end, end, bet_id))
+    cur.executemany("UPDATE bets SET status = %s, payout = %s, settled_at = %s, updated_at = %s WHERE bet_id = %s", out)
+    return (f"The settlement service settled {len(out):,} old bets, but wrote old match times into updated_at "
+            f"(all before your warehouse's watermark, {mark:%Y-%m-%d %H:%M} UTC).")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--new", type=int, default=300, help="new bets to place")
+    ap.add_argument("--settle", type=int, default=400, help="open bets to settle")
+    ap.add_argument("--backdated", action="store_true", help="Level 3 incident: settle bets with old timestamps")
+    ap.add_argument("--seed", type=int, default=None)
+    args = ap.parse_args()
+    rnd = random.Random(args.seed)
+    try:
+        conn = _connect()
+    except Exception as exc:  # noqa: BLE001
+        sys.exit(f"Could not connect to your database: {str(exc).splitlines()[0]}")
+    try:
+        with conn, conn.cursor() as cur:  # one transaction: all of it happens, or none of it
+            msg = backdated(cur, 120, rnd) if args.backdated else normal(cur, args.new, args.settle, rnd)
+    except SystemExit:
+        raise
+    except Exception as exc:  # noqa: BLE001 - explain, don't dump a traceback on a learner
+        first = str(exc).strip().splitlines()[0] if str(exc).strip() else exc.__class__.__name__
+        sys.exit("Nothing was changed. Your database refused the app's activity:\n  " + first +
+                 "\nThe tool expects the tables from Level 1 (bets with bet_id, player_id, game_id, stake, payout, status, "
+                 "placed_at, settled_at, updated_at). Extra NOT NULL columns without a default will block it.")
+    print("Playline app activity done. " + msg)
+
+
+if __name__ == "__main__":
+    main()

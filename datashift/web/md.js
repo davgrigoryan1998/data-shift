@@ -55,14 +55,30 @@
         continue;
       }
       if (/^[-*]\s+/.test(t) || /^\d+\.\s+/.test(t)) {
-        const ordered = /^\d+\./.test(t);
+        // Items indented by 2+ spaces more than the list's first item become a nested list under the item before them.
         const items = [];
         while (i < lines.length && (/^\s*[-*]\s+/.test(lines[i]) || /^\s*\d+\.\s+/.test(lines[i]))) {
-          items.push(lines[i].trim().replace(/^([-*]|\d+\.)\s+/, ""));
+          const raw = lines[i];
+          items.push({ indent: raw.match(/^\s*/)[0].length, ordered: /^\s*\d+\./.test(raw), text: raw.trim().replace(/^([-*]|\d+\.)\s+/, "") });
           i++;
         }
-        const tag = ordered ? "ol" : "ul";
-        out.push("<" + tag + ">" + items.map((x) => "<li>" + inline(x) + "</li>").join("") + "</" + tag + ">");
+        const build = (from, base) => {
+          const tag = items[from].ordered ? "ol" : "ul";
+          let html = "<" + tag + ">";
+          let k = from;
+          while (k < items.length && items[k].indent >= base) {
+            let li = inline(items[k].text);
+            k++;
+            if (k < items.length && items[k].indent >= base + 2) {
+              const sub = build(k, items[k].indent);
+              li += sub.html;
+              k = sub.next;
+            }
+            html += "<li>" + li + "</li>";
+          }
+          return { html: html + "</" + tag + ">", next: k };
+        };
+        out.push(build(0, items[0].indent).html);
         continue;
       }
       const para = [];

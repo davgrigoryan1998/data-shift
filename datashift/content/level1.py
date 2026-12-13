@@ -117,25 +117,137 @@ LEVEL = {
                 ("sam", "One more thing: the database password never goes into Git. Once a password is pushed, it's leaked, even if you delete it later."),
             ],
             "body": md("""
-                You're building a **source system**: the kind of database an app writes to. At a real company you'd read from the app's database. Here you have your own, so you can learn safely.
+                You'll start your own **PostgreSQL** database, the same kind of database that Playline's betting app uses. It runs inside **Docker**, so it's separate from everything else on your laptop. If you break it, you delete it and start again.
 
-                Work in **VS Code** and your **terminal**. When the database is running, connect to it from **DBeaver** with the same settings from your `.env` file.
+                It takes about 15 minutes. Do the steps in order. After each one, there's a line telling you what you should see.
 
-                **Plan B (PostgreSQL installed on Windows, no Docker):** skip the compose file and `docker compose`. In DBeaver, connect as `postgres` with the password from the installer, then run `CREATE DATABASE playline;`. Put the same user, password and `POSTGRES_DB=playline` in `.env`.
+                ## A few words first
+
+                | Word | What it means |
+                |---|---|
+                | **Image** | A ready-made package of software, like an installer. `postgres:16` is the image of PostgreSQL version 16. |
+                | **Container** | A running copy of an image. Your database will live in one. |
+                | **Port** | A numbered "door" on your computer. Postgres listens on door **5432**. |
+                | **Volume** | A folder that Docker keeps outside the container. Your data lives here, so it survives when the container is deleted. |
+                | **`.env` file** | A small text file with settings and passwords. Git ignores it, so the password never goes online. |
+
+                ## Step 1. Open the project in VS Code
+
+                Open VS Code. Choose **File → Open Folder…** and pick the `data-shift` folder (the one with `README.md` in it). Then open a terminal inside VS Code: **Terminal → New Terminal**.
+
+                *You should see:* the project's files on the left, and a terminal at the bottom that starts with `PS C:\\Users\\…\\data-shift>`.
+
+                Make sure **Docker Desktop** is running: its window should say *Engine running*.
+
+                ## Step 2. Create the `.env` file
+
+                In VS Code: **File → New File**, name it exactly `.env` (with the dot, no other extension), and save it in the project folder, next to `README.md`. Paste this, and change the password:
+
+                ```
+                POSTGRES_USER=playline
+                POSTGRES_PASSWORD=change-me-to-something-long
+                POSTGRES_DB=playline
+                ```
+
+                - `POSTGRES_USER`: the name you log in with.
+                - `POSTGRES_PASSWORD`: your password. Use at least 8 characters, and nothing like `postgres` or `password`. Keep it simple to type: letters, numbers and `-` work well.
+                - `POSTGRES_DB`: the name of the database Postgres creates for you.
+
+                *You should see:* `.env` in the file list on the left, a little greyed out. Grey means Git is ignoring it. Good.
+
+                ## Step 3. Create `docker-compose.yml`
+
+                This file tells Docker which container to start and how. Create a new file named `docker-compose.yml`, next to `README.md`, and paste:
+
+                ```yaml
+                services:
+                  db:
+                    image: postgres:16
+                    env_file: .env
+                    ports:
+                      - "5432:5432"
+                    volumes:
+                      - db-data:/var/lib/postgresql/data
+
+                volumes:
+                  db-data:
+                ```
+
+                Line by line:
+
+                - `services:` → `db:`: one container, which we call `db`.
+                - `image: postgres:16`: use PostgreSQL version 16.
+                - `env_file: .env`: read the user, password and database name from your `.env` file. The password stays out of this file, so this file *can* go into Git.
+                - `ports: "5432:5432"`: connect door 5432 on your laptop to door 5432 inside the container, so DBeaver and your scripts can reach the database.
+                - `volumes: db-data:/var/lib/postgresql/data`: keep the database's files in a volume called `db-data`. Without this line, deleting the container deletes all your data.
+                - The last two lines create the `db-data` volume.
+
+                Spaces matter in YAML. Indent with spaces exactly as shown, never with tabs.
+
+                ## Step 4. Start the database
+
+                In the VS Code terminal, run:
+
+                ```
+                docker compose up -d
+                ```
+
+                The first time, Docker downloads the `postgres:16` image (about 150 MB). `-d` means "run in the background". Then check that it's running:
+
+                ```
+                docker compose ps
+                ```
+
+                *You should see:* a line with `db` and the status `running` (or `Up`). To read what Postgres is doing, run `docker compose logs db`. Near the end, it should say *database system is ready to accept connections*.
+
+                ## Step 5. Check that Git ignores `.env`
+
+                Run:
+
+                ```
+                git status
+                ```
+
+                *You should see:* `docker-compose.yml` in the list (that's fine), but **not** `.env`. If `.env` does appear, don't commit anything: open `.gitignore` and make sure it has a line that says exactly `.env`.
+
+                ## Step 6. Connect with DBeaver
+
+                1. Open DBeaver. Click the **plug icon with a +** (New Database Connection), or use **Database → New Database Connection**.
+                2. Choose **PostgreSQL** and click **Next**.
+                3. Fill in: **Host** `localhost`, **Port** `5432`, **Database** `playline`, **Username** `playline`, **Password**: the one from your `.env`.
+                4. Click **Test Connection…**. If DBeaver asks to download driver files, click **Download**.
+                5. When it says *Connected*, click **Finish**.
+
+                *You should see:* a `playline` connection on the left. Open it: **Databases → playline → Schemas → public**. It's empty for now. In task 1.3 you'll fill it with players.
+
+                ## Step 7. Write your notes
+
+                Create the folder `notes` (if it isn't there) and a file `notes/1.2-database.md`. Answer these two questions in 2–3 sentences, in your own words:
+
+                - Why run Postgres in a container instead of installing it on Windows?
+                - What would you lose if the compose file had no volume?
+
+                ## Step 8. Run the checks
+
+                Press **Run checks** below. The game reads your files and connects to your database. It never changes anything. If a check fails, its message tells you what to fix.
+
+                ## Plan B: PostgreSQL installed on Windows (no Docker)
+
+                Skip steps 3 and 4. In DBeaver, connect as user `postgres` with the password you chose in the installer, open an SQL editor (**SQL Editor → New SQL script**), run `CREATE DATABASE playline;`, and write that same user, password and `POSTGRES_DB=playline` in `.env`. In your notes, write what a container would give you that your Windows install doesn't.
             """),
             "objectives": [
-                "Create `docker-compose.yml` in the project folder. It runs the `postgres:16` image, publishes port 5432, reads settings from `.env` (`env_file: .env`) and saves data in a **named volume** mounted at `/var/lib/postgresql/data`. *(Plan B: skip this.)*",
-                "Create `.env` in the project folder with `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB`. Add `POSTGRES_PORT` too if port 5432 is already in use. Choose a real password.",
-                "Check that Git ignores `.env`. This project's `.gitignore` already lists it. Run `git status`: `.env` must **not** appear.",
-                "Start the database with `docker compose up -d` and watch the logs with `docker compose logs -f`. *(Plan B: the Windows service is already running.)*",
-                "Connect in **DBeaver**: New connection → PostgreSQL → host `localhost`, plus your port, database, user and password.",
-                "In `notes/1.2-database.md`, write 2–3 sentences: why run Postgres in a container instead of installing it on Windows? What would you lose without the volume? *(Plan B: what would a container give you that your Windows install doesn't?)*",
+                "**Step 2:** `.env` exists, with `POSTGRES_USER`, `POSTGRES_PASSWORD` (8+ characters) and `POSTGRES_DB`.",
+                "**Step 3:** `docker-compose.yml` runs `postgres:16`, reads `.env`, publishes port 5432 and keeps the data in a volume. *(Plan B: skip.)*",
+                "**Step 4:** `docker compose ps` shows the `db` container running. *(Plan B: the Windows service is running.)*",
+                "**Step 5:** `git status` doesn't show `.env`.",
+                "**Step 6:** DBeaver connects to the `playline` database.",
+                "**Step 7:** `notes/1.2-database.md` answers the two questions (at least 20 words).",
             ],
             "check": checks.setup_database,
             "hints": [
-                {"cost": 1, "text": "`port is already allocated`: another Postgres is already running on your computer. Publish `\"5433:5432\"` instead, and add `POSTGRES_PORT=5433` to `.env` so the checks and DBeaver use the right port."},
-                {"cost": 1, "text": "`connection refused` right after `up -d`: Postgres needs a few seconds to start. `docker compose logs` should end with *database system is ready to accept connections*."},
-                {"cost": 2, "text": "A basic compose file:\n\n```yaml\nservices:\n  db:\n    image: postgres:16\n    env_file: .env\n    ports:\n      - \"5432:5432\"\n    volumes:\n      - db-data:/var/lib/postgresql/data\n\nvolumes:\n  db-data:\n```"},
+                {"cost": 1, "text": "**`port is already allocated`** when you start the container: something else on your laptop already uses port 5432 (often a PostgreSQL installed on Windows). In `docker-compose.yml`, change the port line to `\"5433:5432\"`, add `POSTGRES_PORT=5433` to `.env`, run `docker compose up -d` again, and use port 5433 in DBeaver."},
+                {"cost": 1, "text": "**DBeaver says `password authentication failed`**, but the password is right? Postgres only reads `.env` the very first time it creates the database. If you changed the password later, the old one is still active. Start fresh (this deletes the empty database): `docker compose down -v`, then `docker compose up -d`."},
+                {"cost": 1, "text": "**`connection refused`** or **`docker: command not found`**: Docker Desktop isn't running. Open it from the Start menu, wait for *Engine running*, then try again. Right after `up -d`, Postgres also needs a few seconds before it accepts connections."},
             ],
             "codex": {"title": "Containers and secrets", "text": md("""
                 A **container** packages software with everything it needs. Delete it, start it again, and it's exactly the same. A **volume** keeps the data outside the container, so the data survives when the container is replaced.
@@ -157,34 +269,170 @@ LEVEL = {
                 ("lena", "Write a Python script for it. Make the data realistic. If the fake data is too perfect, it will hide the bugs that real data finds."),
             ],
             "body": md("""
-                Write a Python **generator** that creates fake players with the `faker` library and loads them into your database. Everything you build later will use this data.
+                You'll write your first **data generator**: a Python script that invents 1,000 realistic players and saves them in your database. Everything you build later uses this data.
 
-                In your terminal (with the project's virtual environment active), install the libraries: `python -m pip install faker "psycopg[binary]" python-dotenv`
+                This is your first script that talks to a database, so this guide goes step by step. Read each piece of code before you paste it: the comments explain what it does.
 
-                **The `players` table**
+                ## What you're building
+
+                A table `players`, with these columns:
 
                 | column | type | rule |
                 |---|---|---|
-                | player_id | integer | primary key |
-                | username | text | unique, enforced by a constraint |
-                | email | text | unique, enforced by a constraint |
-                | country | text | not null. One of: Malta, Estonia, Finland, Ireland, Germany, Sweden, Spain, Brazil |
-                | signup_channel | text | not null. At least 3 channels, e.g. organic, affiliate, social_ads, referral |
-                | registered_at | timestamptz | spread over at least one year, never in the future |
-                | updated_at | timestamptz | never before registered_at |
+                | player_id | integer | primary key: a unique number for each player |
+                | username | text | unique: no two players with the same name |
+                | email | text | unique |
+                | country | text | one of: Malta, Estonia, Finland, Ireland, Germany, Sweden, Spain, Brazil |
+                | signup_channel | text | how they found Playline: organic, affiliate, social_ads or referral |
+                | registered_at | timestamptz | when they signed up: spread over the last two years, never in the future |
+                | updated_at | timestamptz | the last time their profile changed: never before registered_at |
+
+                ## Step 1. Use the project's Python
+
+                The game already installed every library you need (`faker`, `psycopg`, `python-dotenv`) in the project's **virtual environment**, a private Python just for this project. Turn it on in the VS Code terminal:
+
+                ```
+                .\\.venv\\Scripts\\Activate.ps1
+                ```
+
+                *You should see:* `(.venv)` at the start of the terminal line. Do this every time you open a new terminal.
+
+                If PowerShell says *running scripts is disabled*, run this once, then try again: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
+
+                ## Step 2. Create the file and connect
+
+                Create the folder `generator` and, inside it, the file `generate.py`. Start with this:
+
+                ```python
+                import os
+                import random
+                from datetime import datetime, timedelta, timezone
+
+                import psycopg                  # talks to Postgres
+                from dotenv import load_dotenv  # reads your .env file
+                from faker import Faker         # invents realistic names and emails
+
+                load_dotenv()   # puts the values from .env into os.environ
+                fake = Faker()
+
+
+                def connect():
+                    # The password comes from .env. It's never written in the code.
+                    return psycopg.connect(
+                        host="localhost",
+                        port=os.getenv("POSTGRES_PORT", "5432"),
+                        dbname=os.environ["POSTGRES_DB"],
+                        user=os.environ["POSTGRES_USER"],
+                        password=os.environ["POSTGRES_PASSWORD"],
+                    )
+                ```
+
+                ## Step 3. Describe the table
+
+                Add the SQL that creates the table. Each rule from the table above becomes a **constraint**, so the database itself refuses bad data:
+
+                ```python
+                CREATE_PLAYERS = '''
+                DROP TABLE IF EXISTS players CASCADE;   -- start from zero on every run
+                CREATE TABLE players (
+                    player_id      integer PRIMARY KEY,
+                    username       text NOT NULL UNIQUE,
+                    email          text NOT NULL UNIQUE,
+                    country        text NOT NULL,
+                    signup_channel text NOT NULL,
+                    registered_at  timestamptz NOT NULL,
+                    updated_at     timestamptz NOT NULL
+                );
+                '''
+                ```
+
+                `DROP TABLE IF EXISTS` deletes the old table first. That's why you can run the script again and again without duplicates. `CASCADE` also removes things that depend on the table (you'll have those in task 1.5).
+
+                ## Step 4. Invent the players
+
+                ```python
+                COUNTRIES = ["Malta", "Estonia", "Finland", "Ireland", "Germany", "Sweden", "Spain", "Brazil"]
+                WEIGHTS = [30, 18, 14, 12, 10, 8, 5, 3]   # Malta is big, Brazil is new: real markets are uneven
+                CHANNELS = ["organic", "affiliate", "social_ads", "referral"]
+
+
+                def make_players(n):
+                    now = datetime.now(timezone.utc)
+                    rows = []
+                    for player_id in range(1, n + 1):
+                        registered = now - timedelta(days=random.uniform(1, 730))
+                        updated = min(now, registered + timedelta(days=random.uniform(0, 60)))
+                        rows.append((
+                            player_id,
+                            f"{fake.user_name()}{player_id}",           # the id at the end keeps every name unique
+                            f"player{player_id}@{fake.free_email_domain()}",
+                            random.choices(COUNTRIES, weights=WEIGHTS)[0],
+                            random.choice(CHANNELS),
+                            registered,
+                            updated,
+                        ))
+                    return rows
+                ```
+
+                `random.choices(..., weights=...)` picks Malta 30 times more often than weight 1 would, so the markets have different sizes, like in real life.
+
+                ## Step 5. Save them in the database
+
+                ```python
+                def main():
+                    players = make_players(1000)
+                    with connect() as conn:          # one transaction: everything is saved, or nothing
+                        with conn.cursor() as cur:
+                            cur.execute(CREATE_PLAYERS)
+                            cur.executemany(
+                                "INSERT INTO players VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                                players,
+                            )
+                    print(f"Inserted {len(players)} players")
+
+
+                if __name__ == "__main__":
+                    main()
+                ```
+
+                The `%s` are **placeholders**: psycopg fills in the values safely. Never build SQL by gluing strings together.
+
+                ## Step 6. Run it, twice
+
+                ```
+                python generator/generate.py
+                ```
+
+                *You should see:* `Inserted 1000 players`. Run it a second time: same message, no error. That proves your script is safe to re-run.
+
+                ## Step 7. Look at your players in DBeaver
+
+                In DBeaver, right-click your connection and choose **Refresh**. Open **Schemas → public → Tables → players** and the **Data** tab. Then open an SQL editor and run:
+
+                ```sql
+                SELECT country, count(*) AS players
+                FROM players
+                GROUP BY country
+                ORDER BY players DESC;
+                ```
+
+                *You should see:* 8 countries, Malta at the top with about 300 players, Brazil at the bottom with about 30.
+
+                ## Step 8. Run the checks
+
+                Press **Run checks**. Every check tells you what it looked at, and what to fix if it failed.
             """),
             "objectives": [
-                "Write `generator/generate.py`. It connects with the values from `.env` (use `python-dotenv` or `os.environ`). **Never type the password into the code.**",
-                "Create the `players` table with the columns and constraints above, and insert at least **1,000** players.",
-                "Make countries **uneven**: some markets are much bigger than others. Real data is never evenly spread.",
-                "Running the script twice must not crash or create duplicates. Choose a strategy (drop and recreate the table, or `TRUNCATE`) and explain why in a code comment.",
-                "Look at the result in DBeaver: `SELECT country, count(*) FROM players GROUP BY 1 ORDER BY 2 DESC;`",
+                "**Steps 1–5:** `generator/generate.py` connects using `.env` (no password in the code), creates `players` with its constraints, and inserts 1,000 players.",
+                "**Step 4:** countries are uneven, there are at least 3 sign-up channels, and dates cover more than a year.",
+                "**Step 6:** running the script twice works, without errors or duplicates.",
+                "**Step 7:** you've looked at the players in DBeaver.",
             ],
             "check": checks.first_players,
             "hints": [
-                {"cost": 1, "text": "Faker repeats usernames and emails when you create thousands of them, and your UNIQUE constraint will stop the insert. Use `fake.unique.user_name()` and `fake.unique.email()`, or add the id: `f\"{name}{player_id}\"`."},
-                {"cost": 1, "text": "Uneven countries: `random.choices(COUNTRIES, weights=[30, 18, 14, 12, 10, 8, 5, 3], k=n)`."},
-                {"cost": 2, "text": "Connecting without writing the password in code:\n\n```python\nimport os, psycopg\nfrom dotenv import load_dotenv\n\nload_dotenv()\nconn = psycopg.connect(\n    host=\"localhost\", port=os.getenv(\"POSTGRES_PORT\", \"5432\"),\n    dbname=os.environ[\"POSTGRES_DB\"], user=os.environ[\"POSTGRES_USER\"],\n    password=os.environ[\"POSTGRES_PASSWORD\"],\n)\n```\n\nInsert many rows with `cur.executemany(...)` inside one transaction, not one commit per row."},
+                {"cost": 1, "text": "**`ModuleNotFoundError: No module named 'faker'`** (or psycopg, or dotenv): the project's Python isn't active. Run `.\\.venv\\Scripts\\Activate.ps1` and check that the terminal line starts with `(.venv)`."},
+                {"cost": 1, "text": "**`KeyError: 'POSTGRES_DB'`**: Python can't find your settings. Run the script from the project folder (where `.env` is), not from inside `generator/`: `python generator/generate.py`."},
+                {"cost": 1, "text": "**`duplicate key value violates unique constraint`**: two players got the same username or email. Keep the `player_id` inside both, as in step 4, so they're always unique."},
             ],
             "codex": {"title": "Source systems and test data", "text": md("""
                 A **source system** is where data is created, usually an application's database (OLTP). It's designed for the app, not for analytics.
@@ -279,16 +527,20 @@ LEVEL = {
                 ("maya", "At least a year of history and a hundred thousand bets. And please: if a bet points to a player who doesn't exist, I *will* find it. Finding things is my job."),
             ],
             "body": md("""
-                Add three more tables to your generator. **Foreign keys** make it impossible to save a bet for a player who doesn't exist.
+                Add three tables to your generator: **games**, **bets** and **transactions**. The new idea here is the **foreign key**: a rule that makes it impossible to save a bet for a player or a game that doesn't exist.
 
-                **games**: at least 20 games in at least 3 categories (football, tennis, slots, live roulette…)
+                You'll extend `generator/generate.py` from task 1.3. This guide gives you the table design and the tricky parts. Putting them together is up to you.
+
+                ## What you're building
+
+                **games**: at least 20 games, in at least 3 categories
 
                 | column | type | rule |
                 |---|---|---|
                 | game_id | integer | primary key |
                 | name | text | unique |
-                | category | text | not null |
-                | min_stake | numeric(10,2) | > 0 |
+                | category | text | for example football, tennis, slots, roulette |
+                | min_stake | numeric(10,2) | the smallest bet allowed, more than 0 |
 
                 **bets**: at least 100,000, over at least 300 days
 
@@ -297,12 +549,12 @@ LEVEL = {
                 | bet_id | integer | primary key |
                 | player_id | integer | foreign key → players |
                 | game_id | integer | foreign key → games |
-                | stake | numeric(10,2) | at least the game's min_stake |
-                | payout | numeric(10,2) | won bets: more than the stake. Lost, open and cancelled bets: 0 |
+                | stake | numeric(10,2) | the money bet, at least the game's min_stake |
+                | payout | numeric(10,2) | won: more than the stake. Lost, open and cancelled: 0 |
                 | status | text | `won`, `lost`, `open` or `cancelled`. 60–95% are won or lost |
-                | placed_at | timestamptz | when the player placed the bet |
-                | settled_at | timestamptz | when it was settled. **NULL only for open bets** |
-                | updated_at | timestamptz | the last change. Never before placed_at or settled_at |
+                | placed_at | timestamptz | when the bet was placed |
+                | settled_at | timestamptz | when the result was known. **Empty (NULL) only for open bets** |
+                | updated_at | timestamptz | the last change: never before placed_at or settled_at |
 
                 **transactions**: at least 1,000
 
@@ -310,25 +562,137 @@ LEVEL = {
                 |---|---|---|
                 | transaction_id | integer | primary key |
                 | player_id | integer | foreign key → players |
-                | amount | numeric(10,2) | > 0 |
+                | amount | numeric(10,2) | more than 0 |
                 | type | text | `deposit`, `withdrawal` or `bonus` |
-                | created_at | timestamptz | |
+                | created_at | timestamptz | when it happened |
 
-                **The house must win.** Over all settled bets, Playline should keep 2–20% of the money staked. That share is called the *margin*. Too generous, and the company goes bankrupt. Too greedy, and no one plays.
+                ## Step 1. Create the tables, in the right order
 
-                Money is always `numeric`, never `float`. Floats can't store 0.10 exactly, and over 100,000 bets the cents go missing.
+                A bet points to a player and a game, so `players` and `games` must exist **before** `bets`. Add this after your `players` table in `CREATE_PLAYERS` (or in a new string you run right after it):
+
+                ```sql
+                DROP TABLE IF EXISTS transactions, bets, games CASCADE;
+
+                CREATE TABLE games (
+                    game_id   integer PRIMARY KEY,
+                    name      text NOT NULL UNIQUE,
+                    category  text NOT NULL,
+                    min_stake numeric(10,2) NOT NULL CHECK (min_stake > 0)
+                );
+
+                CREATE TABLE bets (
+                    bet_id     integer PRIMARY KEY,
+                    player_id  integer NOT NULL REFERENCES players (player_id),
+                    game_id    integer NOT NULL REFERENCES games (game_id),
+                    stake      numeric(10,2) NOT NULL CHECK (stake > 0),
+                    payout     numeric(10,2) NOT NULL DEFAULT 0,
+                    status     text NOT NULL CHECK (status IN ('won', 'lost', 'open', 'cancelled')),
+                    placed_at  timestamptz NOT NULL,
+                    settled_at timestamptz,
+                    updated_at timestamptz NOT NULL
+                );
+
+                CREATE TABLE transactions (
+                    transaction_id integer PRIMARY KEY,
+                    player_id      integer NOT NULL REFERENCES players (player_id),
+                    amount         numeric(10,2) NOT NULL CHECK (amount > 0),
+                    type           text NOT NULL CHECK (type IN ('deposit', 'withdrawal', 'bonus')),
+                    created_at     timestamptz NOT NULL
+                );
+                ```
+
+                `REFERENCES players (player_id)` is the foreign key. `CHECK (...)` is a rule the database checks on every insert. Money is `numeric`, never `float`: floats can't store 0.10 exactly, and over 100,000 bets the cents go missing.
+
+                ## Step 2. Make the games
+
+                Write a list of at least 20 games, in Python. Some ideas: *Premier League, La Liga, Champions League, Wimbledon, Roland Garros, NBA, Dragon Gold, Lucky Sevens, Viking Reels, Royal Roulette, Blackjack Pro…* Give each one a category and a `min_stake`, for example 1.00 for sports and 0.10 for slots. Then insert them with `executemany`, as you did with players.
+
+                ## Step 3. Decide each bet's result first, then the money
+
+                This is the tricky part. For each bet:
+
+                1. Pick a player and a game. Make some games more popular: `random.choices(games, weights=...)`.
+                2. Pick a stake: mostly small, a few big ones. `max(min_stake, round(random.lognormvariate(1.0, 0.9), 2))` does exactly that.
+                3. Pick when it was placed: a random moment in the last 365 days.
+                4. Pick the status: about 8% `open`, 2% `cancelled`, the rest settled.
+                5. For settled bets, pick **odds** between 1.2 and 5.0. The bet wins with probability `0.95 / odds`. If it wins, `payout = stake × odds`, otherwise 0.
+
+                That `0.95` is the house's edge: players get back about 95% of what they stake, so Playline keeps about 5%. That share is the **margin**, and it must be between 2% and 20%.
+
+                A function you can start from:
+
+                ```python
+                def make_bet(bet_id, player_ids, games, now):
+                    game_id, name, category, min_stake = random.choices(games, weights=GAME_WEIGHTS)[0]
+                    stake = max(min_stake, round(random.lognormvariate(1.0, 0.9), 2))
+                    placed = now - timedelta(days=random.uniform(0, 365))
+                    r = random.random()
+                    if r < 0.08:                                   # still waiting for the result
+                        return (bet_id, random.choice(player_ids), game_id, stake, 0, "open", placed, None, placed)
+                    settled = min(now, placed + timedelta(hours=random.uniform(1, 72)))
+                    if r < 0.10:                                   # cancelled: the stake goes back
+                        return (bet_id, random.choice(player_ids), game_id, stake, 0, "cancelled", placed, settled, settled)
+                    odds = random.uniform(1.2, 5.0)
+                    won = random.random() < 0.95 / odds
+                    payout = round(stake * odds, 2) if won else 0
+                    status = "won" if won else "lost"
+                    return (bet_id, random.choice(player_ids), game_id, stake, payout, status, placed, settled, settled)
+                ```
+
+                `GAME_WEIGHTS` is a list with one number per game: bigger number, more popular game.
+
+                ## Step 4. Load 100,000 bets fast with COPY
+
+                `executemany` sends rows in small groups, which is slow for 100,000 bets. `COPY` streams them all at once, and it's the fastest way to load data into Postgres:
+
+                ```python
+                with cur.copy("COPY bets FROM STDIN") as copy:
+                    for row in bets:
+                        copy.write_row(row)
+                ```
+
+                The values in each row must be in the same order as the columns in `CREATE TABLE bets`.
+
+                ## Step 5. Transactions
+
+                Make 2,000 transactions the same way: a random player, an amount (`round(random.uniform(5, 500), 2)`), a type (`random.choices(["deposit", "withdrawal", "bonus"], weights=[60, 30, 10])[0]`) and a time in the last year.
+
+                ## Step 6. Run it and explore
+
+                Run `python generator/generate.py`. It takes a few seconds now. Then, in DBeaver:
+
+                ```sql
+                -- How much does the house keep? It should be around 5%.
+                SELECT round(100 * (sum(stake) - sum(payout)) / sum(stake), 2) AS margin_pct
+                FROM bets
+                WHERE status IN ('won', 'lost');
+
+                -- Which games are the most popular?
+                SELECT g.name, count(*) AS bets
+                FROM bets b
+                JOIN games g ON g.game_id = b.game_id
+                GROUP BY g.name
+                ORDER BY bets DESC;
+                ```
+
+                *You should see:* a margin between 2 and 20, and a few games with many more bets than the others.
+
+                ## Step 7. Run the checks
+
+                Press **Run checks**. If a rule fails, the message tells you how many rows break it.
             """),
             "objectives": [
-                "Add `games`, `bets` and `transactions` to the generator, with primary keys, foreign keys and the rules above.",
-                "Make it realistic: most stakes are small, a few players bet a lot, some games are much more popular than others, and **settled bets have a `settled_at` later than `placed_at`**.",
-                "Load 100,000 bets quickly. One commit per row will take minutes, so insert in batches.",
-                "Explore in DBeaver: which game gets the most bets? What's the margin per category?",
+                "**Step 1:** `games`, `bets` and `transactions` exist, with primary keys, foreign keys and money as `numeric`.",
+                "**Steps 2–3:** at least 20 games in 3+ categories, and 100,000+ bets over 300+ days with all four statuses.",
+                "**Step 3:** the rules hold: stakes ≥ min_stake, sensible payouts, `settled_at` only empty for open bets, margin 2–20%.",
+                "**Step 5:** at least 1,000 transactions.",
+                "**Step 6:** you've checked the margin and the most popular games in DBeaver.",
             ],
             "check": checks.bets_and_payments,
             "hints": [
-                {"cost": 1, "text": "Foreign keys decide the order: create `players` and `games` before `bets` and `transactions`, and drop them in the opposite order. Or use `DROP TABLE IF EXISTS ... CASCADE`."},
-                {"cost": 1, "text": "Realistic payouts: decide the result first, then the money. For example, give each bet odds between 1.2 and 5.0, and make it win with probability `0.95 / odds`. Then `payout = stake × odds` if it won, otherwise 0. That `0.95` gives the house a margin of about 5%."},
-                {"cost": 2, "text": "Fast loading with `COPY`:\n\n```python\nwith cur.copy(\"COPY bets (bet_id, player_id, game_id, stake, payout, status, placed_at, settled_at, updated_at) FROM STDIN\") as cp:\n    for row in rows:\n        cp.write_row(row)\n```"},
+                {"cost": 1, "text": "**`cannot drop table players because other objects depend on it`**: bets point to players now. Your `DROP TABLE IF EXISTS players CASCADE` handles that. Check that `CASCADE` is there, and that you create `players` before the other tables."},
+                {"cost": 1, "text": "**`violates foreign key constraint`**: a bet points to a player_id or game_id that doesn't exist. Pick ids only from the players and games you actually created, for example `player_ids = [p[0] for p in players]`."},
+                {"cost": 1, "text": "**The margin is negative or above 20%**: check the win probability. It must be `0.95 / odds` (high odds win rarely), and the payout must be `stake × odds`. Also check that only `won` bets have a payout."},
             ],
             "codex": {"title": "Keys, constraints and money", "text": md("""
                 A **primary key** identifies one row. A **foreign key** makes a reference impossible to break. **UNIQUE**, **NOT NULL** and **CHECK** constraints stop bad data at write time, the cheapest place to stop it.
@@ -427,6 +791,17 @@ LEVEL = {
                 - Group by the **player's country**. Every country with players must appear, even with no bets (GGR `0`, bet_count `0`).
                 - Columns, exactly: `country`, `ggr` (rounded to 2 decimals), `bet_count`.
                 - Sorted by GGR, highest first.
+
+                ## How to approach it
+
+                Detectives don't guess, they test. Fix **one bug at a time**, and check the numbers after each fix.
+
+                1. **Run the old query** in DBeaver and write down Malta's GGR. That's your "before" number.
+                2. **Count rows, not money.** How many bets does Malta have in the window? Compare with the old query's `bet_count`. If the old number is much bigger, the joins are multiplying rows. Remove the table you don't need, and watch the count drop.
+                3. **Check what's added up.** GGR is stakes minus payouts, and only for settled bets. Change the `SUM`, add the status filter, and run it again.
+                4. **Check the time window.** `now()` is today, but your data might end on another day. Find the newest `placed_at` first, and count 30 days back from there.
+                5. **Check what's missing.** Is every country there, even one without bets in the window? An inner join drops them. Start from `players` and use a `LEFT JOIN`.
+                6. **Write each bug in your notes** as you find it: what was wrong, and how it changed the numbers.
             """).replace("@@QUERY@@", OLD_QUERY),
             "objectives": [
                 "Investigate in **DBeaver**. Count the rows before you sum them.",
@@ -499,6 +874,16 @@ LEVEL = {
                 | rank_in_country | 1, 2 or 3 within the country. If two players have the same turnover, the lower player_id goes first |
 
                 Only the top three players per country. Any row order is fine.
+
+                ## How to approach it
+
+                Build the query in three layers, with a `WITH` block (a CTE) for each one, and run it after every layer:
+
+                1. **Turnover per player.** Join players to their settled bets and `GROUP BY` the player. Check: one row per player, with their total stake.
+                2. **Rank and share, inside each country.** Add a rank with `ROW_NUMBER() OVER (PARTITION BY country ORDER BY turnover DESC, player_id)`, and the country's total with `SUM(turnover) OVER (PARTITION BY country)`. `PARTITION BY` means "do this separately for each country".
+                3. **Keep the top three.** In the last `SELECT`, filter `WHERE rank_in_country <= 3`, round the numbers, and name the columns exactly as above.
+
+                Why layers? A window function can't be used in the `WHERE` of the same query. Each layer gives the next one a finished table to work with.
             """),
             "objectives": [
                 "Build the query step by step in **DBeaver**: first turnover per player, then the rank, then the share.",
