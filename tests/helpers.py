@@ -53,8 +53,24 @@ class FakeConn:
 
 def pg_to_duck(sql: str) -> str:
     """The few Postgres-only bits of the reference queries, in DuckDB dialect."""
-    return (sql.replace("to_char(placed_at, 'YYYY-MM')", "strftime(placed_at, '%Y-%m')")
-               .replace("to_char(settled_at, 'YYYY-MM-DD')", "strftime(settled_at, '%Y-%m-%d')"))
+    import re
+    sql = re.sub(r"to_char\(([\w.]+), 'YYYY-MM-DD'\)", r"strftime(\1, '%Y-%m-%d')", sql)
+    return re.sub(r"to_char\(([\w.]+), 'YYYY-MM'\)", r"strftime(\1, '%Y-%m')", sql)
+
+
+def add_players(src, n: int = 900) -> None:
+    """A players table to go with make_source(): ids 1..n, registered over two years, three countries."""
+    src.execute(f"""
+        CREATE TABLE players AS
+        SELECT i AS player_id, 'user' || i AS username, 'user' || i || '@example.com' AS email,
+               CASE i % 3 WHEN 0 THEN 'Malta' WHEN 1 THEN 'Estonia' ELSE 'Brazil' END AS country,
+               CASE i % 2 WHEN 0 THEN 'organic' ELSE 'affiliate' END AS signup_channel,
+               TIMESTAMPTZ '2024-11-01 00:00:00+00' + to_seconds(i * 70000) AS registered_at,
+               TIMESTAMPTZ '2024-11-01 00:00:00+00' + to_seconds(i * 70000) AS updated_at
+        FROM range(1, {n} + 1) t(i)""")
+    src.execute("""CREATE TABLE games AS SELECT i AS game_id, 'Game ' || i AS name,
+                   CASE WHEN i % 2 = 0 THEN 'slots' ELSE 'football' END AS category, CAST(0.10 AS DECIMAL(10,2)) AS min_stake
+                   FROM range(1, 21) t(i)""")
 
 
 def arrow(con, sql: str):

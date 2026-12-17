@@ -322,6 +322,45 @@ ONCALL = [
                  "Deposits can't be deleted", "The watermark is too new"],
      "answer": 1,
      "explain": "Deletes are invisible to queries on the current table. The change log (CDC) or a deleted_at column makes them visible."},
+    # ------------------------------------------------------------------ Level 4 ideas
+    {"id": "oc-limit-cost", "after": "4.1", "difficulty": 1, "npc": "maya", "title": "\"I only asked for 10 rows\"",
+     "text": md("""
+        Priya ran this in the cloud warehouse trial, which charges per byte scanned. The table is 3 TB:
+
+        ```sql
+        SELECT * FROM bets LIMIT 10;
+        ```
+
+        It cost €15. She expected almost nothing. Why?
+     """),
+     "options": ["The warehouse made a mistake", "LIMIT doesn't reduce the scan: every column of every row was read. Preview with fewer columns or a partition filter",
+                 "Previews are always expensive", "LIMIT should be 1"],
+     "answer": 1,
+     "explain": "Many warehouses also offer a free table preview in their UI. In SQL, read less: fewer columns, partition filters."},
+    {"id": "oc-rows-frame", "after": "4.3", "difficulty": 2, "npc": "maya", "title": "A 7-day average over 11 days",
+     "text": md("""
+        Over Christmas, nothing was settled for 4 days. Maya says the "7-day" average on 2 January includes bets from 22 December. The query:
+
+        ```sql
+        avg(ggr) OVER (ORDER BY day ROWS BETWEEN 6 PRECEDING AND CURRENT ROW)
+        ```
+
+        What's wrong?
+     """),
+     "options": ["avg can't be a window function", "ROWS counts rows, not days. With 4 empty days, 7 rows cover 11 days. Use RANGE BETWEEN INTERVAL 6 DAY PRECEDING",
+                 "ORDER BY should be DESC", "Christmas isn't in UTC"],
+     "answer": 1,
+     "explain": "RANGE uses the values of the ORDER BY column, so it really means \"the last 7 days\" even when days are missing."},
+    {"id": "oc-stale-mart", "after": "4.B", "difficulty": 2, "npc": "priya", "title": "The dashboard stopped on Tuesday",
+     "text": md("""
+        It's Friday. The revenue dashboard's last day is Tuesday, but the warehouse has bets up to this morning. The dashboard reads `marts.daily_ggr`.
+
+        What's the most likely cause?
+     """),
+     "options": ["The dashboard cache is full", "The mart wasn't rebuilt after the last loads: the rebuild isn't part of the pipeline, or it failed",
+                 "Bets after Tuesday are invalid", "DuckDB deletes old rows"],
+     "answer": 1,
+     "explain": "A mart is a copy. Rebuild it right after every load, and alert when its newest day falls behind the raw data."},
     {"id": "oc-backfill-all", "after": "2.B", "difficulty": 3, "npc": "maya", "title": "A one-row fix, a three-hour job",
      "text": md("""
         Sam fixed 12 bets from last March. The team re-runs the full lake rebuild, which takes three hours and rewrites five years of files. During the rebuild, the dashboard shows half-empty months.

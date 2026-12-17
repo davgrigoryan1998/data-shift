@@ -76,6 +76,12 @@ def hint(mid: str, body: HintIn):
     return _call(game.buy_hint, mid, body.index)
 
 
+@app.get("/api/doctor")
+def doctor():
+    from .checks.doctor import diagnose
+    return diagnose()
+
+
 @app.get("/api/company")
 def company():
     return game.company_stats()

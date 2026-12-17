@@ -30,6 +30,12 @@ PORTFOLIO = {
             "files": ["sql/3.4_daily.sql"]},
     "3.B": {"title": "Reconciliation and a silent-data-loss fix", "text": "Found changes with backdated timestamps that an incremental load skipped, built an automatic reconciliation, and fixed the pipeline by re-checking mutable rows.",
             "files": ["pipelines/reconcile.py", "pipelines/ingest_bets.py"]},
+    "4.3": {"title": "A 7-day moving average", "text": "Daily GGR with a RANGE-based 7-day moving average, computed over the full history before filtering.",
+            "files": ["sql/4.3_rolling.sql"]},
+    "4.4": {"title": "Cohort retention analysis", "text": "Monthly sign-up cohorts with month 1–3 retention, counting distinct returning players and leaving out cohorts too young to measure.",
+            "files": ["sql/4.4_cohorts.sql"]},
+    "4.B": {"title": "Cut a dashboard's warehouse cost by 99%", "text": "Replaced a dashboard that re-aggregated all raw bets every minute with a daily mart rebuilt after each load, verified from the query plan.",
+            "files": ["pipelines/build_marts.py", "sql/4.B_dashboard.sql", "notes/4.B-dashboard.md"]},
     "2.B": {"title": "Idempotent pipeline and backfill", "text": "Solved a double-counting incident: made partition writes safe to re-run, then backfilled a single month after a source fix.",
             "files": ["pipelines/partition_bets.py"]},
 }

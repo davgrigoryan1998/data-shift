@@ -592,6 +592,11 @@
         }) }, ui.busy ? "Running…" : m.status === "done" ? "Run checks again" : "Run checks"),
       m.fails ? h("span", { class: "muted small" }, m.fails + " failed run" + (m.fails > 1 ? "s" : "") + ". That's normal, it's how you learn.") : null));
     p.append(reportEl(ui.reports[m.id]));
+    const rep = ui.reports[m.id];
+    if (rep && !rep.passed && rep.checks.some((c) => !c.ok && /database|docker|\.env|postgres|connect/i.test(c.label))) {
+      p.append(h("p", { class: "doctor-link" }, ICON("stethoscope"), " Problems with Docker, .env or the database? ",
+        h("a", { href: "#/help", onclick: () => { doc.result = null; setTimeout(runDoctor, 50); } }, "Run the setup doctor →")));
+    }
     return p;
   }
 
@@ -1065,6 +1070,74 @@
     return h("div", { class: "radar-box", html: s + "</svg>" });
   }
 
+  // ------------------------------------------------------------ help: setup doctor + frequent problems
+  const doc = { busy: false, result: null };
+
+  async function runDoctor() {
+    doc.busy = true;
+    render();
+    try { doc.result = await api("/api/doctor"); } catch (e) { toast(e.message, "bad"); }
+    doc.busy = false;
+    render();
+  }
+
+  function viewHelp() {
+    const v = h("div", { class: "view" });
+    v.append(h("header", { class: "page-head" },
+      h("p", { class: "eyebrow" }, "Help"),
+      h("h1", null, "Stuck? Let's find out why"),
+      h("p", { class: "lede" }, "Most problems in the first levels come from the setup: Docker, the .env file or the database login. The setup doctor checks all of it on your computer, and tells you what to fix first. It only reads, like every check.")));
+    const card = h("section", { class: "card doctor" },
+      h("div", { class: "doctor-head" },
+        h("span", { class: "today-icon" }, ICON("stethoscope")),
+        h("div", null, h("h2", { class: "card-title" }, "Setup doctor"),
+          h("p", { class: "muted small" }, doc.result ? doc.result.summary : "Takes a few seconds. Run it again after every fix.")),
+        h("button", { class: "btn primary", type: "button", disabled: doc.busy || null, onclick: runDoctor },
+          doc.busy ? "Checking…" : doc.result ? "Check again" : "Check my setup")));
+    if (doc.result) {
+      card.append(h("ul", { class: "doctor-list" }, doc.result.items.map((it) =>
+        h("li", { class: it.ok === true ? "ok" : it.ok === false ? "bad" : "skip" },
+          h("span", { class: "mark", "aria-hidden": "true" }, it.ok === true ? "✓" : it.ok === false ? "✕" : "–"),
+          h("span", { class: "r-text" },
+            h("span", { class: "r-label" }, mdInline(it.name)),
+            it.detail ? h("span", { class: "r-detail" }, mdInline(it.detail)) : null,
+            it.fix ? h("span", { class: "doctor-fix" }, h("strong", null, "Fix: "), mdInline(it.fix)) : null)))));
+    }
+    v.append(card);
+    v.append(h("section", { class: "card" }, h("h2", { class: "card-title" }, "Frequent problems"),
+      h("div", { class: "faq" }, (window.HELP_FAQ || []).map((f) =>
+        h("details", null, h("summary", null, mdInline(f.q)), md(f.a))))));
+    v.append(h("section", { class: "card" }, h("h2", { class: "card-title" }, "New here?"),
+      h("p", { class: "muted small" }, "A one-minute tour of how Data Shift works."),
+      h("div", { class: "row-actions" }, h("button", { class: "btn", type: "button", onclick: () => showWelcome(0) }, "Show the welcome tour"))));
+    return v;
+  }
+
+  // ------------------------------------------------------------ first-run welcome tour
+  const WELCOME = [
+    { icon: "building", title: "Welcome to Playline", text: "You've just joined the data team of **Playline**, a young online sportsbook and casino, as a **data intern**. Over 8 levels, the company grows from 5,000 to a million players, and you grow with it, all the way to **Head of Data**." },
+    { icon: "wrench", title: "Real work, in real tools", text: "Your colleagues send you tasks in chat. You do them on your own computer, in **VS Code, the terminal, Docker, Postgres, DBeaver and DuckDB**. Then you press **Run checks**: the game looks at your real files and database, and tells you what's right and what to fix." },
+    { icon: "star", title: "XP, stars and coffee", text: "Every task gives **XP**, and XP gives you new job titles. Your review score is 1 to 3 **stars**. Stuck? Spend **coffee ☕** to ask a senior for a hint, but each hint costs a star. Try on your own first." },
+    { icon: "refresh", title: "Five minutes a day", text: "**Daily review** brings back what you learned, just before you'd forget it. **On call** gives you one short bug to find each day. Both keep your **streak** alive. When something doesn't work, the **Help** page checks your setup for you." },
+  ];
+
+  function showWelcome(i) {
+    const s = WELCOME[i];
+    const last = i === WELCOME.length - 1;
+    openModal([
+      h("div", { class: "welcome-icon" }, ICON(s.icon)),
+      h("p", { class: "eyebrow" }, (i + 1) + " of " + WELCOME.length),
+      h("h2", { class: "reward-title" }, s.title),
+      md(s.text, "welcome-text"),
+      h("div", { class: "welcome-dots" }, WELCOME.map((_, k) => h("span", { class: k === i ? "on" : "" }))),
+      h("div", { class: "modal-actions" },
+        i > 0 ? h("button", { class: "btn", type: "button", onclick: () => showWelcome(i - 1) }, "Back") : null,
+        h("button", { class: "btn primary", type: "button", onclick: () => {
+          if (last) { localStorage.setItem("pl-welcome", "1"); closeModal(); location.hash = "#/roadmap"; } else showWelcome(i + 1);
+        } }, last ? "Start working" : "Next")),
+    ]);
+  }
+
   // ------------------------------------------------------------ knowledge base / career
   function viewWiki() {
     const open = G.codex.filter((c) => c.text);
@@ -1145,6 +1218,7 @@
     else if (r.view === "review") v = viewReview();
     else if (r.view === "oncall") v = viewOncall();
     else if (r.view === "interview") v = viewInterview();
+    else if (r.view === "help") v = viewHelp();
     else if (r.view === "career") v = viewCareer();
     else v = viewRoadmap();
     if (location.hash !== renderedRoute) { v.classList.add("enter"); renderedRoute = location.hash; }
@@ -1160,7 +1234,10 @@
     render();
   });
 
-  refresh().catch((e) => {
+  refresh().then(() => {
+    // First visit: a one-minute tour. Players who already finished tasks have clearly found their way.
+    if (!localStorage.getItem("pl-welcome") && G.player.missions_done === 0) showWelcome(0);
+  }).catch((e) => {
     $("#app").replaceChildren(h("div", { class: "view" }, h("h1", null, "Can't reach the game server"),
       h("p", null, e.message), h("p", { class: "muted" }, "Start it from the project folder with: python -m datashift")));
   });

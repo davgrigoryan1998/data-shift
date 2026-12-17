@@ -53,6 +53,10 @@ Every finished task unlocks a few **review cards**: short new questions about it
 - Cards marked **🎤** are typical junior data engineer interview questions. The Career page shows how many you know well.
 - **🧊 Streak freezes** cost 3 coffee each (you can hold 2). Each one saves your streak for one missed day.
 
+## When you're stuck
+
+Open **Help** in the sidebar and press **Check my setup**. The setup doctor checks Python, Git, Docker, your container, `.env`, the database port and login, and DBeaver, and explains each problem with its fix. Below it are answers to the most frequent problems.
+
 ## More ways to practise
 
 - **❓ Clarify the request.** Some colleagues ask for vague things ("our biggest players", "the usual numbers"). Before the task starts, you choose which questions to ask. Good questions make the task clear; useless ones cost a star.
@@ -68,7 +72,7 @@ Every finished task unlocks a few **review cards**: short new questions about it
 | 1 | The First Database | Source systems, Postgres, SQL | playable |
 | 2 | Storage and File Formats | CSV, JSON, Parquet, partitions, DuckDB, idempotency | playable |
 | 3 | Moving Data | Full and incremental loads into a DuckDB warehouse, watermarks, upserts, reconciliation, CDC | playable |
-| 4 | The Data Warehouse | Cloud warehouse, advanced SQL, query cost | coming soon |
+| 4 | The Data Warehouse | How warehouses work and charge, window frames, cohort retention, marts | playable |
 | 5 | Data Modeling with dbt | Staging, tests, star schema, history | coming soon |
 | 6 | Automation with Airflow | Scheduling, dependencies, retries | coming soon |
 | 7 | Data Quality and Incidents | Checks, alerts, contracts | coming soon |

@@ -81,6 +81,25 @@ def _reference(rep: Report, reference: str):
             return None
 
 
+def _close(want: list[tuple], have: list[tuple], ordered: bool = False, tol: float = 0.011) -> bool:
+    """Equal, allowing a cent of difference in numbers. Two engines (Postgres and DuckDB) can round x.xx5 differently."""
+    if len(want) != len(have):
+        return False
+    if not ordered:
+        text_key = lambda r: tuple(str(v) for v in r if not isinstance(v, float))  # noqa: E731
+        want, have = sorted(want, key=text_key), sorted(have, key=text_key)
+    for a, b in zip(want, have):
+        if len(a) != len(b):
+            return False
+        for x, y in zip(a, b):
+            if isinstance(x, float) and isinstance(y, float):
+                if abs(x - y) > tol:
+                    return False
+            elif x != y:
+                return False
+    return True
+
+
 def _compare(rep: Report, ref, mine, expected_cols, ordered, key) -> None:
     ref_cols, ref_rows = ref
     cols, got = mine
@@ -98,7 +117,7 @@ def _compare(rep: Report, ref, mine, expected_cols, ordered, key) -> None:
               "" if len(got) == len(ref_rows) else f"Expected {len(ref_rows)} rows, yours returned {len(got)}.")
 
     want, have = Counter(ref_rows), Counter(got)
-    same = want == have
+    same = want == have or _close(ref_rows, got)
     detail = ""
     if not same:
         wrong = sum((have - want).values())
@@ -120,8 +139,9 @@ def _compare(rep: Report, ref, mine, expected_cols, ordered, key) -> None:
     rep.check("Every value matches the expected result", same, detail)
 
     if ordered and same:
-        rep.check("Rows are in the right order", got == ref_rows,
-                  "" if got == ref_rows else "The values are right but the order isn't. Check your ORDER BY.")
+        in_order = got == ref_rows or _close(ref_rows, got, ordered=True)
+        rep.check("Rows are in the right order", in_order,
+                  "" if in_order else "The values are right but the order isn't. Check your ORDER BY.")
 
 
 def grade(rel_path: str, reference: str, expected_cols: list[str], *, ordered: bool = False, key: str | None = None) -> Report:
@@ -177,9 +197,9 @@ def grade_warehouse(rel_path: str, reference: str, expected_cols: list[str], *, 
     sql = _load(rep, rel_path)
     if sql is None:
         return rep
-    reads_wh = bool(re.search(r"\braw\.", sql, re.I))
-    if not rep.check("The query reads the warehouse (the raw schema)", reads_wh,
-                     "" if reads_wh else "Read your warehouse table, e.g. FROM raw.bets"):
+    reads_wh = bool(re.search(r"\b(raw|marts)\.", sql, re.I))
+    if not rep.check("The query reads the warehouse tables", reads_wh,
+                     "" if reads_wh else "Read your warehouse tables, e.g. FROM raw.bets"):
         return rep
     ref = _reference(rep, reference)
     if ref is None:
