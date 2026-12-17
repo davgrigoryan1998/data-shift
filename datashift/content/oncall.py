@@ -361,6 +361,89 @@ ONCALL = [
                  "Bets after Tuesday are invalid", "DuckDB deletes old rows"],
      "answer": 1,
      "explain": "A mart is a copy. Rebuild it right after every load, and alert when its newest day falls behind the raw data."},
+    # ------------------------------------------------------------------ Level 5 ideas
+    {"id": "oc-hardcoded-table", "after": "5.2", "difficulty": 1, "npc": "lena", "title": "dbt built them in the wrong order",
+     "text": md("""
+        `dbt build` sometimes fails with *Table fct_bets does not exist* when it builds `daily_report`. The model is:
+
+        ```sql
+        select day, sum(ggr) as ggr
+        from main.fct_bets
+        group by day
+        ```
+
+        Why does dbt get the order wrong?
+     """),
+     "options": ["dbt is random", "The table name is hard-coded, so dbt doesn't know daily_report depends on fct_bets. Use {{ ref('fct_bets') }}",
+                 "daily_report should be a view", "The schema is wrong"],
+     "answer": 1,
+     "explain": "dbt only knows dependencies it can see through ref() and source(). Hard-coded names break the DAG."},
+    {"id": "oc-test-always-fails", "after": "5.3", "difficulty": 2, "npc": "jonas", "title": "A test that always fails",
+     "text": md("""
+        A singular test is supposed to find won bets that paid out less than the stake:
+
+        ```sql
+        select count(*) from {{ ref('stg_bets') }}
+        where status = 'won' and payout <= stake
+        ```
+
+        The data is perfect, but the test fails on every run, with "1 result". Why?
+     """),
+     "options": ["dbt counts twice", "The query always returns one row: the count, even when it's 0. dbt fails a test whenever rows come back, so return the bad rows themselves: select *",
+                 "status should be uppercase", "Singular tests need a YAML file"],
+     "answer": 1,
+     "explain": "A dbt test is a query for bad rows. Zero rows means pass. A count is always one row, so it always fails."},
+    {"id": "oc-fact-fanout", "after": "5.4", "difficulty": 3, "npc": "maya", "title": "GGR tripled in the star",
+     "text": md("""
+        After a change, total GGR from `fct_bets` is three times the real number. The new model:
+
+        ```sql
+        select b.*, t.type as last_payment_type
+        from {{ ref('stg_bets') }} b
+        left join {{ ref('stg_transactions') }} t using (player_id)
+        ```
+
+        What happened?
+     """),
+     "options": ["A left join can't multiply rows", "Each bet is repeated once per transaction of its player, so the grain is no longer one row per bet",
+                 "Transactions have their own GGR", "The model should be a view"],
+     "answer": 1,
+     "explain": "A one-to-many join breaks the fact's grain. Pick one row per player first (or don't put this in the fact at all)."},
+    # ------------------------------------------------------------------ Level 6 ideas
+    {"id": "oc-localhost-container", "after": "6.3", "difficulty": 1, "npc": "sam", "title": "Works on my laptop, not in Airflow",
+     "text": md("""
+        The load script works when you run it by hand. In Airflow, it fails with *connection refused*:
+
+        ```python
+        conn = psycopg.connect(host="localhost", port=5432, ...)
+        ```
+
+        Why?
+     """),
+     "options": ["Airflow blocks databases", "Inside the container, localhost is the container itself. The database is the service `db`: read the host from the environment",
+                 "The port must be 8080", "psycopg doesn't work in Docker"],
+     "answer": 1,
+     "explain": "Configuration from the environment (POSTGRES_HOST) lets the same code run on a laptop and in a container."},
+    {"id": "oc-catchup", "after": "6.1", "difficulty": 2, "npc": "maya", "title": "8,000 runs in the queue",
+     "text": md("""
+        Someone switched on a new hourly DAG with `start_date=datetime(2026, 1, 1)`. Airflow now has 8,000 runs queued, and the warehouse is busy for days.
+
+        What was missing?
+     """),
+     "options": ["More workers", "catchup=False: without it, Airflow creates a run for every hour since start_date",
+                 "A later schedule", "retries=0"],
+     "answer": 1,
+     "explain": "Switch catchup off, and backfill deliberately when you really need history."},
+    {"id": "oc-retry-bug", "after": "6.4", "difficulty": 2, "npc": "lena", "title": "Ten retries, ten failures",
+     "text": md("""
+        A task fails with `KeyError: 'ggr'` on every attempt. Someone set `retries=10` "to be safe". Now each run takes an hour to fail.
+
+        What's wrong with this approach?
+     """),
+     "options": ["10 is too few", "A bug fails the same way every time: retries only delay the alert. Fix the bug, keep retries for temporary failures",
+                 "KeyError is temporary", "Retries should be in the SQL"],
+     "answer": 1,
+     "explain": "Retries are for blinks. A bug needs an alert as soon as possible, and a fix."},
     {"id": "oc-backfill-all", "after": "2.B", "difficulty": 3, "npc": "maya", "title": "A one-row fix, a three-hour job",
      "text": md("""
         Sam fixed 12 bets from last March. The team re-runs the full lake rebuild, which takes three hours and rewrites five years of files. During the rebuild, the dashboard shows half-empty months.

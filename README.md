@@ -4,7 +4,7 @@ Learn data engineering by playing a game about your first data job.
 
 You join **Playline**, a young online sportsbook and casino, as a data intern. Your colleagues send you real tasks: set up a database, generate realistic data, fix a broken revenue report, solve an incident. Each level is a new stage of the company, and your job title grows from *Data Intern* to *Head of Data*.
 
-The game gives you the tasks and checks your work. **You do the work in real tools on your own computer**: VS Code, the terminal, Docker, Postgres, DBeaver and DuckDB, and later dbt, Airflow and a cloud warehouse. When you press **Run checks**, the game looks at your real files and your real database.
+The game gives you the tasks and checks your work. **You do the work in real tools on your own computer**: VS Code, the terminal, Docker, Postgres, DBeaver, DuckDB, dbt and Airflow. When you press **Run checks**, the game looks at your real files and your real database.
 
 **No Docker on your computer?** Docker on Windows needs WSL 2, which doesn't install everywhere. Install PostgreSQL for Windows instead (task 0.2 explains how). Every task until Level 6 works with it.
 
@@ -73,8 +73,8 @@ Open **Help** in the sidebar and press **Check my setup**. The setup doctor chec
 | 2 | Storage and File Formats | CSV, JSON, Parquet, partitions, DuckDB, idempotency | playable |
 | 3 | Moving Data | Full and incremental loads into a DuckDB warehouse, watermarks, upserts, reconciliation, CDC | playable |
 | 4 | The Data Warehouse | How warehouses work and charge, window frames, cohort retention, marts | playable |
-| 5 | Data Modeling with dbt | Staging, tests, star schema, history | coming soon |
-| 6 | Automation with Airflow | Scheduling, dependencies, retries | coming soon |
+| 5 | Data Modeling with dbt | dbt staging and marts, tests, star schema, seeds, data contracts | playable |
+| 6 | Automation with Airflow | Airflow in Docker, DAGs, schedules, retries, alerts, clearing failed runs | playable |
 | 7 | Data Quality and Incidents | Checks, alerts, contracts | coming soon |
 | 8 | Launch Day | Dashboards, security, presenting your work | coming soon |
 
@@ -109,4 +109,4 @@ Run the test suite from the project folder:
 python -m unittest discover -s tests -t . -v
 ```
 
-The tests run in a temporary folder (`DATASHIFT_ROOT`), so your files and progress are never touched. Checks that need Postgres use an in-memory DuckDB stand-in. The real Postgres queries are only exercised when you play.
+The tests run in a temporary folder (`DATASHIFT_ROOT`), so your files and progress are never touched. Checks that need Postgres use an in-memory DuckDB stand-in. The real Postgres queries are only exercised when you play. The Level 5 test runs real dbt: install `dbt-duckdb` (or point `DATASHIFT_DBT` at a dbt executable), otherwise it's skipped.

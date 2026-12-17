@@ -132,6 +132,21 @@ def diagnose() -> dict:
     code, _ = run(["git", "-C", str(ROOT), "check-ignore", "-q", ".env"])
     items.append(_item("Git ignores `.env`", code == 0, "yes" if code == 0 else "no",
                        "Open .gitignore and make sure it has a line that says exactly `.env`."))
+    if (ROOT / "dbt").is_dir():
+        code, out = run([sys.executable, "-m", "dbt.cli.main", "--version"], timeout=60)
+        if code != 0:
+            code, out = run(["dbt", "--version"], timeout=60)
+        items.append(_item("dbt (Level 5)", code == 0, out if code == 0 else "Not found",
+                           "With the project's Python active, run `python -m pip install dbt-duckdb`. A long-path error? See the frequent problems below."))
+    if (ROOT / "airflow").is_dir():
+        from .level6 import _health, _status
+        up = port_open("localhost", 8080, 0.8)
+        h = _health() if up else None
+        healthy = bool(h) and _status(h, "metadatabase") == "healthy" and _status(h, "scheduler") == "healthy"
+        items.append(_item("Airflow (Level 6) is running and healthy", healthy,
+                           "http://localhost:8080, scheduler healthy" if healthy else
+                           ("Nothing answers on port 8080" if not up else "Airflow answers, but isn't healthy yet"),
+                           "Run `docker compose up -d --build`, wait a minute, then read `docker compose logs airflow` if it still fails."))
     wh = ROOT / "data" / "warehouse.duckdb"
     if wh.exists():
         try:

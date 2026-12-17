@@ -6,6 +6,7 @@ so that your source system changes the way a real app's database does:
     python -m datashift.tools.app_activity              # new bets come in, open bets get settled
     python -m datashift.tools.app_activity --new 500 --settle 800
     python -m datashift.tools.app_activity --backdated  # Level 3 incident: settlements with old timestamps
+    python -m datashift.tools.app_activity --country-codes  # Level 5 incident: sign-ups with country codes
 
 Normal activity sets updated_at to the time of the change, as a well-behaved app should.
 --backdated imitates a buggy settlement service: it settles old open bets but writes the match's end time
@@ -119,11 +120,33 @@ def backdated(cur, n: int, rnd: random.Random) -> str:
             f"(all before your warehouse's watermark, {mark:%Y-%m-%d %H:%M} UTC).")
 
 
+def country_codes(cur, n: int, rnd: random.Random) -> str:
+    """Level 5 incident: a new sign-up form saves two-letter country codes ("MT") instead of names ("Malta")."""
+    cur.execute("SELECT max(player_id), greatest(max(registered_at), now()) FROM players")
+    max_id, base = cur.fetchone()
+    if max_id is None:
+        raise SystemExit("Your database needs players first (task 1.3).")
+    cur.execute("""SELECT identity_generation FROM information_schema.columns
+                   WHERE table_schema = 'public' AND table_name = 'players' AND column_name = 'player_id'""")
+    row = cur.fetchone()
+    over = " OVERRIDING SYSTEM VALUE" if row and row[0] == "ALWAYS" else ""
+    codes = ["MT", "MT", "EE", "FI", "IE", "DE", "SE", "ES", "BR"]
+    rows = [(max_id + i, f"newplayer{max_id + i}", f"newplayer{max_id + i}@example.com", rnd.choice(codes),
+             rnd.choice(["organic", "affiliate", "social_ads", "referral"]), i) for i in range(1, n + 1)]
+    cur.executemany(f"""INSERT INTO players (player_id, username, email, country, signup_channel, registered_at, updated_at)
+                        {over} VALUES (%s, %s, %s, %s, %s,
+                                %s::timestamptz + make_interval(secs => %s * 60), %s::timestamptz + make_interval(secs => %s * 60))""",
+                    [(pid, u, e, c, ch, base, i, base, i) for pid, u, e, c, ch, i in rows])
+    return (f"{n} new players signed up with the new form. Their country is a two-letter code (like MT), "
+            "not a name (like Malta).")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--new", type=int, default=300, help="new bets to place")
     ap.add_argument("--settle", type=int, default=400, help="open bets to settle")
     ap.add_argument("--backdated", action="store_true", help="Level 3 incident: settle bets with old timestamps")
+    ap.add_argument("--country-codes", action="store_true", help="Level 5 incident: new players saved with country codes")
     ap.add_argument("--seed", type=int, default=None)
     args = ap.parse_args()
     rnd = random.Random(args.seed)
@@ -133,7 +156,12 @@ def main() -> None:
         sys.exit(f"Could not connect to your database: {str(exc).splitlines()[0]}")
     try:
         with conn, conn.cursor() as cur:  # one transaction: all of it happens, or none of it
-            msg = backdated(cur, 120, rnd) if args.backdated else normal(cur, args.new, args.settle, rnd)
+            if args.backdated:
+                msg = backdated(cur, 120, rnd)
+            elif args.country_codes:
+                msg = country_codes(cur, 40, rnd)
+            else:
+                msg = normal(cur, args.new, args.settle, rnd)
     except SystemExit:
         raise
     except Exception as exc:  # noqa: BLE001 - explain, don't dump a traceback on a learner

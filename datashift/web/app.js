@@ -1139,17 +1139,39 @@
   }
 
   // ------------------------------------------------------------ knowledge base / career
+  let wikiQuery = "";
   function viewWiki() {
     const open = G.codex.filter((c) => c.text);
+    const grid = h("div", { class: "wiki" });
+    const empty = h("p", { class: "muted", hidden: true }, "No article matches. Try a shorter word.");
+    const cards = G.codex.map((c) => {
+      const el = c.text
+        ? h("article", { class: "card article" }, h("p", { class: "eyebrow" }, "From task " + c.mission), h("h2", null, c.title), md(c.text))
+        : h("article", { class: "card article locked" }, h("p", { class: "eyebrow" }, ICON("lock"), " Locked"), h("h2", null, c.title),
+          h("p", { class: "muted small" }, "Finish ", h("a", { href: "#/task/" + c.mission }, c.mission + " " + c.mission_title), " to unlock it."));
+      return { el, text: (c.title + " " + (c.text || "")).toLowerCase() };
+    });
+    cards.forEach((c) => grid.append(c.el));
+    // Filter in place, so typing doesn't re-render the page or lose focus.
+    const filter = () => {
+      const words = wikiQuery.toLowerCase().split(/\s+/).filter(Boolean);
+      let shown = 0;
+      for (const c of cards) {
+        const hit = words.every((w) => c.text.includes(w));
+        c.el.hidden = !hit;
+        shown += hit;
+      }
+      empty.hidden = shown > 0;
+    };
+    const search = h("input", { type: "search", class: "wiki-search", placeholder: "Search: watermark, fan-out, star schema…", value: wikiQuery,
+      "aria-label": "Search the knowledge base", oninput: (e) => { wikiQuery = e.target.value; filter(); } });
+    filter();
     return h("div", { class: "view" },
       h("header", { class: "page-head" },
         h("p", { class: "eyebrow" }, open.length + " of " + G.codex.length + " articles"),
         h("h1", null, "Knowledge base"),
         h("p", { class: "lede" }, "Short summaries of everything you've learned. Great for revision before an interview.")),
-      h("div", { class: "wiki" }, G.codex.map((c) => c.text
-        ? h("article", { class: "card article" }, h("p", { class: "eyebrow" }, "From task " + c.mission), h("h2", null, c.title), md(c.text))
-        : h("article", { class: "card article locked" }, h("p", { class: "eyebrow" }, "🔒 Locked"), h("h2", null, c.title),
-          h("p", { class: "muted small" }, "Finish ", h("a", { href: "#/task/" + c.mission }, c.mission + " " + c.mission_title), " to unlock it.")))));
+      search, empty, grid);
   }
 
   function viewCareer() {
