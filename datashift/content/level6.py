@@ -160,6 +160,8 @@ LEVEL = {
 
                 ## Step 4. Build and start
 
+                In the VS Code terminal, in the project folder (where `docker-compose.yml` is):
+
                 ```
                 docker compose up -d --build
                 ```
@@ -168,7 +170,7 @@ LEVEL = {
 
                 ## Step 5. Log in
 
-                Open **http://localhost:8080**. The user is `admin`. Standalone mode creates the password and writes it in its log. Find it with:
+                Open **http://localhost:8080**. The user is `admin`. Standalone mode creates the password and writes it in its log. Find it with this command, in the same terminal:
 
                 ```
                 docker compose logs airflow | Select-String "Password for user"

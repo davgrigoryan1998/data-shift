@@ -186,7 +186,7 @@ LEVEL = {
 
                 ## Step 4. Start the database
 
-                In the VS Code terminal, run:
+                In the VS Code terminal from step 1 (the line starts with `PS C:\\Users\\…\\data-shift>`), type this and press Enter:
 
                 ```
                 docker compose up -d
@@ -202,13 +202,29 @@ LEVEL = {
 
                 ## Step 5. Check that Git ignores `.env`
 
-                Run:
+                **Why:** your password is in `.env`. If that file gets into Git, the password can end up on GitHub. `git status` lists the new and changed files that Git can see, so `.env` must **not** be in that list.
+
+                **Where:** in the same VS Code terminal as step 4. The line should still start with `PS C:\\Users\\…\\data-shift>`. Type:
 
                 ```
                 git status
                 ```
 
-                *You should see:* `docker-compose.yml` in the list (that's fine), but **not** `.env`. If `.env` does appear, don't commit anything: open `.gitignore` and make sure it has a line that says exactly `.env`.
+                *You should see* something like this:
+
+                ```
+                Untracked files:
+                  (use "git add <file>..." to include in what will be committed)
+                        docker-compose.yml
+                ```
+
+                How to read it:
+
+                - **Untracked files** are new files that Git hasn't saved yet. `docker-compose.yml` belongs there: it has no password in it. You don't need to do anything with it now.
+                - **`.env` isn't in the list:** that's the result you want. Git is ignoring it.
+                - **`.env` is in the list:** don't commit anything. Open `.gitignore` in VS Code and make sure it has a line that says exactly `.env`. Save it, and run `git status` again.
+
+                To be completely sure, run `git check-ignore .env`. If it prints `.env`, Git is ignoring the file. If it prints nothing, it isn't.
 
                 ## Step 6. Connect with DBeaver
 
@@ -398,6 +414,8 @@ LEVEL = {
                 The `%s` are **placeholders**: psycopg fills in the values safely. Never build SQL by gluing strings together.
 
                 ## Step 6. Run it, twice
+
+                In the VS Code terminal, in the project folder (not inside `generator/`), with `(.venv)` at the start of the line:
 
                 ```
                 python generator/generate.py
@@ -659,7 +677,7 @@ LEVEL = {
 
                 ## Step 6. Run it and explore
 
-                Run `python generator/generate.py`. It takes a few seconds now. Then, in DBeaver:
+                In the VS Code terminal, in the project folder, with `(.venv)` at the start of the line, run `python generator/generate.py`. It takes a few seconds now. Then open an SQL editor in DBeaver and run:
 
                 ```sql
                 -- How much does the house keep? It should be around 5%.

@@ -193,7 +193,7 @@ LEVEL = {
 
                 ## Step 5. Build
 
-                Close DBeaver's connection to the warehouse first (one writer at a time). Then:
+                Close DBeaver's connection to the warehouse first (one writer at a time). Then, in the same VS Code terminal as step 1, starting in the project folder:
 
                 ```
                 cd dbt
