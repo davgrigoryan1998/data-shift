@@ -8,3 +8,4 @@ ROOT = Path(os.environ["DATASHIFT_ROOT"]).resolve() if os.environ.get("DATASHIFT
 WEB = Path(__file__).resolve().parent / "web"
 SAVE_DIR = ROOT / ".datashift"
 SAVE_FILE = SAVE_DIR / "save.json"
+BACKUP_DIR = SAVE_DIR / "backups"   # your progress before each reset

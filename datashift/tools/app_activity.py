@@ -22,7 +22,7 @@ import datetime as dt
 import random
 import sys
 
-from ..checks.base import conn_params
+from ..checks.base import conn_params, nothing_listening
 from ..paths import ROOT
 
 WAREHOUSE = ROOT / "data" / "warehouse.duckdb"
@@ -31,6 +31,9 @@ WAREHOUSE = ROOT / "data" / "warehouse.duckdb"
 def _connect():
     import psycopg
     p = conn_params()
+    if nothing_listening(p):
+        raise ConnectionError(f"nothing answers on port {p['port']}. Start it first: with Docker, open Docker Desktop and "
+                              "run `docker compose up -d`.")
     return psycopg.connect(**p, options="-c TimeZone=UTC")
 
 

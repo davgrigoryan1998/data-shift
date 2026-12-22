@@ -12,7 +12,7 @@ from .checks.base import NotReady, Report
 from .content import COMPANY, LEVELS, MISSIONS, NPCS
 from .content.oncall import ONCALL
 from .content.portfolio import PORTFOLIO
-from .paths import ROOT, SAVE_DIR, SAVE_FILE
+from .paths import BACKUP_DIR, ROOT, SAVE_DIR, SAVE_FILE
 
 LOCK = threading.RLock()
 
@@ -63,16 +63,20 @@ def _new_save() -> dict:
             "oncall": _new_oncall(), "interview": _new_interview()}
 
 
+def _read_save(path) -> dict:
+    """Read a save file, and fill in whatever an older version of the game didn't have yet."""
+    s = {**_new_save(), **json.loads(path.read_text(encoding="utf-8"))}
+    s["review"] = {**_new_review(), **s.get("review", {})}
+    s["review"]["streak"] = {**_new_review()["streak"], **s["review"]["streak"]}
+    s["oncall"] = {**_new_oncall(), **s.get("oncall", {})}
+    s["interview"] = {**_new_interview(), **s.get("interview", {})}
+    return s
+
+
 def load() -> dict:
     if SAVE_FILE.exists():
         try:
-            data = json.loads(SAVE_FILE.read_text(encoding="utf-8"))
-            s = {**_new_save(), **data}
-            s["review"] = {**_new_review(), **s.get("review", {})}
-            s["review"]["streak"] = {**_new_review()["streak"], **s["review"]["streak"]}
-            s["oncall"] = {**_new_oncall(), **s.get("oncall", {})}
-            s["interview"] = {**_new_interview(), **s.get("interview", {})}
-            return s
+            return _read_save(SAVE_FILE)
         except (OSError, ValueError):
             SAVE_FILE.replace(SAVE_FILE.with_suffix(".broken.json"))
     return _new_save()
@@ -85,9 +89,57 @@ def save(s: dict) -> None:
     tmp.replace(SAVE_FILE)
 
 
-def reset() -> None:
+def _backups() -> list:
+    """Backups of your progress, oldest first (the names are dates)."""
+    return sorted(BACKUP_DIR.glob("save-*.json"))
+
+
+def _back_up(s: dict) -> None:
+    """Keep a copy of this progress, unless there's nothing in it yet."""
+    if s == _new_save():
+        return
+    BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+    path = BACKUP_DIR / f"save-{dt.datetime.now():%Y%m%d-%H%M%S-%f}.json"
+    path.write_text(json.dumps(s, indent=2), encoding="utf-8")
+
+
+def reset() -> dict:
+    """Start again from zero. The old progress is backed up first: if that fails, nothing is reset."""
     with LOCK:
+        try:
+            _back_up(load())
+        except OSError as exc:
+            raise GameError(f"Your progress couldn't be backed up, so nothing was reset: {exc}") from exc
         save(_new_save())
+        return {"ok": True, "backup": _backup_info()}
+
+
+def restore() -> dict:
+    """Bring back the newest backup. The progress you have now takes its place, so you can switch back."""
+    with LOCK:
+        found = _backups()
+        if not found:
+            raise GameError("There's no backup to bring back.")
+        try:
+            old = _read_save(found[-1])
+            _back_up(load())
+            save(old)
+            found[-1].unlink()
+        except (OSError, ValueError) as exc:
+            raise GameError(f"The backup couldn't be brought back: {exc}") from exc
+        return {"ok": True, "tasks": len(old["completed"])}
+
+
+def _backup_info() -> dict | None:
+    """What the Career page says about the newest backup."""
+    for path in _backups()[-1:]:
+        try:
+            s = _read_save(path)
+            at = dt.datetime.strptime(path.stem, "save-%Y%m%d-%H%M%S-%f")
+            return {"at": at.isoformat(timespec="seconds"), "tasks": len(s["completed"]), "xp": xp_total(s)}
+        except (OSError, ValueError):
+            return None
+    return None
 
 
 # ------------------------------------------------------------------ rules
@@ -103,8 +155,15 @@ def _level_index(level_id: int) -> int:
     return next(i for i, l in enumerate(LEVELS) if l["id"] == level_id)
 
 
+def _passed_by(s: dict, lvl: dict, m: dict) -> bool:
+    """A task that was added to the game after this player went past it. It stays open, but it doesn't lock anything."""
+    ms = lvl["missions"]
+    return bool(m.get("added_later")) and any(x["id"] in s["completed"] for x in ms[ms.index(m) + 1:]
+                                              if not x.get("added_later"))
+
+
 def level_done(s: dict, lvl: dict) -> bool:
-    return bool(lvl["missions"]) and all(m["id"] in s["completed"] for m in lvl["missions"])
+    return bool(lvl["missions"]) and all(m["id"] in s["completed"] or _passed_by(s, lvl, m) for m in lvl["missions"])
 
 
 def level_unlocked(s: dict, idx: int) -> bool:
@@ -454,7 +513,7 @@ def _clarify_public(s: dict, m: dict) -> dict:
 # Wrong answers cost nothing: the player reads why, and tries again.
 
 def _parse_number(value) -> float | None:
-    t = str(value).strip().replace("\u00a0", "").replace(" ", "").replace("_", "")
+    t = str(value).strip().replace("\u00a0", "").replace("\u202f", "").replace(" ", "").replace("_", "")
     if re.fullmatch(r"-?\d{1,3}(,\d{3})+(\.\d+)?", t):
         t = t.replace(",", "")      # 3,177 is three thousand
     else:
@@ -898,14 +957,10 @@ def write_portfolio() -> dict:
 def company_stats() -> dict:
     """Playline's numbers, read from the player's own database: the dashboard on the roadmap.
     Read-only, like every check. If a table doesn't exist yet, that number is simply missing."""
-    from .checks.base import DatabaseError, conn_params, connect, port_open, rows
+    from .checks.base import DatabaseError, connect, rows
     out: dict = {"online": False}
-    p = conn_params()
-    if not any(port_open(host, p["port"], 0.4) for host in ("127.0.0.1", "::1") if p["host"] == "localhost") \
-            and not (p["host"] != "localhost" and port_open(p["host"], p["port"], 0.8)):
-        return out  # nothing is listening: answer at once instead of waiting for a connection timeout
     try:
-        conn = connect()
+        conn = connect()  # answers at once when nothing is listening
     except DatabaseError:
         return out
     out["online"] = True
@@ -1023,6 +1078,7 @@ def payload() -> dict:
         "oncall": _oncall_payload(s),
         "interview": {k: s["interview"].get(k) for k in ("best", "best_total", "runs")},
         "portfolio_exists": (ROOT / "PORTFOLIO.md").exists(),
+        "backup": _backup_info(),
         "player": {
             "xp": xp, "coffee": s["coffee"], "rank": rank_of(xp), "ranks": [{"xp": x, "name": n} for x, n in RANKS],
             "stars": sum(c["stars"] for c in s["completed"].values()),

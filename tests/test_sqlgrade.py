@@ -22,6 +22,18 @@ class CloseTest(unittest.TestCase):
         failed = [c["label"] for c in rep.items if not c["ok"]]
         self.assertEqual(failed, ["Rows are in the right order"])
 
+    def test_missing_rows_are_named(self):
+        ref = (["player_id", "deposits"], [(1.0, 0.0), (2.0, 3.0), (10.0, 0.0)])
+        rep = Report()
+        sqlgrade._compare(rep, ref, (["player_id", "deposits"], [(2.0, 3.0)]), ["player_id", "deposits"], False, "player_id")
+        self.assertEqual(rep.items[-1]["detail"], "The rows you have are right, but 2 are missing. For example player_id = 1, 10.")
+        rep = Report()
+        sqlgrade._compare(rep, ref, (["player_id", "deposits"], [(1.0, 1.0), (2.0, 3.0), (10.0, 0.0)]),
+                          ["player_id", "deposits"], False, "player_id")
+        self.assertIn("1 of your rows don't match", rep.items[-1]["detail"])
+        self.assertIn("Look at player_id = 1. Wrong values in: deposits", rep.items[-1]["detail"])
+        self.assertEqual(sqlgrade._examples([1234567.0, 2.5, None, "Malta"]), "2.5, 1234567, Malta, NULL")
+
 
 if __name__ == "__main__":
     unittest.main()

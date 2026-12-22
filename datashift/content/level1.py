@@ -1,5 +1,6 @@
 from ..checks import level1 as checks
 from ._md import md
+from .level1_sql import WARMUP
 
 OLD_QUERY = """```sql
 -- Revenue report from the old freelancer.
@@ -21,7 +22,7 @@ LEVEL = {
     "topic": "Source systems, Postgres and SQL",
     "book": "Fundamentals of Data Engineering, Ch. 1, 2 and 5",
     "stage": "Playline grows: 25 people · 5,000 players",
-    "blurb": "Every number at Playline starts in the app's database. Build your own copy of it with realistic data, learn how apps store data, and fix your first broken report.",
+    "blurb": "Every number at Playline starts in the app's database. Build your own copy of it with realistic data, learn how apps store data, learn SQL step by step, and fix your first broken report.",
     "missions": [
         # ------------------------------------------------------------------ 1.1
         {
@@ -361,8 +362,11 @@ LEVEL = {
                         dbname=os.environ["POSTGRES_DB"],
                         user=os.environ["POSTGRES_USER"],
                         password=os.environ["POSTGRES_PASSWORD"],
+                        connect_timeout=5,          # database stopped? Give up after a few seconds
                     )
                 ```
+
+                Without `connect_timeout`, a script can wait for minutes when the database isn't running, and it looks frozen. You'll copy this `connect()` into your later scripts too.
 
                 ## Step 3. Describe the table
 
@@ -446,7 +450,7 @@ LEVEL = {
 
                 ## Step 7. Look at your players in DBeaver
 
-                In DBeaver, right-click your connection and choose **Refresh**. Open **Schemas → public → Tables → players** and the **Data** tab. Then open an SQL editor and run:
+                In DBeaver, right-click your connection and choose **Refresh**. Open **Schemas → public → Tables → players** and the **Data** tab. Then open an SQL editor (**SQL Editor → New SQL script**), paste this and press **Ctrl+Enter**. You don't have to understand the query yet: SQL starts in task 1.S1.
 
                 ```sql
                 SELECT country, count(*) AS players
@@ -696,7 +700,7 @@ LEVEL = {
 
                 ## Step 6. Run it and explore
 
-                In the VS Code terminal, in the project folder, with `(.venv)` at the start of the line, run `python generator/generate.py`. It takes a few seconds now. Then open an SQL editor in DBeaver and run:
+                In the VS Code terminal, in the project folder, with `(.venv)` at the start of the line, run `python generator/generate.py`. It takes a few seconds now. Then open an SQL editor in DBeaver and run these two queries. Don't worry if you can't read them yet: the next three tasks teach you SQL.
 
                 ```sql
                 -- How much does the house keep? It should be around 5%.
@@ -738,6 +742,7 @@ LEVEL = {
             """)},
             "debrief": [("maya", "A year of bets, every one connected to a real player, and a believable margin. Good. Now I have a question for you…")],
         },
+        *WARMUP,  # 1.S1 to 1.S3: SQL from zero
         # ------------------------------------------------------------------ 1.6
         {
             "id": "1.6",
@@ -835,7 +840,7 @@ LEVEL = {
                 2. **Count rows, not money.** How many bets does Malta have in the window? Compare with the old query's `bet_count`. If the old number is much bigger, the joins are multiplying rows. Remove the table you don't need, and watch the count drop.
                 3. **Check what's added up.** GGR is stakes minus payouts, and only for settled bets. Change the `SUM`, add the status filter, and run it again.
                 4. **Check the time window.** `now()` is today, but your data might end on another day. Find the newest `placed_at` first, and count 30 days back from there.
-                5. **Check what's missing.** Is every country there, even one without bets in the window? An inner join drops them. Start from `players` and use a `LEFT JOIN`.
+                5. **Check what's missing.** Is every country there, even one without bets in the window? An inner join drops them. Start from `players` and use a `LEFT JOIN`, with the bets already filtered in a `WITH` block, like in task 1.S3, step 5.
                 6. **Keep a list** of the bugs as you find them (on paper is fine): what was wrong, and how it changed the numbers. At the end, the **Questions** card asks you to tick every one.
             """).replace("@@QUERY@@", OLD_QUERY),
             "objectives": [
@@ -901,7 +906,7 @@ LEVEL = {
             "xp": 80,
             "coffee": 3,
             "story": [
-                ("daniel", "Hi! I'm Daniel, I work on risk and responsible gaming. Can you get me a list of our biggest players? Thanks!"),
+                ("daniel", "Hi, it's Daniel again. Your deposits list was perfect. Now, can you get me a list of our **biggest players**? Thanks!"),
                 ("daniel", "Two reasons. The VIP team wants to look after them. And my team must check that they're not betting more than they can afford. It's a legal requirement."),
                 ("lena", "\"Biggest players\" can mean five different things. Before you write any SQL, ask Daniel what he really needs. You get time for **four** questions, so choose well."),
             ],

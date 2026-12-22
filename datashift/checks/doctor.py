@@ -8,7 +8,7 @@ import json
 import sys
 
 from ..paths import ROOT
-from .base import DatabaseError, conn_params, connect, find_native_postgres, port_open, read_env, run
+from .base import DatabaseError, conn_params, connect, find_native_postgres, nothing_listening, port_open, read_env, run
 from .level0 import _find_dbeaver
 
 
@@ -104,8 +104,8 @@ def diagnose() -> dict:
 
     # ---- the port and the login
     p = conn_params()
-    hosts = ("127.0.0.1", "::1") if p["host"] == "localhost" else (p["host"],)
-    listening = any(port_open(h, p["port"], 0.6) for h in hosts)
+    local = p["host"] in ("localhost", "127.0.0.1", "::1")
+    listening = not nothing_listening(p) if local else port_open(p["host"], p["port"], 0.6)
     items.append(_item(f"Something answers on port {p['port']}", listening, "yes" if listening else "nothing is listening",
                        "Start the database (see above). If you use another port, set POSTGRES_PORT in .env and in "
                        "docker-compose.yml (for example \"5433:5432\")."))

@@ -8,6 +8,8 @@ PORTFOLIO = {
             "files": ["generator/generate.py"]},
     "1.5": {"title": "A relational model for a betting app", "text": "Designed games, bets and transactions with primary and foreign keys and exact money types, and bulk-loaded 100,000+ bets with a realistic house margin.",
             "files": ["generator/generate.py"]},
+    "1.S3": {"title": "Reports in SQL", "text": "Wrote reports with grouping, a LEFT JOIN and a CTE: bets by status, and the deposits of every player, including players who never made one.",
+             "files": ["sql/1.S2_bets_by_status.sql", "sql/1.S3_deposits_per_player.sql"]},
     "1.7": {"title": "Fixed a broken revenue report", "text": "Found and fixed fan-out, a LEFT JOIN that acted as an inner join, a moving time window and wrong revenue logic, so GGR matched Finance to the cent.",
             "files": ["sql/1.7_ggr.sql"]},
     "1.8": {"title": "Top players per market", "text": "Clarified a vague request, then used window functions (ROW_NUMBER, SUM OVER) for the top 3 players per country and their share of turnover.",

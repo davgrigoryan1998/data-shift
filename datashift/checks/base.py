@@ -91,6 +91,17 @@ def conn_params() -> dict:
     }
 
 
+def nothing_listening(p: dict) -> bool:
+    """True if the database is on this computer and nothing answers on its port, so it's surely stopped.
+
+    On Windows, psycopg doesn't notice a refused connection: it waits for the whole connect_timeout, once for each
+    address of "localhost". Asking the port first gives the answer at once."""
+    if p["host"] not in ("localhost", "127.0.0.1", "::1"):
+        return False
+    hosts = ("127.0.0.1", "::1") if p["host"] == "localhost" else (p["host"],)
+    return not any(port_open(h, p["port"], 0.6) for h in hosts)
+
+
 def connect():
     """Open a read-only connection to the player's Postgres database."""
     try:
@@ -101,6 +112,8 @@ def connect():
     # Session-wide settings: every statement is read-only, slow queries are cut off, times are shown in UTC.
     options = "-c default_transaction_read_only=on -c statement_timeout=30000 -c TimeZone=UTC"
     try:
+        if nothing_listening(p):
+            raise ConnectionError("connection refused, nothing answers on this port")
         conn = psycopg.connect(**p, autocommit=True, options=options)
     except Exception as exc:  # noqa: BLE001 - we want a friendly message for every failure
         first = str(exc).strip().splitlines()[0] if str(exc).strip() else exc.__class__.__name__

@@ -1,7 +1,10 @@
 """The local web server: serves the game page and runs mission checks on your machine."""
 from __future__ import annotations
 
+from urllib.parse import urlsplit
+
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -47,6 +50,30 @@ class OncallIn(BaseModel):
 class InterviewIn(BaseModel):
     card: str
     choice: int
+
+
+LOCAL_NAMES = {"localhost", "127.0.0.1", "::1"}
+
+
+def _foreign(method: str, headers) -> str | None:
+    """Why a request didn't come from the game's own page, or None if it's fine.
+
+    Listening on 127.0.0.1 keeps other computers out, but not other websites: any page open in the player's browser
+    can send requests to this port. Browsers say where a request comes from, so we check that."""
+    host = headers.get("host", "")
+    try:
+        name = urlsplit("//" + host).hostname
+    except ValueError:
+        name = None
+    if name not in LOCAL_NAMES:
+        # A website can point its own domain name at 127.0.0.1 (DNS rebinding). Then it could read the answers too.
+        return "The game only answers at http://127.0.0.1 or http://localhost."
+    origin = headers.get("origin")
+    if origin is not None and method not in ("GET", "HEAD") and origin.lower() != f"http://{host}".lower():
+        return "This request came from another website, so the game ignored it."
+    if headers.get("sec-fetch-site") in ("cross-site", "same-site"):
+        return "This request came from another website, so the game ignored it."
+    return None
 
 
 def _call(fn, *args):
@@ -144,13 +171,19 @@ def portfolio():
 
 @app.post("/api/reset")
 def reset():
-    game.reset()
-    return {"ok": True}
+    return _call(game.reset)
+
+
+@app.post("/api/restore")
+def restore():
+    return _call(game.restore)
 
 
 @app.middleware("http")
-async def no_cache(request, call_next):
-    response = await call_next(request)
+async def own_page_only(request, call_next):
+    # Only the API needs this: a link from another site to the game's page itself is harmless.
+    why = _foreign(request.method, request.headers) if request.url.path.startswith("/api/") else None
+    response = JSONResponse({"detail": why}, status_code=403) if why else await call_next(request)
     response.headers["Cache-Control"] = "no-store"
     return response
 

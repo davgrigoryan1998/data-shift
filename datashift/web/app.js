@@ -863,6 +863,9 @@
     return rv.order[cid];
   }
 
+  const tasksText = (n) => n + (n === 1 ? " task" : " tasks");
+  const fmtDateTime = (iso) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+
   function fmtDate(iso) {
     const d = new Date(iso + "T12:00:00");
     const days = Math.round((d - new Date(new Date().toDateString() + " 12:00:00")) / 86400000);
@@ -1301,15 +1304,29 @@
           h("span", { class: "badge-icon", "aria-hidden": "true" }, a.on ? "🏆" : "🔒"),
           h("span", null, h("strong", null, a.name), h("span", { class: "muted small" }, a.desc)))))),
       h("section", { class: "card" }, h("h2", { class: "card-title" }, "Start again"),
-        h("p", { class: "muted small" }, "Deletes your progress in the game. Your code and your database stay as they are."),
-        h("div", null, h("button", { class: "btn", type: "button", onclick: async () => {
-          if (!confirm("Delete all your progress and start again?")) return;
-          await api("/api/reset", {});
-          Object.keys(localStorage).filter((k) => k.startsWith("pl-seen-")).forEach((k) => localStorage.removeItem(k));
-          rv.last = null;
-          location.hash = "#/roadmap";
-          refresh();
-        } }, "Reset progress"))));
+        h("p", { class: "muted small" }, "Takes the game back to day one. Your progress is backed up first, so you can bring it back here. Your code and your database stay as they are."),
+        G.backup ? h("p", { class: "small", style: "margin: 10px 0" }, "Newest backup: " + tasksText(G.backup.tasks) + ", " + G.backup.xp + " XP, saved " + fmtDateTime(G.backup.at) + ".") : null,
+        h("div", { class: "row-actions" },
+          G.backup ? h("button", { class: "btn" + (p.missions_done ? "" : " primary"), type: "button", onclick: async () => {
+            if (!confirm("Bring back " + tasksText(G.backup.tasks) + " from " + fmtDateTime(G.backup.at) + "? The progress you have now will be backed up in its place.")) return;
+            try {
+              const r = await api("/api/restore", {});
+              rv.last = null;
+              await refresh();
+              toast("Your progress is back: " + tasksText(r.tasks) + " done.", "good");
+            } catch (e) { toast(e.message, "bad"); }
+          } }, "Bring my progress back") : null,
+          h("button", { class: "btn", type: "button", onclick: async () => {
+            if (!confirm("Start again from day one? Your progress is backed up first, so you can bring it back on this page.")) return;
+            try {
+              await api("/api/reset", {});
+              Object.keys(localStorage).filter((k) => k.startsWith("pl-seen-")).forEach((k) => localStorage.removeItem(k));
+              rv.last = null;
+              location.hash = "#/roadmap";
+              await refresh();
+              toast("The game starts again from day one. Changed your mind? Open the Career page.");
+            } catch (e) { toast(e.message, "bad"); }
+          } }, "Reset progress"))));
   }
 
   // ------------------------------------------------------------ router

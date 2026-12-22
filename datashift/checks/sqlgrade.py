@@ -100,6 +100,12 @@ def _close(want: list[tuple], have: list[tuple], ordered: bool = False, tol: flo
     return True
 
 
+def _examples(values) -> str:
+    """A few key values for a message, smallest first: 1, 10, 1234567 (not 1.0) or Brazil, Malta."""
+    some = sorted(set(values), key=lambda v: (v is None, isinstance(v, str), 0 if v is None else v))[:4]
+    return ", ".join("NULL" if v is None else str(int(v)) if isinstance(v, float) and v.is_integer() else str(v) for v in some)
+
+
 def _compare(rep: Report, ref, mine, expected_cols, ordered, key) -> None:
     ref_cols, ref_rows = ref
     cols, got = mine
@@ -121,12 +127,17 @@ def _compare(rep: Report, ref, mine, expected_cols, ordered, key) -> None:
     detail = ""
     if not same:
         wrong = sum((have - want).values())
-        detail = f"{wrong} of your rows don't match the expected result."
-        if key and key in exp:
+        missing = want - have
+        if not wrong:  # every row is right, but some aren't there
+            n = sum(missing.values())
+            detail = f"The rows you have are right, but {n:,} {'is' if n == 1 else 'are'} missing."
+            if key and key in exp:
+                detail += f" For example {key} = {_examples(r[exp.index(key)] for r in missing)}."
+        else:
+            detail = f"{wrong} of your rows don't match the expected result."
+        if wrong and key and key in exp:
             k = exp.index(key)
-            bad_keys = sorted({str(r[k]) for r in (have - want)})[:4]
-            if bad_keys:
-                detail += f" Look at {key} = {', '.join(bad_keys)}."
+            detail += f" Look at {key} = {_examples(r[k] for r in (have - want))}."
             # Name the columns that differ for those keys.
             ref_by_key = {r[k]: r for r in ref_rows}
             diff_cols = set()

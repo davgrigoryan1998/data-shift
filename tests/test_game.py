@@ -27,6 +27,42 @@ class GameTest(unittest.TestCase):
             res = game.review_answer(c["id"], choice)
         return res
 
+    # ---------------------------------------------------------------- reset and undo
+    def test_reset_keeps_a_backup_and_restore_brings_it_back(self):
+        before = game.load()
+        self.assertIsNone(game.payload()["backup"])
+        game.reset()
+        self.assertEqual(game.load(), game._new_save())
+        self.assertEqual(game.payload()["backup"]["tasks"], len(before["completed"]))
+        game.reset()  # nothing to lose: an empty game must not hide the real backup
+        self.assertEqual(len(game._backups()), 1)
+        # Play a little, then undo the reset. The newer progress is kept too, so the player can switch back.
+        s = game.load()
+        s["completed"]["0.1"] = {"stars": 1, "at": "y"}
+        game.save(s)
+        game.restore()
+        self.assertEqual(game.load(), before)
+        self.assertEqual(game.payload()["backup"]["tasks"], 1)
+        game.restore()
+        self.assertEqual(game.load(), s)
+        self.assertEqual(game.payload()["backup"]["tasks"], len(before["completed"]))
+
+    def test_nothing_is_reset_without_a_backup(self):
+        before = game.load()
+        game.BACKUP_DIR.write_text("a file where the folder should be")
+        with self.assertRaises(game.GameError):
+            game.reset()
+        self.assertEqual(game.load(), before)
+
+    def test_a_damaged_backup_is_not_restored(self):
+        before = game.load()
+        game.BACKUP_DIR.mkdir()
+        (game.BACKUP_DIR / "save-20260101-000000-000000.json").write_text("{broken")
+        self.assertIsNone(game.payload()["backup"])
+        with self.assertRaises(game.GameError):
+            game.restore()
+        self.assertEqual(game.load(), before)
+
     # ---------------------------------------------------------------- daily review
     def test_review_session_rewards_and_spacing(self):
         q = game.payload()["review"]["queue"]
@@ -130,6 +166,21 @@ class GameTest(unittest.TestCase):
             if m["type"] in ("field", "sql") or m["type"] == "boss":
                 self.assertTrue("check" in m or "phases" in m, m["id"])
 
+    def test_tasks_added_later_lock_nobody_out(self):
+        status = lambda: {m["id"]: m["status"] for lvl in game.payload()["levels"] for m in lvl["missions"]}  # noqa: E731
+        s = game.load()
+        s["completed"] = {m["id"]: {"stars": 3, "at": "x"} for lvl in game.LEVELS[:2] for m in lvl["missions"]
+                          if not m.get("added_later")}
+        game.save(s)
+        now = status()
+        self.assertEqual((now["1.S1"], now["2.1"]), ("open", "open"))  # new and optional, and Level 2 stays open
+        # A new player does them in order: nothing after the warm-up is open before it's done.
+        for mid in ("1.6", "1.7", "1.8", "1.B"):
+            del s["completed"][mid]
+        game.save(s)
+        now = status()
+        self.assertEqual((now["1.S1"], now["1.S2"], now["1.6"], now["2.1"]), ("open", "locked", "locked", "locked"))
+
     # ---------------------------------------------------------------- questions about your own work
     def test_task_questions_gate_the_checks(self):
         s = game.load()
@@ -169,6 +220,7 @@ class GameTest(unittest.TestCase):
         q = {"id": "n", "kind": "number", "answer": 3177}
         self.assertTrue(game._question_result(q, "3,177")[0])
         self.assertTrue(game._question_result(q, " 3177 rows")[0])
+        self.assertTrue(game._question_result(q, "3\u202f177")[0])  # DBeaver on a Russian or French Windows
         self.assertFalse(game._question_result(q, "3176")[0])
         with self.assertRaises(game.GameError):
             game._question_result(q, "lots")

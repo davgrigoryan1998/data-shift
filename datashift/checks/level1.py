@@ -5,7 +5,7 @@ import re
 
 from ..paths import ROOT
 from . import sqlgrade
-from .base import (Report, DatabaseError, check_table, connect, find_native_postgres, foreign_keys, has_unique,
+from .base import (DatabaseError, NotReady, Report, check_table, connect, find_native_postgres, foreign_keys, has_unique,
                    primary_key, read_env, rows, run, scalar)
 
 COUNTRIES = {"Malta", "Estonia", "Finland", "Ireland", "Germany", "Sweden", "Spain", "Brazil"}
@@ -214,6 +214,88 @@ def bets_and_payments(ctx) -> Report:
                       f"{n:,} transactions, types: {', '.join(sorted(map(str, types))) or 'none'}"
                       + (f", {bad_amt} with amount ≤ 0" if bad_amt else ""))
     return rep
+
+
+# ---------------------------------------------------------------- 1.S1 to 1.S3: the SQL warm-up
+
+def _answer(sql: str):
+    """An answer function for a question: runs `sql` on the player's own database and returns its single number."""
+    def ask() -> float:
+        try:
+            conn = connect()
+        except DatabaseError as exc:
+            raise NotReady(str(exc)) from exc
+        with conn:
+            try:
+                value = scalar(conn, sql)
+            except Exception as exc:  # noqa: BLE001 - usually a missing table
+                raise NotReady("The game couldn't work out the answer from your tables. Do the checks of task 1.5 "
+                               f"still pass? ({str(exc).splitlines()[0]})") from exc
+        if value is None:
+            raise NotReady("Your tables have no rows for this question yet. Run your generator first (task 1.5).")
+        return float(value)
+    ask.sql = sql
+    return ask
+
+
+players_from_sweden = _answer("SELECT count(*) FROM players WHERE country = 'Sweden'")
+bets_of_20_or_more = _answer("SELECT count(*) FROM bets WHERE stake >= 20")
+wins_over_50 = _answer("SELECT count(*) FROM bets WHERE status = 'won' AND payout > 50")
+biggest_stake = _answer("SELECT max(stake) FROM bets")
+bets_not_settled = _answer("SELECT count(*) FROM bets WHERE settled_at IS NULL")
+average_cancelled_stake = _answer("SELECT round(avg(stake), 2) FROM bets WHERE status = 'cancelled'")
+countries_over_100 = _answer("""SELECT count(*) FROM (SELECT country FROM players GROUP BY country
+                                                     HAVING count(*) > 100) big""")
+players_without_deposits = _answer("""SELECT count(*) FROM players p WHERE NOT EXISTS (
+    SELECT 1 FROM transactions t WHERE t.player_id = p.player_id AND t.type = 'deposit')""")
+
+
+def warmup_ready(ctx) -> Report:
+    """1.S1 has no file to check, only the questions. This makes sure they were asked about real data."""
+    rep = Report()
+    conn = _db(rep)
+    if not conn:
+        return rep
+    with conn:
+        for table in ("players", "games", "bets"):
+            try:
+                n = scalar(conn, f"SELECT count(*) FROM {table}")
+            except Exception:  # noqa: BLE001 - the table doesn't exist
+                n = 0
+            rep.check(f"`{table}` has data to ask about", n > 0,
+                      f"{n:,} rows" if n else "Run your generator again: python generator/generate.py (task 1.5)")
+    return rep
+
+
+BETS_BY_STATUS_REF = """
+SELECT status, count(*) AS bets, round(sum(stake), 2) AS total_stake
+FROM bets
+GROUP BY status
+ORDER BY bets DESC
+"""
+
+
+def bets_by_status(ctx) -> Report:
+    return sqlgrade.grade("sql/1.S2_bets_by_status.sql", BETS_BY_STATUS_REF, ["status", "bets", "total_stake"],
+                          ordered=True, key="status")
+
+
+DEPOSITS_REF = """
+WITH d AS (
+    SELECT transaction_id, player_id, amount FROM transactions WHERE type = 'deposit'
+)
+SELECT p.player_id, p.username,
+       count(d.transaction_id) AS deposits,
+       round(coalesce(sum(d.amount), 0), 2) AS total_deposited
+FROM players p
+LEFT JOIN d ON d.player_id = p.player_id
+GROUP BY p.player_id, p.username
+"""
+
+
+def deposits_per_player(ctx) -> Report:
+    return sqlgrade.grade("sql/1.S3_deposits_per_player.sql", DEPOSITS_REF,
+                          ["player_id", "username", "deposits", "total_deposited"], key="player_id")
 
 
 # ---------------------------------------------------------------- 1.7 / 1.8 SQL

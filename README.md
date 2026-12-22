@@ -69,7 +69,7 @@ Open **Help** in the sidebar and press **Check my setup**. The setup doctor chec
 | Level | Name | Topic | Status |
 |---|---|---|---|
 | 0 | Onboarding | What a data engineer does, your tools | playable |
-| 1 | The First Database | Source systems, Postgres, SQL | playable |
+| 1 | The First Database | Source systems, Postgres, SQL from zero (`SELECT` to `LEFT JOIN`) | playable |
 | 2 | Storage and File Formats | CSV, JSON, Parquet, partitions, DuckDB, idempotency | playable |
 | 3 | Moving Data | Full and incremental loads into a DuckDB warehouse, watermarks, upserts, reconciliation, CDC | playable |
 | 4 | The Data Warehouse | How warehouses work and charge, window frames, cohort retention, marts | playable |
@@ -97,7 +97,8 @@ data-shift/
 
 ## Safety
 
-- The game server only listens on `127.0.0.1` (your own computer).
+- The game server only listens on `127.0.0.1` (your own computer), and it ignores requests from other websites open in your browser.
+- **Reset progress** (Career page) backs up your progress in `.datashift/backups/` first, and you can bring it back on the same page.
 - Checks never change anything: database queries run in read-only sessions, the warehouse is opened read-only, and file checks only read.
 - One tool does write to your database, and only when you run it: `python -m datashift.tools.app_activity` (Level 3) acts like Playline's app, placing and settling bets.
 - `.env` and your saved progress are in `.gitignore`. Keep it that way.
@@ -110,4 +111,4 @@ Run the test suite from the project folder:
 python -m unittest discover -s tests -t . -v
 ```
 
-The tests run in a temporary folder (`DATASHIFT_ROOT`), so your files and progress are never touched. Checks that need Postgres use an in-memory DuckDB stand-in. The real Postgres queries are only exercised when you play. The Level 5 and Level 7 tests run real dbt: install `dbt-duckdb` (or point `DATASHIFT_DBT` at a dbt executable), otherwise they're skipped.
+The tests run in a temporary folder (`DATASHIFT_ROOT`), so your files and progress are never touched. Checks that need Postgres use an in-memory DuckDB stand-in. Level 1 can also be tested on a real Postgres: with `DATASHIFT_DOCKER=1`, a test starts a throwaway container and follows the guides of tasks 1.3 to 1.7 in it. The Level 5 and Level 7 tests run real dbt: install `dbt-duckdb` (or point `DATASHIFT_DBT` at a dbt executable), otherwise they're skipped.
