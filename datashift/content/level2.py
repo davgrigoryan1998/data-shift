@@ -143,16 +143,39 @@ LEVEL = {
                 2. Attach your Postgres database to DuckDB (hint 1 shows how), and check that `SELECT count(*)` finds all your bets.
                 3. Write the CSV with `COPY … TO 'data/lake/raw/bets.csv'`. Open it in VS Code: is there a header? Do the times end with `+00` or `+00:00`?
                 4. Write the Parquet file with `COPY … TO 'data/lake/raw/bets.parquet' (FORMAT parquet)`, and print its schema (see the criteria below).
-                5. Compare the sizes: `Get-ChildItem data\\lake\\raw` in PowerShell. Write them in your notes, with your explanation.
+                5. Compare the sizes. In the VS Code terminal, in the project folder, run `Get-ChildItem data\\lake\\raw`. The `Length` column is the size in bytes. Then answer the questions in the **Questions** card, just above **Run checks**.
             """),
             "objectives": [
                 "Write `pipelines/export_bets.py`. It reads **all bets** from Postgres (settings from `.env`, as always) and writes `data/lake/raw/bets.csv` and `data/lake/raw/bets.parquet`. The script creates the folders if they don't exist.",
                 "Open the CSV in VS Code and look at the first lines. Does it follow the rules?",
                 "Look at the Parquet schema: `python -c \"import pyarrow.parquet as pq; print(pq.read_schema('data/lake/raw/bets.parquet'))\"`",
-                "In `notes/2.2-formats.md`, write down both file sizes and explain in your own words why they're so different (at least 25 words).",
+                "Answer the questions in the game: how much smaller is your Parquet file, and why?",
                 "`data/` is in `.gitignore`. Data files don't belong in Git, only the code that makes them.",
             ],
             "check": checks.export_files,
+            "questions": [
+                {"id": "ratio", "kind": "number", "unit": "times smaller",
+                 "q": "Divide the size of `bets.csv` by the size of `bets.parquet`. How many times smaller is **your** Parquet file? (One decimal is enough.)",
+                 "answer_fn": checks.export_size_ratio, "tolerance": 0.1, "placeholder": "for example 3.5",
+                 "explain": "The game measured your two files, and your number is right. Remember it: the same data, a fraction of the bytes.",
+                 "nudge": "Run `Get-ChildItem data\\lake\\raw` and divide the CSV's `Length` by the Parquet's `Length`. Did you run your export again since you last looked?"},
+                {"id": "why", "q": "Why is the Parquet file so much smaller?",
+                 "options": ["It removes duplicate bets",
+                             "It stores each column together, so similar values sit next to each other and compress well, and numbers are stored as binary, not as text",
+                             "It only keeps the first million rows",
+                             "It drops the time zones from the timestamps"],
+                 "answer": 1,
+                 "explain": "Columnar storage plus compression. A column of `status` values is mostly *won*, *lost*, *won*…, which compresses to almost nothing. In a CSV, the number `1234.50` is seven characters of text; in Parquet it's a small binary number.",
+                 "nudge": "Both files have exactly the same rows. So the difference is in *how* they're stored."},
+                {"id": "types", "q": "Priya opens `bets.csv` in Excel. What does the CSV not tell her, that the Parquet file does?",
+                 "options": ["The column names",
+                             "The number of rows",
+                             "The types: in a CSV every value is just text, so Excel has to guess what's money, what's a date and what's a time zone",
+                             "Which bets are settled"],
+                 "answer": 2,
+                 "explain": "Parquet stores the schema with the data: decimal(10,2), timestamp with time zone. A CSV is only text, and every tool that reads it guesses the types again, sometimes wrongly (think of dates like 03/04).",
+                 "nudge": "You printed the Parquet schema in step 4. Does a CSV have anything like that?"},
+            ],
             "hints": [
                 {"cost": 1, "text": "DuckDB can read your Postgres tables directly:\n\n```python\nimport os\nimport duckdb\nfrom dotenv import load_dotenv\n\nload_dotenv()\ncon = duckdb.connect()\ncon.execute(\"SET TimeZone = 'UTC'\")\ncon.execute(\"INSTALL postgres; LOAD postgres;\")\ndsn = (f\"host=localhost port={os.getenv('POSTGRES_PORT', '5432')} dbname={os.environ['POSTGRES_DB']} \"\n       f\"user={os.environ['POSTGRES_USER']} password={os.environ['POSTGRES_PASSWORD']}\")\ncon.execute(f\"ATTACH '{dsn}' AS pg (TYPE postgres, READ_ONLY)\")\nprint(con.sql(\"SELECT count(*) FROM pg.public.bets\"))\n```"},
                 {"cost": 1, "text": "DuckDB writes files with `COPY`:\n\n```sql\nCOPY (SELECT * FROM pg.public.bets ORDER BY bet_id)\n  TO 'data/lake/raw/bets.parquet' (FORMAT parquet);\nCOPY (SELECT * FROM pg.public.bets ORDER BY bet_id)\n  TO 'data/lake/raw/bets.csv' (HEADER, TIMESTAMPFORMAT '%Y-%m-%dT%H:%M:%S%z');\n```\n\nSet `TimeZone` to UTC first, or the times are written in your laptop's time zone."},
@@ -422,17 +445,45 @@ LEVEL = {
 
                 1. **Look.** Open the file in VS Code and read the first lines. Then search for `"schema_version":2` and compare a line of each version, field by field.
                 2. **Count.** In DuckDB, read the file and answer: how many rows per `schema_version`? How many `round_id`s appear more than once? How many rows have `"test": true`?
-                3. **Write down what you found** in `notes/2.6-feed.md`, before you write any cleaning code.
+                3. **Answer the questions** in the **Questions** card (just above **Run checks**), before you write any cleaning code. They ask exactly what you just counted.
                 4. **Map both versions to one shape.** For each column of the clean table, decide where it comes from in version 1 and in version 2, and in which unit.
                 5. **Clean:** remove test rounds, keep one row per `round_id`, convert times to UTC and cents to euros.
                 6. **Write** `data/lake/provider_rounds.parquet`, then count its rows again. Do they match what you expected from step 2?
             """),
             "objectives": [
-                "Explore first: open the file in VS Code (or DuckDB). How many formats are there? What changes between them, and when? Write what you find in `notes/2.6-feed.md` (at least 30 words).",
+                "Explore first: open the file in VS Code (or DuckDB). How many formats are there? What changes between them, and when? Answer the questions in the game.",
                 "Write `pipelines/clean_feed.py`. It reads the file, cleans it and writes `data/lake/provider_rounds.parquet`.",
                 "Press **Run checks**. The game compares your file with the correct answer, round by round.",
             ],
             "check": checks.clean_feed,
+            "questions": [
+                {"id": "switch", "q": "At what time **in UTC** did SpinForge switch to version 2?",
+                 "options": ["12:00 UTC", "13:00 UTC", "14:00 UTC", "15:00 UTC"],
+                 "answer": 1,
+                 "explain": "The last version 1 line is at `12:59:39Z`. The first version 2 line says `14:01:13+01:00`, but that's Malta time: in UTC it's 13:01. If you picked 14:00, the time zone fooled you, exactly like it would fool a pipeline.",
+                 "nudge": "Look at the first version 2 line. What does the `+01:00` at the end of its time mean?"},
+                {"id": "changes", "kind": "multi", "q": "What changed in version 2? Tick **everything**.",
+                 "options": ["Money is in cents, as whole numbers",
+                             "Times are in Malta time, with an offset like `+01:00`",
+                             "Player and game are flat fields (`player_id`, `game_code`), not nested objects",
+                             "A lost round has `win_cents: 0` instead of `win: null`",
+                             "The currency changed from EUR to USD",
+                             "`round_id` has a new format",
+                             "There are no test rounds anymore"],
+                 "answer": [0, 1, 2, 3],
+                 "explain": "Four changes, and your cleaning code must handle each one: cents → euros, local time → UTC, flat fields → the same columns as the nested ones, and 0 instead of null for a lost round.",
+                 "nudge": "Put one version 1 line and one version 2 line next to each other, and compare them field by field: names, nesting, units, times, and how a lost round looks."},
+                {"id": "dupes", "kind": "number", "unit": "round_ids",
+                 "q": "How many `round_id`s appear **more than once** in the file?",
+                 "answer_fn": checks.feed_repeated_ids, "placeholder": "a whole number",
+                 "explain": "The provider re-sends a line when it doesn't get an answer in time. In SQL: `GROUP BY round_id HAVING count(*) > 1`, then count those groups.",
+                 "nudge": "Count groups, not lines: `SELECT count(*) FROM (SELECT round_id FROM read_json(…) GROUP BY round_id HAVING count(*) > 1)`."},
+                {"id": "rows", "kind": "number", "unit": "rows",
+                 "q": "So how many rows should your clean table have: one per real round, without test rounds?",
+                 "answer_fn": checks.feed_real_rounds, "placeholder": "a whole number",
+                 "explain": "This is your target before you write any code. When `provider_rounds.parquet` has a different number, you know something's wrong before anyone else does.",
+                 "nudge": "Count the **distinct** `round_id`s among the lines where `test` isn't true."},
+            ],
             "hints": [
                 {"cost": 1, "text": "Search the file for `\"schema_version\":2`. What time is the first one? Put a version 1 line and a version 2 line next to each other and compare every field: names, nesting, units, time format."},
                 {"cost": 1, "text": "Time zones: in Python, `datetime.fromisoformat(ts.replace(\"Z\", \"+00:00\")).astimezone(timezone.utc)` handles both formats. In DuckDB, `CAST(ts AS TIMESTAMPTZ)` does it, after `SET TimeZone = 'UTC'`."},

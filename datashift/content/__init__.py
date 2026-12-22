@@ -1,5 +1,5 @@
 """All game content: levels, missions, colleagues, review cards."""
-from . import level0, level1, level2, level3, level4, level5, level6
+from . import level0, level1, level2, level3, level4, level5, level6, level7
 from .review import REVIEW
 
 COMPANY = {"name": "Playline", "tagline": "Online sportsbook & casino"}
@@ -17,13 +17,11 @@ NPCS = {
 
 # Levels shown on the roadmap but not built yet.
 FUTURE = [
-    {"id": 7, "name": "Data Quality and Incidents", "topic": "Checks, alerts, contracts, incident response", "book": "Ch. 2",
-     "stage": "Playline: 250 people · 1,000,000 players"},
     {"id": 8, "name": "Launch Day", "topic": "Dashboards, security, presenting your work", "book": "Ch. 9 and 10",
      "stage": "Playline goes international"},
 ]
 
-LEVELS = [level0.LEVEL, level1.LEVEL, level2.LEVEL, level3.LEVEL, level4.LEVEL, level5.LEVEL, level6.LEVEL] + [
+LEVELS = [level0.LEVEL, level1.LEVEL, level2.LEVEL, level3.LEVEL, level4.LEVEL, level5.LEVEL, level6.LEVEL, level7.LEVEL] + [
     {**f, "missions": [], "sealed": True, "blurb": "Coming soon. This level opens in a later update."} for f in FUTURE
 ]
 

@@ -15,7 +15,7 @@ PART = ("COPY (SELECT *, strftime(placed_at, '%Y-%m') AS placed_month FROM read_
 
 class Level2Test(unittest.TestCase):
     def setUp(self):
-        helpers.fresh_root("pipelines", "notes", "sql", "data/lake/raw")
+        helpers.fresh_root("pipelines", "sql", "data/lake/raw")
         self.src = helpers.make_source()
         src = self.src
 
@@ -42,10 +42,15 @@ class Level2Test(unittest.TestCase):
 
     def test_export_csv_and_parquet(self):
         helpers.run_in_root(self.src, "COPY (SELECT * FROM bets ORDER BY bet_id) TO 'data/lake/raw/bets.csv' (HEADER)")
-        self.assertFalse(level2.export_files({}).passed)  # no notes yet
-        (ROOT / "notes" / "2.2-formats.md").write_text(" ".join(["word"] * 30))
         rep = level2.export_files({})
         self.assertTrue(rep.passed, rep.items)
+        # The in-game question reads the ratio from the player's own two files.
+        ratio = level2.export_size_ratio()
+        self.assertAlmostEqual(ratio, (ROOT / "data/lake/raw/bets.csv").stat().st_size
+                               / (ROOT / "data/lake/raw/bets.parquet").stat().st_size)
+        (ROOT / "data/lake/raw/bets.csv").unlink()
+        with self.assertRaises(level2.NotReady):
+            level2.export_size_ratio()
 
     def test_partitions_and_the_append_bug(self):
         helpers.run_in_root(self.src, PART)
@@ -70,7 +75,6 @@ class Level2Test(unittest.TestCase):
         self.assertFalse(level2.lake_monthly({}).passed)
 
     def test_partner_feed(self):
-        (ROOT / "notes" / "2.6-feed.md").write_text(" ".join(["word"] * 35))
         good = """COPY (SELECT round_id, CAST(ts AS TIMESTAMPTZ) AS played_at, coalesce(player.id, player_id) AS player_id,
                          coalesce(game.code, game_code) AS game_code,
                          CAST(coalesce(CAST(bet.amount AS DECIMAL(10,2)), bet_cents / 100) AS DECIMAL(10,2)) AS stake,
@@ -81,6 +85,10 @@ class Level2Test(unittest.TestCase):
         helpers.run_in_root(self.src, good)
         rep = level2.clean_feed({})
         self.assertTrue(rep.passed, [c for c in rep.items if not c["ok"]])
+        # The in-game questions: the expected row count is exactly what a correct cleaning produces.
+        rows = pq.read_metadata(str(ROOT / "data/lake/provider_rounds.parquet")).num_rows
+        self.assertEqual(level2.feed_real_rounds(), rows)
+        self.assertEqual(level2.feed_repeated_ids(), 67)
         naive = good.replace("bet_cents / 100", "bet_cents").replace("WHERE test IS NULL OR NOT test QUALIFY row_number() OVER (PARTITION BY round_id) = 1", "")
         helpers.run_in_root(self.src, naive)
         failed = {c["label"] for c in level2.clean_feed({}).items if not c["ok"]}

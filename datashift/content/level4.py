@@ -337,7 +337,7 @@ LEVEL = {
                  "text": "Write the dashboard query in `sql/4.B_dashboard.sql`: the same result as task 4.3 (day, ggr, ggr_7d_avg, last 30 days), but reading **only** `marts.daily_ggr`. The game reads your query's plan, and `raw.bets` must not be in it.",
                  "check": checks.dashboard_on_mart, "costs_heart": True},
                 {"title": "Keep it fresh",
-                 "text": "A mart is only useful if it's up to date. Run `python -m datashift.tools.app_activity`, then your incremental load, then `build_marts.py`. The mart must include the new settlements. In `notes/4.B-dashboard.md`, explain why the new dashboard is cheaper, and what keeps the mart fresh.",
+                 "text": "A mart is only useful if it's up to date. Run `python -m datashift.tools.app_activity`, then your incremental load, then `build_marts.py`. The mart must include the new settlements.",
                  "check": checks.mart_fresh, "costs_heart": True},
                 {"title": "Post-incident review", "quiz": True,
                  "text": "The forecast is back to €40 a month. Time for the review."},

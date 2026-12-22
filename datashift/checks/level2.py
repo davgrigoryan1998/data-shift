@@ -13,7 +13,7 @@ from pathlib import Path
 
 from ..paths import ROOT
 from . import sqlgrade
-from .base import Report, rows, word_count
+from .base import NotReady, Report, rows
 from .level1 import _db, _no_password_in_code
 
 LAKE = ROOT / "data" / "lake"
@@ -181,10 +181,37 @@ def export_files(ctx) -> Report:
         ratio = csv_size / max(1, pq_size)
         rep.check("Parquet is smaller than CSV", ratio > 1,
                   f"CSV {_mb(csv_size)} → Parquet {_mb(pq_size)}: {ratio:.1f}× smaller")
-    n = word_count(ROOT / "notes" / "2.2-formats.md")
-    rep.check("Notes in `notes/2.2-formats.md`", n >= 25,
-              f"{n} words" if n >= 25 else f"{n} words so far. Write at least 25: the two sizes, and why they're different.")
     return rep
+
+
+def export_size_ratio() -> float:
+    """The answer to an in-game question in 2.2: how many times smaller the player's Parquet file is."""
+    missing = [_rel(p) for p in (RAW_CSV, RAW_PARQUET) if not p.exists() or p.stat().st_size == 0]
+    if missing:
+        raise NotReady(f"First run your export: {' and '.join(missing)} {'are' if len(missing) > 1 else 'is'} missing. "
+                       "Then compare the two files.")
+    return RAW_CSV.stat().st_size / RAW_PARQUET.stat().st_size
+
+
+# ---------------------------------------------------------------- 2.6 questions about the feed
+
+def _feed_records() -> list[dict]:
+    if not FEED.exists():
+        raise NotReady("The file inbox/spinforge_rounds_2026-11-29.jsonl is missing. Restore it with `git checkout inbox`.")
+    return [json.loads(line) for line in FEED.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def feed_repeated_ids() -> int:
+    """How many round_ids appear more than once in the feed."""
+    seen: dict[str, int] = {}
+    for r in _feed_records():
+        seen[r["round_id"]] = seen.get(r["round_id"], 0) + 1
+    return sum(1 for n in seen.values() if n > 1)
+
+
+def feed_real_rounds() -> int:
+    """How many rows the clean table should have: one per round_id, without the provider's test rounds."""
+    return len({r["round_id"] for r in _feed_records() if not r.get("test")})
 
 
 # ---------------------------------------------------------------- 2.3 Partition the lake
@@ -393,9 +420,6 @@ def clean_feed(ctx) -> Report:
               "" if not bad_money else f"{len(bad_money):,} rounds have the wrong money. {ex(bad_money[0], 'money')}.")
     rep.check("Player and game are filled in for every round", not bad_ref,
               "" if not bad_ref else f"{len(bad_ref):,} rounds are wrong. {ex(bad_ref[0], 'ref')}.")
-    n = word_count(ROOT / "notes" / "2.6-feed.md")
-    rep.check("What you found is in `notes/2.6-feed.md`", n >= 30,
-              f"{n} words" if n >= 30 else f"{n} words so far. Describe the formats and the problems you found (at least 30 words).")
     return rep
 
 

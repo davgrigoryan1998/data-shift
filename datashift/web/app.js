@@ -76,6 +76,7 @@
     reports: {}, wrong: {}, nudges: {},
     place: {}, locked: {}, flash: {}, explains: {}, selected: {},
     typing: {}, busy: false,
+    qTried: {}, qMsg: {}, qTicks: {}, qNum: {},
   };
   const seenKey = (id) => "pl-seen-" + id;
   const isSeen = (id) => localStorage.getItem(seenKey(id)) === "1";
@@ -498,6 +499,7 @@
         main.append(h("section", { class: "card" }, h("h2", { class: "card-title" }, "Acceptance criteria"),
           h("ul", { class: "criteria" }, m.objectives.map((o) => h("li", null, h("span", { class: "box", "aria-hidden": "true" }), mdInline(o))))));
       }
+      if (m.questions) main.append(questionsPanel(m));
       if (m.type === "field" || m.type === "sql") main.append(checkPanel(m));
       if (m.type === "lore") main.append(h("section", { class: "card" }, h("h2", { class: "card-title" }, "Knowledge check"), quizEl(m)));
       if (m.type === "puzzle") main.append(puzzlePanel(m));
@@ -637,6 +639,96 @@
     const left = m.quiz.filter((q) => q.answer === undefined).length - 1;
     if (left > 0) box.append(h("p", { class: "muted small" }, left + " more question" + (left > 1 ? "s" : "") + " after this one."));
     return box;
+  }
+
+  // ------------------------------------------------------------ questions about your own work
+  // Some tasks ask questions in the game instead of a notes file: pick one, tick every right one, or type a number
+  // that the game reads from your own files. Wrong answers cost nothing.
+  function questionsPanel(m) {
+    const qs = m.questions;
+    const left = qs.filter((q) => q.given === undefined).length;
+    const p = h("section", { class: "card questions" },
+      h("div", { class: "q-head" },
+        h("h2", { class: "card-title" }, "Questions"),
+        h("span", { class: "badge " + (left ? "b-active" : "b-done") }, left ? (qs.length - left) + " of " + qs.length + " answered" : "All answered")),
+      h("p", { class: "muted small" }, m.status === "done" && left
+        ? "Optional: you finished this task before these questions existed. They're still good practice."
+        : "Questions about your own work. A wrong answer costs nothing: read the tip and try again."));
+    qs.forEach((q, i) => p.append(questionEl(m, q, i, qs.length)));
+    return p;
+  }
+
+  function questionEl(m, q, i, total) {
+    const key = m.id + "/" + q.id;
+    const answered = q.given !== undefined;
+    const msg = ui.qMsg[key];
+    const card = h("div", { class: "question" + (answered ? " answered" : "") },
+      h("p", { class: "q-num" }, "Question " + (i + 1) + " of " + total + (q.kind === "multi" ? " · tick every right answer" : "")),
+      h("p", { class: "q-text" }, mdInline(q.q)));
+    const send = (value) => act(async () => {
+      const res = await api("/api/missions/" + m.id + "/question", { qid: q.id, value });
+      if (res.correct) {
+        delete ui.qMsg[key];
+        if (res.left === 0 && m.status !== "done") toast("All questions answered. Now run the checks!", "good");
+      } else {
+        ui.qMsg[key] = { why: res.why, nudge: res.nudge };
+        if (q.kind === "choice") (ui.qTried[key] = ui.qTried[key] || []).push(value);
+      }
+      return res;
+    });
+
+    if (q.kind === "number") {
+      if (answered) {
+        card.append(h("p", { class: "num-given" }, h("span", { class: "num-val" }, String(q.given)), " ", q.unit || ""));
+      } else {
+        const input = h("input", {
+          class: "num-input", type: "text", inputmode: "decimal", autocomplete: "off",
+          placeholder: q.placeholder || "a number", "aria-label": "Your answer", value: ui.qNum[key] || "",
+          oninput: (e) => { ui.qNum[key] = e.target.value; },
+          onkeydown: (e) => { if (e.key === "Enter" && e.target.value.trim()) send(e.target.value.trim()); },
+        });
+        card.append(h("div", { class: "num-row" }, input, q.unit ? h("span", { class: "muted" }, q.unit) : null,
+          h("button", { class: "btn primary", type: "button", disabled: ui.busy || null,
+            onclick: () => { const v = (ui.qNum[key] || "").trim(); if (v) send(v); else toast("Type a number first.", "bad"); } }, "Check")));
+      }
+    } else if (q.kind === "multi") {
+      const ticks = (ui.qTicks[key] = ui.qTicks[key] || new Set());
+      const right = new Set(answered ? q.answer : []);
+      const opts = h("div", { class: "options" });
+      q.options.forEach((o, oi) => {
+        const on = answered ? right.has(oi) : ticks.has(oi);
+        opts.append(h("button", {
+          type: "button", role: "checkbox", "aria-checked": on ? "true" : "false",
+          class: "option tick" + (on ? (answered ? " correct" : " picked") : ""),
+          disabled: answered || ui.busy || null,
+          onclick: () => { ticks.has(oi) ? ticks.delete(oi) : ticks.add(oi); delete ui.qMsg[key]; render(); },
+        }, h("span", { class: "opt-key" }, on ? "✓" : ""), mdInline(o)));
+      });
+      card.append(opts);
+      if (!answered) {
+        card.append(h("div", { class: "row-actions" },
+          h("button", { class: "btn primary", type: "button", disabled: !ticks.size || ui.busy || null,
+            onclick: () => send([...ticks].sort((a, b) => a - b)) }, "Check my answer"),
+          h("span", { class: "muted small" }, ticks.size + " ticked")));
+      }
+    } else {
+      const tried = ui.qTried[key] || [];
+      const opts = h("div", { class: "options" });
+      q.options.forEach((o, oi) => {
+        const bad = tried.includes(oi);
+        opts.append(h("button", {
+          type: "button",
+          class: "option" + (answered && oi === q.answer ? " correct" : "") + (bad && !answered ? " wrong" : ""),
+          disabled: answered || bad || ui.busy || null,
+          onclick: () => send(oi),
+        }, h("span", { class: "opt-key" }, "ABCDEFGH"[oi]), mdInline(o)));
+      });
+      card.append(opts);
+    }
+
+    if (answered) card.append(h("p", { class: "explain" }, "✓ ", mdInline(q.explain)));
+    else if (msg) card.append(h("p", { class: "nudge" }, "💡 ", msg.why ? [mdInline(msg.why), " "] : null, msg.nudge ? mdInline(msg.nudge) : null));
+    return card;
   }
 
   function puzzlePanel(m) {
@@ -1209,7 +1301,7 @@
           h("span", { class: "badge-icon", "aria-hidden": "true" }, a.on ? "🏆" : "🔒"),
           h("span", null, h("strong", null, a.name), h("span", { class: "muted small" }, a.desc)))))),
       h("section", { class: "card" }, h("h2", { class: "card-title" }, "Start again"),
-        h("p", { class: "muted small" }, "Deletes your progress in the game. Your code, notes and database stay as they are."),
+        h("p", { class: "muted small" }, "Deletes your progress in the game. Your code and your database stay as they are."),
         h("div", null, h("button", { class: "btn", type: "button", onclick: async () => {
           if (!confirm("Delete all your progress and start again?")) return;
           await api("/api/reset", {});

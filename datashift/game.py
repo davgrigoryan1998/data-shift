@@ -4,10 +4,11 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
+import re
 import threading
 import traceback
 
-from .checks.base import Report
+from .checks.base import NotReady, Report
 from .content import COMPANY, LEVELS, MISSIONS, NPCS
 from .content.oncall import ONCALL
 from .content.portfolio import PORTFOLIO
@@ -58,7 +59,7 @@ def _new_interview() -> dict:
 
 def _new_save() -> dict:
     return {"version": 1, "coffee": START_COFFEE, "completed": {}, "hints": {}, "fails": {},
-            "quiz": {}, "puzzle": {}, "boss": {}, "clarify": {}, "titles": [], "review": _new_review(),
+            "quiz": {}, "puzzle": {}, "boss": {}, "clarify": {}, "questions": {}, "titles": [], "review": _new_review(),
             "oncall": _new_oncall(), "interview": _new_interview()}
 
 
@@ -277,6 +278,13 @@ def verify(mid: str) -> dict:
         if "check" not in m:
             raise GameError("This mission has nothing to verify.")
         rep = _run_check(m["check"], {})
+        if m.get("questions"):
+            answered = s["questions"].get(mid, {}).get("answered", {})
+            n = len(m["questions"])
+            left = sum(1 for q in m["questions"] if q["id"] not in answered)
+            rep.check("You answered the questions about your work", left == 0,
+                      f"All {n}" if left == 0 else
+                      f"{left} of {n} still open. They're in the **Questions** card, just above **Run checks**.")
         reward = None
         if rep.passed and mid not in s["completed"]:
             reward = _complete(s, m)
@@ -434,6 +442,98 @@ def _clarify_public(s: dict, m: dict) -> dict:
         out["answers"] = [{"id": o["id"], "text": o["text"], "good": o["good"], "asked": o["id"] in picked,
                            "reply": _line(o["reply"])} for o in c["options"] if o["id"] in picked or o["good"]]
         out["bad"] = state["bad"] if state else 0
+    return out
+
+
+# ------------------------------------------------------------------ questions about your own work
+# Some tasks end with questions in the game instead of a notes file. A question is one of:
+#   choice: pick one option ("answer" is its index)
+#   multi:  tick every right option ("answer" is a list of indexes)
+#   number: type a number. "answer" is fixed, or "answer_fn" reads it from the player's own files.
+#           "tolerance" is relative (0.15 = within 15%); without it the number must be exact.
+# Wrong answers cost nothing: the player reads why, and tries again.
+
+def _parse_number(value) -> float | None:
+    t = str(value).strip().replace("\u00a0", "").replace(" ", "").replace("_", "")
+    if re.fullmatch(r"-?\d{1,3}(,\d{3})+(\.\d+)?", t):
+        t = t.replace(",", "")      # 3,177 is three thousand
+    else:
+        t = t.replace(",", ".")     # 4,2 is four point two
+    m = re.search(r"-?\d+(?:\.\d+)?", t)
+    return float(m.group()) if m else None
+
+
+def _question_result(q: dict, value) -> tuple[bool, str | None]:
+    """(correct, why it's wrong). The why is only given when it helps without giving the answer away."""
+    kind = q.get("kind", "choice")
+    if kind == "multi":
+        try:
+            picked = {int(v) for v in value}
+        except (TypeError, ValueError) as exc:
+            raise GameError("Tick your answers first.") from exc
+        if not picked:
+            raise GameError("Tick your answers first.")
+        want = set(q["answer"])
+        if picked == want:
+            return True, None
+        missing, extra = len(want - picked), len(picked - want)
+        parts = []
+        if missing:
+            parts.append(f"{missing} right answer{'s are' if missing > 1 else ' is'} not ticked yet")
+        if extra:
+            parts.append(f"{extra} of your ticks {'are' if extra > 1 else 'is'} wrong")
+        return False, "Not yet: " + " and ".join(parts) + "."
+    if kind == "number":
+        got = _parse_number(value)
+        if got is None:
+            raise GameError("Type a number.")
+        if "answer_fn" in q:
+            try:
+                want = float(q["answer_fn"]())
+            except NotReady as exc:
+                raise GameError(str(exc)) from exc
+        else:
+            want = float(q["answer"])
+        ok = abs(got - want) <= max(q.get("tolerance", 0) * abs(want), 1e-9)
+        return ok, None
+    try:
+        choice = int(value)
+    except (TypeError, ValueError) as exc:
+        raise GameError("Choose an answer.") from exc
+    return choice == q["answer"], None
+
+
+def answer_question(mid: str, qid: str, value) -> dict:
+    with LOCK:
+        s = load()
+        m = _mission(mid)
+        _require_open(s, m)
+        q = next((q for q in m.get("questions", []) if q["id"] == qid), None)
+        if not q:
+            raise GameError("No such question.")
+        ok, why = _question_result(q, value)
+        prog = s["questions"].setdefault(mid, {"answered": {}, "wrong": 0})
+        if ok:
+            prog["answered"][qid] = value
+        else:
+            prog["wrong"] = prog.get("wrong", 0) + 1
+        save(s)
+        left = sum(1 for x in m["questions"] if x["id"] not in prog["answered"])
+        return {"correct": ok, "why": why, "nudge": None if ok else q.get("nudge"),
+                "explain": q["explain"] if ok else None, "left": left}
+
+
+def _public_question(q: dict, given) -> dict:
+    kind = q.get("kind", "choice")
+    out = {"id": q["id"], "q": q["q"], "kind": kind}
+    for k in ("options", "unit", "placeholder"):
+        if k in q:
+            out[k] = q[k]
+    if given is not None:
+        out["given"] = given
+        out["explain"] = q["explain"]
+        if kind != "number":
+            out["answer"] = q["answer"]
     return out
 
 
@@ -857,6 +957,9 @@ def _public_mission(s: dict, m: dict) -> dict:
         out["sql"] = m["sql"]
     if m.get("clarify"):
         out["clarify"] = _clarify_public(s, m)
+    if m.get("questions"):
+        given = s["questions"].get(mid, {}).get("answered", {})
+        out["questions"] = [_public_question(q, given.get(q["id"])) for q in m["questions"]]
     if "quiz" in m:
         if m["type"] == "boss":
             answered = s["boss"].get(mid, {}).get("quiz", {}).get("answered", [])

@@ -1,6 +1,43 @@
 from ..checks import level5 as checks
 from ._md import md
 
+CONTRACT_STEP = md("""
+    The seed fixed today's data. The contract protects tomorrow's. Every model above `stg_players` relies on its columns, so make them a promise that dbt checks on every build.
+
+    In `dbt/models/staging/_models.yml`, give `stg_players` a **contract**: switch it on, give **every** column a `data_type`, describe what `country` promises, and name an owner. Keep the tests you already have. It looks like this:
+
+    ```yaml
+      - name: stg_players
+        config:
+          contract:
+            enforced: true
+          meta:
+            owner: "Data team (you). Source: Sam, app team"
+        columns:
+          - name: player_id
+            data_type: integer
+            data_tests: [unique]
+          - name: username
+            data_type: varchar
+          - name: country
+            data_type: varchar
+            description: "Full English name of one of our 8 markets. Codes are mapped in staging. The app team warns us two weeks before any change."
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values: ['Malta', 'Estonia', 'Finland', 'Ireland', 'Germany', 'Sweden', 'Spain', 'Brazil']
+          - name: signup_channel
+            data_type: varchar
+          - name: registered_at
+            data_type: timestamp with time zone
+    ```
+
+    Your columns and types may be a little different: list exactly the columns your `stg_players.sql` selects. Run `dbt build` in the `dbt` folder. If a type is wrong, dbt stops and prints a table: `definition_type` is the type your SQL really makes. Copy it into the YAML and build again.
+
+    **See it work:** in `stg_players.sql`, rename `country` to `country_name` and run `dbt build`. dbt refuses, and nothing downstream gets the wrong column. Undo it, and build again until everything passes.
+""")
+
+
 LEVEL = {
     "id": 5,
     "name": "Data Modeling with dbt",
@@ -422,7 +459,7 @@ LEVEL = {
                 BR,Brazil
                 ```
 
-                **A data contract** is an agreement between the team that produces data and the teams that use it: the columns, their types and allowed values, and what happens when something must change (for example, a warning two weeks before). In step 2 you'll write a short one for `players.country`.
+                **A data contract** is an agreement between the team that produces data and the teams that use it: the columns, their types and allowed values, who owns them, and what happens when something must change (for example, a warning two weeks before). In step 3 you'll write one for `stg_players`, in dbt, where it's checked on every build.
 
                 **Team trust: 3 points.** A failed check in step 2, or a wrong answer in the review, costs one point.
             """),
@@ -430,9 +467,12 @@ LEVEL = {
                 {"title": "Let the test catch it",
                  "text": "Make sure `stg_players.country` has an **accepted_values** test with the 8 country names. Then reproduce the change: run `python -m datashift.tools.app_activity --country-codes`, reload players into the warehouse (`python pipelines/ingest_dims.py`), and run `dbt build` in the `dbt` folder. The country test must **fail**. That's your alarm working.",
                  "check": checks.incident_alarm, "costs_heart": False},
-                {"title": "Fix it in staging, and write the contract",
-                 "text": "Add the seed `dbt/seeds/country_codes.csv`, and join it in `stg_players` with `{{ ref('country_codes') }}`, so codes become names and names stay names. Run `dbt build`: everything must pass. Then write `notes/5.B-contract.md`: what does the app promise about `players.country`, and what must happen before it changes?",
+                {"title": "Fix it in staging",
+                 "text": "Add the seed `dbt/seeds/country_codes.csv`, and join it in `stg_players` with `{{ ref('country_codes') }}`, so codes become names and names stay names. Run `dbt build`: everything must pass.",
                  "check": checks.incident_mapping, "costs_heart": True},
+                {"title": "Write the contract into dbt",
+                 "text": CONTRACT_STEP,
+                 "check": checks.contract_enforced, "costs_heart": False},
                 {"title": "Post-incident review", "quiz": True,
                  "text": "Daniel's report is right again. Time for the review."},
             ],
@@ -460,7 +500,9 @@ LEVEL = {
             "codex": {"title": "Seeds and data contracts", "text": md("""
                 **Seeds**: small CSV lookups in the dbt project, loaded with `dbt seed`/`dbt build`, joined with `ref()`.
 
-                **Data contract**: the producer's promise about columns, types and allowed values, and the process for changing them. Tests check the promise; contracts make sure people know it exists.
+                **Data contract**: the producer's promise about columns, types and allowed values, who owns them, and the process for changing them.
+
+                **In dbt**: `contract: enforced: true` on a model, with a `data_type` for every column. dbt then refuses to build the model if a column is renamed, removed, added or changes type, before anything downstream sees it. Tests check the *values*; the contract checks the *shape*.
             """)},
             "debrief": [
                 ("daniel", "Malta is back, and next time the test will tell us within the hour. Thank you."),

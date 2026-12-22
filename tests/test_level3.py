@@ -14,7 +14,7 @@ WH = ROOT / "data" / "warehouse.duckdb"
 
 class Level3Test(unittest.TestCase):
     def setUp(self):
-        helpers.fresh_root("pipelines", "notes", "sql", "data/state")
+        helpers.fresh_root("pipelines", "sql", "data/state")
         self.src = src = helpers.make_source()
 
         def snap(conn):
@@ -29,7 +29,6 @@ class Level3Test(unittest.TestCase):
         sqlgrade._reference = lambda rep, ref: sqlgrade._run_duck(src, helpers.pg_to_duck(ref))
         (ROOT / "pipelines" / "ingest_bets.py").write_text("# reference\n")
         (ROOT / "pipelines" / "reconcile.py").write_text("# reference\n")
-        (ROOT / "notes" / "3.2-full-load.md").write_text(" ".join(["word"] * 30))
 
     def tearDown(self):
         level3._db, level3._pg_snapshot, level3._pg_statuses, sqlgrade._reference = self._saved

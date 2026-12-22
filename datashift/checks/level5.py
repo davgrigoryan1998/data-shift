@@ -10,7 +10,7 @@ import json
 
 from ..paths import ROOT
 from . import sqlgrade
-from .base import Report, rows, word_count
+from .base import Report, rows
 from .level1 import _db
 from .level3 import _wh
 
@@ -300,7 +300,39 @@ def incident_mapping(ctx) -> Report:
                   ("dim_players wasn't found" if not rel else
                    f"Expected {sum(want.values()):,} players in {len(want)} countries, found {sum(got.values()):,} in {len(got)}: "
                    f"{', '.join(sorted(set(got) - COUNTRIES)) or 'check the counts'}. Reload players, then `dbt build`."))
-    n = word_count(ROOT / "notes" / "5.B-contract.md")
-    rep.check("A data contract in `notes/5.B-contract.md`", n >= 40,
-              f"{n} words" if n >= 40 else f"{n} words so far. Write what the app promises about players.country, and what happens when it breaks (40+ words).")
+    return rep
+
+
+def contract_enforced(ctx) -> Report:
+    """5.B step 3: stg_players has an enforced dbt contract, with types, an owner and a documented promise."""
+    rep = Report()
+    if not _project(rep):
+        return rep
+    m = _manifest(rep)
+    if not m:
+        return rep
+    node = _nodes(m, "model").get("stg_players")
+    if not rep.check("A model `stg_players`", node is not None, "" if node else "It's gone from the project. Did you rename it?"):
+        return rep
+    cfg = node.get("config", {})
+    enforced = bool((node.get("contract") or {}).get("enforced") or (cfg.get("contract") or {}).get("enforced"))
+    rep.check("`stg_players` has an enforced contract", enforced,
+              "contract: enforced: true" if enforced else
+              "In `_models.yml`, under `stg_players`, add `config:` → `contract:` → `enforced: true`, then run `dbt build`")
+    cols = node.get("columns", {})
+    untyped = [c for c, v in cols.items() if not v.get("data_type")]
+    typed = bool(cols) and not untyped
+    rep.check("Every column has a `data_type`", typed,
+              f"{len(cols)} columns" if typed else
+              ("No columns are listed for stg_players" if not cols else f"Missing a data_type: {', '.join(untyped[:5])}"))
+    desc = ((cols.get("country") or {}).get("description") or "").strip()
+    rep.check("`country` has a description: what it promises", len(desc.split()) >= 6,
+              desc[:90] if len(desc.split()) >= 6 else
+              "Add a `description` to the country column (a sentence or two): what values it holds, and what happens before it changes")
+    owner = (cfg.get("meta") or {}).get("owner") or (node.get("meta") or {}).get("owner")
+    rep.check("The contract names an owner", bool(owner), str(owner) if owner else
+              "Add `meta:` → `owner:` under `config:`, so everyone knows who to ask")
+    r = _results(rep)
+    if r:
+        _all_passed(rep, r, "The last `dbt build` passed, with the contract enforced")
     return rep

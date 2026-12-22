@@ -7,6 +7,8 @@ so that your source system changes the way a real app's database does:
     python -m datashift.tools.app_activity --new 500 --settle 800
     python -m datashift.tools.app_activity --backdated  # Level 3 incident: settlements with old timestamps
     python -m datashift.tools.app_activity --country-codes  # Level 5 incident: sign-ups with country codes
+    python -m datashift.tools.app_activity --jackpots   # Level 7: three real (but rare) 60x wins
+    python -m datashift.tools.app_activity --clock-bug  # Level 7 incident: bets settled before they were placed
 
 Normal activity sets updated_at to the time of the change, as a well-behaved app should.
 --backdated imitates a buggy settlement service: it settles old open bets but writes the match's end time
@@ -120,6 +122,51 @@ def backdated(cur, n: int, rnd: random.Random) -> str:
             f"(all before your warehouse's watermark, {mark:%Y-%m-%d %H:%M} UTC).")
 
 
+def _open_bets(cur, n: int) -> list[tuple]:
+    cur.execute("SELECT bet_id, stake, placed_at FROM bets WHERE status = 'open' ORDER BY placed_at DESC, bet_id LIMIT %s", (n,))
+    rows = cur.fetchall()
+    if not rows:
+        raise SystemExit("There are no open bets to settle. Run the normal activity once "
+                         "(python -m datashift.tools.app_activity), then try again.")
+    return rows
+
+
+def _change_time(cur):
+    cur.execute("SELECT greatest(max(updated_at), max(placed_at)) + interval '1 hour' FROM bets")
+    return cur.fetchone()[0]
+
+
+def jackpots(cur, n: int, rnd: random.Random) -> str:
+    """Level 7: a few real jackpots. Rare and surprising, but not wrong: a check should warn, not stop."""
+    base = _change_time(cur)
+    rows = _open_bets(cur, n)
+    cur.executemany("""UPDATE bets SET status = 'won', payout = round(stake * 60, 2),
+                              settled_at = %s::timestamptz + make_interval(secs => %s * 7),
+                              updated_at = %s::timestamptz + make_interval(secs => %s * 7)
+                       WHERE bet_id = %s""",
+                    [(base, i, base, i, bet_id) for i, (bet_id, _stake, _placed) in enumerate(rows)])
+    return (f"{len(rows)} players hit a jackpot: their bets paid 60 times the stake "
+            f"(bet ids {', '.join(str(r[0]) for r in rows)}).")
+
+
+def clock_bug(cur, n: int, rnd: random.Random) -> str:
+    """Level 7 incident: a settlement server with a wrong clock. The change time (updated_at) is right, so
+    incremental loads see the rows, but settled_at is hours BEFORE placed_at."""
+    base = _change_time(cur)
+    rows = _open_bets(cur, n)
+    out = []
+    for i, (bet_id, stake, placed_at) in enumerate(rows):
+        won = rnd.random() < 0.44
+        payout = round(float(stake) * rnd.choice([1.8, 2.0, 2.2, 2.5]), 2) if won else 0
+        wrong = placed_at - dt.timedelta(hours=rnd.randint(2, 30), minutes=rnd.randint(0, 59))
+        out.append(("won" if won else "lost", payout, wrong, base, i, bet_id))
+    cur.executemany("""UPDATE bets SET status = %s, payout = %s, settled_at = %s,
+                              updated_at = %s::timestamptz + make_interval(secs => %s * 7)
+                       WHERE bet_id = %s""", out)
+    return (f"The new settlement server settled {len(out)} bets, but its clock was wrong: "
+            "their settled_at is hours before their placed_at.")
+
+
 def country_codes(cur, n: int, rnd: random.Random) -> str:
     """Level 5 incident: a new sign-up form saves two-letter country codes ("MT") instead of names ("Malta")."""
     cur.execute("SELECT max(player_id), greatest(max(registered_at), now()) FROM players")
@@ -147,6 +194,8 @@ def main() -> None:
     ap.add_argument("--settle", type=int, default=400, help="open bets to settle")
     ap.add_argument("--backdated", action="store_true", help="Level 3 incident: settle bets with old timestamps")
     ap.add_argument("--country-codes", action="store_true", help="Level 5 incident: new players saved with country codes")
+    ap.add_argument("--jackpots", action="store_true", help="Level 7: three open bets win 60 times the stake")
+    ap.add_argument("--clock-bug", action="store_true", help="Level 7 incident: bets settled before they were placed")
     ap.add_argument("--seed", type=int, default=None)
     args = ap.parse_args()
     rnd = random.Random(args.seed)
@@ -160,6 +209,10 @@ def main() -> None:
                 msg = backdated(cur, 120, rnd)
             elif args.country_codes:
                 msg = country_codes(cur, 40, rnd)
+            elif args.jackpots:
+                msg = jackpots(cur, 3, rnd)
+            elif args.clock_bug:
+                msg = clock_bug(cur, 25, rnd)
             else:
                 msg = normal(cur, args.new, args.settle, rnd)
     except SystemExit:

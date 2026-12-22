@@ -6,7 +6,7 @@ import re
 from ..paths import ROOT
 from . import sqlgrade
 from .base import (Report, DatabaseError, check_table, connect, find_native_postgres, foreign_keys, has_unique,
-                   primary_key, read_env, rows, run, scalar, word_count)
+                   primary_key, read_env, rows, run, scalar)
 
 COUNTRIES = {"Malta", "Estonia", "Finland", "Ireland", "Germany", "Sweden", "Spain", "Brazil"}
 
@@ -75,9 +75,6 @@ def setup_database(ctx) -> Report:
             version = scalar(conn, "SHOW server_version")
         rep.check("Connect to the database", True, f"Connected. PostgreSQL {version}")
 
-    n = word_count(ROOT / "notes" / "1.2-database.md")
-    rep.check("Notes in `notes/1.2-database.md`", n >= 20,
-              f"{n} words" if n >= 20 else f"{n} words so far. Write at least 20.")
     return rep
 
 
@@ -241,11 +238,7 @@ ORDER BY ggr DESC
 
 
 def revenue_report(ctx) -> Report:
-    rep = sqlgrade.grade("sql/1.7_ggr.sql", GGR_REF, ["country", "ggr", "bet_count"], ordered=True, key="country")
-    n = word_count(ROOT / "notes" / "1.7-ggr.md")
-    rep.check("Bugs listed in `notes/1.7-ggr.md`", n >= 15,
-              f"{n} words" if n >= 15 else f"{n} words so far. List each bug you found in the old query.")
-    return rep
+    return sqlgrade.grade("sql/1.7_ggr.sql", GGR_REF, ["country", "ggr", "bet_count"], ordered=True, key="country")
 
 
 TOP_PLAYERS_REF = """

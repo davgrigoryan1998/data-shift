@@ -13,6 +13,10 @@ from pathlib import Path
 from ..paths import ROOT
 
 
+class NotReady(Exception):
+    """An in-game question needs the player's own files or data, and they aren't there yet."""
+
+
 class Report:
     """A list of pass/fail lines shown in the game after you press Verify."""
 
@@ -66,13 +70,6 @@ def run(cmd: list[str], timeout: int = 15) -> tuple[int | None, str]:
         return None, str(exc)
     out = (p.stdout or "").strip() or (p.stderr or "").strip()
     return p.returncode, out.splitlines()[0] if out else ""
-
-
-def word_count(path: Path) -> int:
-    if not path.exists():
-        return 0
-    text = path.read_text(encoding="utf-8", errors="replace")
-    return len([w for w in text.replace("#", " ").split() if any(c.isalpha() for c in w)])
 
 
 # ---------- database ----------

@@ -444,6 +444,26 @@ ONCALL = [
                  "KeyError is temporary", "Retries should be in the SQL"],
      "answer": 1,
      "explain": "Retries are for blinks. A bug needs an alert as soon as possible, and a fix."},
+    {"id": "oc-freshness-quiet", "after": "7.2", "difficulty": 2, "npc": "lena", "title": "Freshness errors every night",
+     "text": md("""
+        The freshness check on `raw.bets` uses `loaded_at_field: _loaded_at` and errors after 2 hours. Every night between 02:00 and 06:00 it goes red, but the pipeline runs fine every hour.
+
+        Why, and what's the fix?
+     """),
+     "options": ["The pipeline is broken at night", "At night nobody bets, so 0 rows load and `_loaded_at` stops moving. Check the load log (one row per run) instead",
+                 "Make error_after 12 hours", "Turn the check off at night"],
+     "answer": 1,
+     "explain": "Measure the pipeline's heartbeat, not the business activity. A longer limit would also hide a real stop."},
+    {"id": "oc-warn-blocks", "after": "7.4", "difficulty": 2, "npc": "daniel", "title": "A jackpot broke the dashboards",
+     "text": md("""
+        A test `payout <= 20 * stake` on `stg_bets` has the default severity. Last night a player won a real 50× jackpot. This morning every dashboard shows yesterday's data, and the CEO is asking why.
+
+        What went wrong?
+     """),
+     "options": ["The jackpot was fake", "A rare-but-possible rule had severity error: it failed, and dbt skipped everything downstream. It should only warn",
+                 "dbt has a bug", "The test should be deleted"],
+     "answer": 1,
+     "explain": "Error is for the impossible. For the unusual, warn (and store the failures so someone looks today)."},
     {"id": "oc-backfill-all", "after": "2.B", "difficulty": 3, "npc": "maya", "title": "A one-row fix, a three-hour job",
      "text": md("""
         Sam fixed 12 bets from last March. The team re-runs the full lake rebuild, which takes three hours and rewrites five years of files. During the rebuild, the dashboard shows half-empty months.

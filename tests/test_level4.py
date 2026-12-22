@@ -38,7 +38,7 @@ FROM raw.bets WHERE status IN ('won', 'lost') GROUP BY 1"""
 
 class Level4Test(unittest.TestCase):
     def setUp(self):
-        helpers.fresh_root("pipelines", "notes", "sql", "data")
+        helpers.fresh_root("pipelines", "sql", "data")
         self.src = src = helpers.make_source()
         helpers.add_players(src)
         self._saved = (level4._db, level4._pg_dims, level4._pg_daily, level3._db, sqlgrade._reference)
@@ -127,7 +127,6 @@ class Level4Test(unittest.TestCase):
         self.src.execute("UPDATE bets SET status = 'won', payout = stake * 2, settled_at = TIMESTAMPTZ '2026-10-31 12:00:00+00', "
                          "updated_at = TIMESTAMPTZ '2026-10-31 12:00:00+00' WHERE status = 'open' AND bet_id % 3 = 0")
         self.load(["bets"])
-        (ROOT / "notes" / "4.B-dashboard.md").write_text(" ".join(["word"] * 35))
         self.assertFalse(level4.mart_fresh({"mark": mark}).passed)  # stale mart
         self.warehouse(MART)
         rep = level4.mart_fresh({"mark": mark})

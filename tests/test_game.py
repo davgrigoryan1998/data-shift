@@ -130,6 +130,72 @@ class GameTest(unittest.TestCase):
             if m["type"] in ("field", "sql") or m["type"] == "boss":
                 self.assertTrue("check" in m or "phases" in m, m["id"])
 
+    # ---------------------------------------------------------------- questions about your own work
+    def test_task_questions_gate_the_checks(self):
+        s = game.load()
+        del s["completed"]["1.7"]
+        game.save(s)
+        m = game.MISSIONS["1.7"]
+        saved = m["check"]
+
+        def passing(ctx):
+            rep = game.Report()
+            rep.check("Your query matches", True)
+            return rep
+
+        m["check"] = passing
+        try:
+            res = game.verify("1.7")
+            self.assertIsNone(res["reward"])
+            self.assertIn("3 of 3 still open", res["report"]["checks"][-1]["detail"])
+            r = game.answer_question("1.7", "bugs", [0, 1, 5])
+            self.assertFalse(r["correct"])
+            self.assertIn("3 right answers are not ticked yet", r["why"])
+            self.assertIn("1 of your ticks is wrong", r["why"])
+            self.assertTrue(game.answer_question("1.7", "bugs", [4, 3, 2, 1, 0])["correct"])
+            self.assertFalse(game.answer_question("1.7", "fanout", 0)["correct"])
+            self.assertTrue(game.answer_question("1.7", "fanout", 1)["correct"])
+            self.assertEqual(game.answer_question("1.7", "leftjoin", 2)["left"], 0)
+            pub = next(x for lvl in game.payload()["levels"] for x in lvl["missions"] if x["id"] == "1.7")
+            self.assertEqual(pub["questions"][0]["answer"], [0, 1, 2, 3, 4])
+            self.assertIn("explain", pub["questions"][1])
+            res = game.verify("1.7")
+            self.assertTrue(res["report"]["passed"])
+            self.assertEqual(res["reward"]["stars"], 3)  # wrong answers here cost nothing
+        finally:
+            m["check"] = saved
+
+    def test_number_questions(self):
+        q = {"id": "n", "kind": "number", "answer": 3177}
+        self.assertTrue(game._question_result(q, "3,177")[0])
+        self.assertTrue(game._question_result(q, " 3177 rows")[0])
+        self.assertFalse(game._question_result(q, "3176")[0])
+        with self.assertRaises(game.GameError):
+            game._question_result(q, "lots")
+        q = {"id": "r", "kind": "number", "answer_fn": lambda: 4.37, "tolerance": 0.1}
+        self.assertTrue(game._question_result(q, "4,4")[0])
+        self.assertTrue(game._question_result(q, "4")[0])
+        self.assertFalse(game._question_result(q, "3.5")[0])
+
+        def missing():
+            raise game.NotReady("First run your export.")
+
+        with self.assertRaisesRegex(game.GameError, "export"):
+            game._question_result({"id": "x", "kind": "number", "answer_fn": missing}, "1")
+
+    def test_every_question_is_well_formed(self):
+        for m in game.MISSIONS.values():
+            for q in m.get("questions", []):
+                kind = q.get("kind", "choice")
+                self.assertIn(kind, ("choice", "multi", "number"), (m["id"], q["id"]))
+                self.assertTrue(q.get("explain") and q.get("nudge"), (m["id"], q["id"]))
+                if kind == "choice":
+                    self.assertIn(q["answer"], range(len(q["options"])), (m["id"], q["id"]))
+                elif kind == "multi":
+                    self.assertTrue(set(q["answer"]) <= set(range(len(q["options"]))), (m["id"], q["id"]))
+                else:
+                    self.assertTrue("answer" in q or callable(q.get("answer_fn")), (m["id"], q["id"]))
+
 
 if __name__ == "__main__":
     unittest.main()

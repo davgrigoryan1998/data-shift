@@ -10,7 +10,7 @@ import json
 
 from ..paths import ROOT
 from . import sqlgrade
-from .base import Report, rows, word_count
+from .base import Report, rows
 from .level1 import _db, _no_password_in_code
 
 BET_COLS = ["bet_id", "player_id", "game_id", "stake", "payout", "status", "placed_at", "settled_at", "updated_at"]
@@ -143,9 +143,6 @@ def full_load(ctx) -> Report:
                       f"Watermark: {wm:%Y-%m-%d %H:%M:%S} UTC")
         elif full:
             rep.fail("The watermark is the newest `updated_at` you loaded", "The watermark column is empty")
-    n = word_count(ROOT / "notes" / "3.2-full-load.md")
-    rep.check("Notes in `notes/3.2-full-load.md`", n >= 25,
-              f"{n} words" if n >= 25 else f"{n} words so far. Why can't a full reload every hour work when bets grow to 500 million rows? (25+ words)")
     return rep
 
 

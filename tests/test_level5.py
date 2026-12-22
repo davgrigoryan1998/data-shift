@@ -82,6 +82,33 @@ models:
               arguments:
                 values: ['Malta', 'Estonia', 'Finland', 'Ireland', 'Germany', 'Sweden', 'Spain', 'Brazil']
 """
+# 5.B step 3: the same tests, plus an enforced contract on stg_players. The columns are listed in a different
+# order from the SQL on purpose: dbt matches them by name.
+MODELS_YML_CONTRACT = MODELS_YML.replace("""  - name: stg_players
+    columns:
+      - name: player_id
+        data_tests: [unique]
+      - name: country
+        data_tests:""", """  - name: stg_players
+    config:
+      contract:
+        enforced: true
+      meta:
+        owner: "Data team. Source: Sam, app team"
+    columns:
+      - name: player_id
+        data_type: bigint
+        data_tests: [unique]
+      - name: username
+        data_type: varchar
+      - name: signup_channel
+        data_type: varchar
+      - name: registered_at
+        data_type: timestamp with time zone
+      - name: country
+        data_type: varchar
+        description: "Full English name of one of our 8 markets. The app team warns us two weeks before any change."
+        data_tests:""")
 SINGULAR = "select * from {{ ref('stg_bets') }} where status = 'won' and payout <= stake"
 DIM_PLAYERS = "select player_id, username, country, signup_channel, registered_at from {{ ref('stg_players') }}"
 DIM_GAMES = "select game_id, name, category, min_stake from {{ ref('stg_games') }}"
@@ -94,7 +121,7 @@ SEED = "code,country\nMT,Malta\nEE,Estonia\nFI,Finland\nIE,Ireland\nDE,Germany\n
 @unittest.skipUnless(DBT_EXE, "dbt-duckdb is not installed (set DATASHIFT_DBT to the dbt executable)")
 class Level5Test(unittest.TestCase):
     def setUp(self):
-        helpers.fresh_root("notes", "data")
+        helpers.fresh_root("data")
         self.src = src = helpers.make_source(5000)
         helpers.add_players(src, 900)
         src.execute("UPDATE players SET country = CASE player_id % 3 WHEN 0 THEN 'Malta' WHEN 1 THEN 'Estonia' ELSE 'Brazil' END")
@@ -181,11 +208,24 @@ class Level5Test(unittest.TestCase):
         self.assertFalse(r.passed)
         self.write("seeds/country_codes.csv", SEED)
         self.write("models/staging/stg_players.sql", STG_PLAYERS_MAPPED)
-        (ROOT / "notes" / "5.B-contract.md").write_text(" ".join(["word"] * 45))
         out = self.dbt("build")
         self.assertEqual(out.returncode, 0, out.stdout[-3000:])
         rep = level5.incident_mapping({"mark": mark})
         self.assertTrue(rep.passed, self.failed(rep))
+
+        # 5.B step 3: an enforced contract on stg_players
+        self.assertFalse(level5.contract_enforced({}).passed)  # no contract yet
+        self.write("models/staging/_models.yml", MODELS_YML_CONTRACT)
+        out = self.dbt("build")
+        self.assertEqual(out.returncode, 0, out.stdout[-3000:])
+        rep = level5.contract_enforced({})
+        self.assertTrue(rep.passed, self.failed(rep))
+        # A renamed column breaks the promise: dbt refuses to build, and the check sees it.
+        self.write("models/staging/stg_players.sql", STG_PLAYERS_MAPPED.replace("as country,", "as country_name,"))
+        out = self.dbt("build")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("contract", out.stdout)
+        self.assertFalse(level5.contract_enforced({}).passed)
 
 
 if __name__ == "__main__":

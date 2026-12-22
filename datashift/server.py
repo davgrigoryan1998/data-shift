@@ -16,6 +16,11 @@ class QuizIn(BaseModel):
     choice: int
 
 
+class QuestionIn(BaseModel):
+    qid: str
+    value: int | list[int] | str
+
+
 class PuzzleIn(BaseModel):
     round: int
     answers: dict[str, str]
@@ -64,6 +69,11 @@ def verify(mid: str):
 @app.post("/api/missions/{mid}/quiz")
 def quiz(mid: str, body: QuizIn):
     return _call(game.answer, mid, body.qid, body.choice)
+
+
+@app.post("/api/missions/{mid}/question")
+def question(mid: str, body: QuestionIn):
+    return _call(game.answer_question, mid, body.qid, body.value)
 
 
 @app.post("/api/missions/{mid}/puzzle")

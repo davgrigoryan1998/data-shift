@@ -135,7 +135,7 @@ LEVEL = {
             "codex": {"title": "Your toolbox", "text": md("""
                 - **Docker**: runs software in containers that you can delete and rebuild in seconds. (No Docker yet? A normal PostgreSQL install works until Level 6.)
                 - **DBeaver**: a SQL client. Connect to databases, look at tables, run queries.
-                - **Git**: version history for your code and notes.
+                - **Git**: version history for your code.
                 - **Python**: the most common language for data engineering scripts.
             """)},
             "debrief": [("lena", "Your laptop is ready. Tomorrow we build our own copy of the app's database. That's where all our data starts.")],

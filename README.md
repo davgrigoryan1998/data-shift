@@ -75,7 +75,7 @@ Open **Help** in the sidebar and press **Check my setup**. The setup doctor chec
 | 4 | The Data Warehouse | How warehouses work and charge, window frames, cohort retention, marts | playable |
 | 5 | Data Modeling with dbt | dbt staging and marts, tests, star schema, seeds, data contracts | playable |
 | 6 | Automation with Airflow | Airflow in Docker, DAGs, schedules, retries, alerts, clearing failed runs | playable |
-| 7 | Data Quality and Incidents | Checks, alerts, contracts | coming soon |
+| 7 | Data Quality and Incidents | dbt source freshness, volume checks, test severity and stored failures, quarantines, incident triage | playable |
 | 8 | Launch Day | Dashboards, security, presenting your work | coming soon |
 
 ## Project folders
@@ -86,7 +86,8 @@ data-shift/
 ├── generator/    YOUR data generator (Level 1)
 ├── pipelines/    YOUR export and cleaning scripts (Level 2+)
 ├── sql/          YOUR SQL queries, checked by the game
-├── notes/        YOUR notes for each task
+├── dbt/          YOUR dbt project (Level 5)
+├── airflow/      YOUR Airflow image and DAGs (Level 6)
 ├── inbox/        files that partners send to Playline (input for some tasks)
 ├── data/         YOUR data lake, warehouse and other data files (never committed)
 ├── tests/        the game's own test suite
@@ -109,4 +110,4 @@ Run the test suite from the project folder:
 python -m unittest discover -s tests -t . -v
 ```
 
-The tests run in a temporary folder (`DATASHIFT_ROOT`), so your files and progress are never touched. Checks that need Postgres use an in-memory DuckDB stand-in. The real Postgres queries are only exercised when you play. The Level 5 test runs real dbt: install `dbt-duckdb` (or point `DATASHIFT_DBT` at a dbt executable), otherwise it's skipped.
+The tests run in a temporary folder (`DATASHIFT_ROOT`), so your files and progress are never touched. Checks that need Postgres use an in-memory DuckDB stand-in. The real Postgres queries are only exercised when you play. The Level 5 and Level 7 tests run real dbt: install `dbt-duckdb` (or point `DATASHIFT_DBT` at a dbt executable), otherwise they're skipped.

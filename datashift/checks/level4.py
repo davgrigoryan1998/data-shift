@@ -5,7 +5,7 @@ import re
 
 from ..paths import ROOT
 from . import sqlgrade
-from .base import Report, rows, word_count
+from .base import Report, rows
 from .level1 import _db, _no_password_in_code
 from .level3 import _wh
 
@@ -216,7 +216,4 @@ def mart_fresh(ctx) -> Report:
         mart = _mart(rep, con)
     if mart is not None:
         _compare_mart(rep, mart, pg, "The mart includes the new day, with the same numbers as the source")
-    n = word_count(ROOT / "notes" / "4.B-dashboard.md")
-    rep.check("Notes in `notes/4.B-dashboard.md`", n >= 30,
-              f"{n} words" if n >= 30 else f"{n} words so far. Explain why the new dashboard is cheaper, and what keeps the mart fresh (30+ words).")
     return rep

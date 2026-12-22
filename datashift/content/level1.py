@@ -236,20 +236,19 @@ LEVEL = {
 
                 *You should see:* a `playline` connection on the left. Open it: **Databases → playline → Schemas → public**. It's empty for now. In task 1.3 you'll fill it with players.
 
-                ## Step 7. Write your notes
+                ## Step 7. Answer three questions
 
-                Create the folder `notes` (if it isn't there) and a file `notes/1.2-database.md`. Answer these two questions in 2–3 sentences, in your own words:
-
-                - Why run Postgres in a container instead of installing it on Windows?
-                - What would you lose if the compose file had no volume?
+                Scroll down to the **Questions** card, just above **Run checks**. Three short questions about what you just built: why a container, why a volume, and why `.env` stays out of Git. A wrong answer costs nothing. Read the tip and try again.
 
                 ## Step 8. Run the checks
 
                 Press **Run checks** below. The game reads your files and connects to your database. It never changes anything. If a check fails, its message tells you what to fix.
 
+                Something doesn't work? Open **Help** in the sidebar: the setup doctor checks your computer, and the frequent problems explain the most common errors.
+
                 ## Plan B: PostgreSQL installed on Windows (no Docker)
 
-                Skip steps 3 and 4. In DBeaver, connect as user `postgres` with the password you chose in the installer, open an SQL editor (**SQL Editor → New SQL script**), run `CREATE DATABASE playline;`, and write that same user, password and `POSTGRES_DB=playline` in `.env`. In your notes, write what a container would give you that your Windows install doesn't.
+                Skip steps 3 and 4. In DBeaver, connect as user `postgres` with the password you chose in the installer, open an SQL editor (**SQL Editor → New SQL script**), run `CREATE DATABASE playline;`, and write that same user, password and `POSTGRES_DB=playline` in `.env`. The questions still apply to you: they're about what a container would give you.
             """),
             "objectives": [
                 "**Step 2:** `.env` exists, with `POSTGRES_USER`, `POSTGRES_PASSWORD` (8+ characters) and `POSTGRES_DB`.",
@@ -257,14 +256,36 @@ LEVEL = {
                 "**Step 4:** `docker compose ps` shows the `db` container running. *(Plan B: the Windows service is running.)*",
                 "**Step 5:** `git status` doesn't show `.env`.",
                 "**Step 6:** DBeaver connects to the `playline` database.",
-                "**Step 7:** `notes/1.2-database.md` answers the two questions (at least 20 words).",
+                "**Step 7:** you answered the three questions in the game.",
             ],
             "check": checks.setup_database,
-            "hints": [
-                {"cost": 1, "text": "**`port is already allocated`** when you start the container: something else on your laptop already uses port 5432 (often a PostgreSQL installed on Windows). In `docker-compose.yml`, change the port line to `\"5433:5432\"`, add `POSTGRES_PORT=5433` to `.env`, run `docker compose up -d` again, and use port 5433 in DBeaver."},
-                {"cost": 1, "text": "**DBeaver says `password authentication failed`**, but the password is right? Postgres only reads `.env` the very first time it creates the database. If you changed the password later, the old one is still active. Start fresh (this deletes the empty database): `docker compose down -v`, then `docker compose up -d`."},
-                {"cost": 1, "text": "**`connection refused`** or **`docker: command not found`**: Docker Desktop isn't running. Open it from the Start menu, wait for *Engine running*, then try again. Right after `up -d`, Postgres also needs a few seconds before it accepts connections."},
+            "questions": [
+                {"id": "container", "q": "Why run Postgres in a container instead of installing it on Windows?",
+                 "options": ["Queries run faster in a container",
+                             "One file describes the whole setup: everyone gets the same version, and you can delete it and start again without leftovers",
+                             "PostgreSQL can't be installed on Windows",
+                             "The container keeps the password safe"],
+                 "answer": 1,
+                 "explain": "`docker-compose.yml` is the setup, written down. A new colleague runs one command and gets exactly your database. A Windows install is done by hand, and every laptop ends up a little different.",
+                 "nudge": "Think about a new colleague who needs the same database tomorrow."},
+                {"id": "volume", "q": "What would you lose if `docker-compose.yml` had no volume?",
+                 "options": ["Nothing: Docker always keeps the data",
+                             "All the tables and rows, as soon as the container is removed (for example by `docker compose down`)",
+                             "Only the password",
+                             "The port, so DBeaver couldn't connect"],
+                 "answer": 1,
+                 "explain": "Without a volume, the data lives inside the container, and it's deleted with it. The volume keeps the data outside, so a new container finds it again.",
+                 "nudge": "Where is the data stored when there's no volume? And what happens to that place when the container is removed?"},
+                {"id": "secret", "q": "Why must `.env` never go into Git?",
+                 "options": ["Git can't store files whose name starts with a dot",
+                             "It would make `git status` slow",
+                             "It holds the password, and Git keeps every committed file in its history, even after you delete it",
+                             "Docker can't read files that Git tracks"],
+                 "answer": 2,
+                 "explain": "A pushed secret is a leaked secret. Deleting the file later doesn't help: it's still in the history. If it ever happens, change the password.",
+                 "nudge": "What's in `.env`? And what does Git remember?"},
             ],
+            "hints": [],
             "codex": {"title": "Containers and secrets", "text": md("""
                 A **container** packages software with everything it needs. Delete it, start it again, and it's exactly the same. A **volume** keeps the data outside the container, so the data survives when the container is replaced.
 
@@ -439,6 +460,8 @@ LEVEL = {
                 ## Step 8. Run the checks
 
                 Press **Run checks**. Every check tells you what it looked at, and what to fix if it failed.
+
+                Something doesn't work? Open **Help** in the sidebar: the setup doctor checks your computer, and the frequent problems explain the most common errors.
             """),
             "objectives": [
                 "**Steps 1–5:** `generator/generate.py` connects using `.env` (no password in the code), creates `players` with its constraints, and inserts 1,000 players.",
@@ -447,11 +470,7 @@ LEVEL = {
                 "**Step 7:** you've looked at the players in DBeaver.",
             ],
             "check": checks.first_players,
-            "hints": [
-                {"cost": 1, "text": "**`ModuleNotFoundError: No module named 'faker'`** (or psycopg, or dotenv): the project's Python isn't active. Run `.\\.venv\\Scripts\\Activate.ps1` and check that the terminal line starts with `(.venv)`."},
-                {"cost": 1, "text": "**`KeyError: 'POSTGRES_DB'`**: Python can't find your settings. Run the script from the project folder (where `.env` is), not from inside `generator/`: `python generator/generate.py`."},
-                {"cost": 1, "text": "**`duplicate key value violates unique constraint`**: two players got the same username or email. Keep the `player_id` inside both, as in step 4, so they're always unique."},
-            ],
+            "hints": [],
             "codex": {"title": "Source systems and test data", "text": md("""
                 A **source system** is where data is created, usually an application's database (OLTP). It's designed for the app, not for analytics.
 
@@ -698,6 +717,8 @@ LEVEL = {
                 ## Step 7. Run the checks
 
                 Press **Run checks**. If a rule fails, the message tells you how many rows break it.
+
+                Something doesn't work? Open **Help** in the sidebar: the setup doctor checks your computer, and the frequent problems explain the most common errors.
             """),
             "objectives": [
                 "**Step 1:** `games`, `bets` and `transactions` exist, with primary keys, foreign keys and money as `numeric`.",
@@ -707,11 +728,7 @@ LEVEL = {
                 "**Step 6:** you've checked the margin and the most popular games in DBeaver.",
             ],
             "check": checks.bets_and_payments,
-            "hints": [
-                {"cost": 1, "text": "**`cannot drop table players because other objects depend on it`**: bets point to players now. Your `DROP TABLE IF EXISTS players CASCADE` handles that. Check that `CASCADE` is there, and that you create `players` before the other tables."},
-                {"cost": 1, "text": "**`violates foreign key constraint`**: a bet points to a player_id or game_id that doesn't exist. Pick ids only from the players and games you actually created, for example `player_ids = [p[0] for p in players]`."},
-                {"cost": 1, "text": "**The margin is negative or above 20%**: check the win probability. It must be `0.95 / odds` (high odds win rarely), and the payout must be `stake × odds`. Also check that only `won` bets have a payout."},
-            ],
+            "hints": [],
             "codex": {"title": "Keys, constraints and money", "text": md("""
                 A **primary key** identifies one row. A **foreign key** makes a reference impossible to break. **UNIQUE**, **NOT NULL** and **CHECK** constraints stop bad data at write time, the cheapest place to stop it.
 
@@ -819,16 +836,46 @@ LEVEL = {
                 3. **Check what's added up.** GGR is stakes minus payouts, and only for settled bets. Change the `SUM`, add the status filter, and run it again.
                 4. **Check the time window.** `now()` is today, but your data might end on another day. Find the newest `placed_at` first, and count 30 days back from there.
                 5. **Check what's missing.** Is every country there, even one without bets in the window? An inner join drops them. Start from `players` and use a `LEFT JOIN`.
-                6. **Write each bug in your notes** as you find it: what was wrong, and how it changed the numbers.
+                6. **Keep a list** of the bugs as you find them (on paper is fine): what was wrong, and how it changed the numbers. At the end, the **Questions** card asks you to tick every one.
             """).replace("@@QUERY@@", OLD_QUERY),
             "objectives": [
                 "Investigate in **DBeaver**. Count the rows before you sum them.",
                 "Save your final query in `sql/1.7_ggr.sql`.",
-                "In `notes/1.7-ggr.md`, list every bug in the old query and explain how it changed the numbers.",
+                "Answer the questions in the game: tick every bug in the old query.",
                 "Press **Run checks**. The game runs your file on your own database and compares the result with the correct answer.",
             ],
             "sql": {"file": "sql/1.7_ggr.sql", "columns": ["country", "ggr", "bet_count"]},
             "check": checks.revenue_report,
+            "questions": [
+                {"id": "bugs", "kind": "multi", "q": "Tick **every** bug in the old query.",
+                 "options": ["It joins `transactions`, so each bet is repeated once for every transaction of that player",
+                             "It adds up `stake`, but GGR is stakes minus payouts",
+                             "It counts open and cancelled bets too",
+                             "The window starts from `now()`, but the data may end on another day",
+                             "Countries with players but no bets in the window disappear",
+                             "`GROUP BY p.country` should be `GROUP BY p.player_id`",
+                             "`ORDER BY ggr DESC` sorts the smallest first",
+                             "`interval '30 days'` isn't valid in PostgreSQL"],
+                 "answer": [0, 1, 2, 3, 4],
+                 "explain": "Five bugs: fan-out from the extra join, the wrong sum, no status filter, a window tied to `now()` and an inner join that drops countries. The last three options are fine as they are.",
+                 "nudge": "Go through the query line by line: the `FROM` and joins, the `SUM`, the `WHERE`, the `GROUP BY`. Which lines did you change?"},
+                {"id": "fanout", "q": "The old `bet_count` for Malta was far bigger than Malta's real number of bets. Which bug did that?",
+                 "options": ["The status filter was missing",
+                             "The join to `transactions` repeated every bet once per transaction (fan-out)",
+                             "`now()` made the window too long",
+                             "The inner join"],
+                 "answer": 1,
+                 "explain": "5 bets × 3 transactions = 15 rows. Every extra join to a one-to-many table multiplies the rows, so counts and sums grow. That's **fan-out**.",
+                 "nudge": "The missing status filter adds a few bets. Something else multiplies them. Which table did you remove?"},
+                {"id": "leftjoin", "q": "Your query starts `FROM players` and uses a `LEFT JOIN`. What does that fix?",
+                 "options": ["It removes duplicate bets",
+                             "It makes the query faster",
+                             "Countries with players but no bets in the window still appear, with GGR 0",
+                             "It filters out open bets"],
+                 "answer": 2,
+                 "explain": "A left join keeps every row on the left (every player), even without a match. That's also why you count `bet_id`, not `*`: the empty matches would count as 1.",
+                 "nudge": "What happens to a row on the left side when there's nothing to join on the right?"},
+            ],
             "hints": [
                 {"cost": 1, "text": "Pick one player. Join their bets to their transactions and count the rows. If they have 5 bets and 3 transactions, how many rows come back? This is called **fan-out**."},
                 {"cost": 1, "text": "Find the start of the window in a CTE first:\n\n```sql\nWITH cutoff AS (\n  SELECT max(placed_at) - interval '30 days' AS since FROM bets\n)\n```"},
