@@ -39,6 +39,8 @@ REAL_ERRORS = {
         "cannot drop table players",
     'SQL Error [42P01]: ERROR: relation "players" does not exist\n  Position: 15':
         'relation "players" does not exist',
+    "SQL Error [42501]: ERROR: permission denied for table players":
+        "permission denied for table players",
     'SQL Error [42703]: ERROR: column "Malta" does not exist\n  Position: 46':
         'SQL says column "Malta"',
     'Binder Error: Referenced column "Malta" not found in FROM clause!\nCandidate bindings: "country"\n\nLINE 1: ... where country = "Malta"':

@@ -343,8 +343,8 @@
     return h("section", { class: "card company", id: "company" },
       h("div", { class: "company-head" },
         h("span", { class: "company-logo", html: '<svg aria-hidden="true"><use href="#pl-logo"/></svg>' }),
-        h("div", null, h("p", { class: "company-name" }, h("span", { class: "wordmark" }, "Play", h("span", null, "line")), h("span", { class: "stage-pill" }, STAGES[levelsDone] || "Startup")),
-          h("p", { class: "muted small" }, (G.levels.find((l) => l.unlocked && !l.done) || G.levels[0]).stage || "")),
+        h("div", null, h("p", { class: "company-name" }, h("span", { class: "wordmark" }, "Play", h("span", null, "line")), h("span", { class: "stage-pill" }, STAGES[Math.min(levelsDone, STAGES.length - 1)])),
+          h("p", { class: "muted small" }, (G.levels.find((l) => l.unlocked && !l.done) || G.levels[G.levels.length - 1]).stage || "")),
         h("span", { class: "live" + (c.online ? " on" : "") }, !CO ? "Connecting…" : c.online ? "Live from your database" : built ? "Offline" : "Not built yet")),
       body);
   }
@@ -429,7 +429,7 @@
           h("span", { class: "next-meta" }, TYPES[nxt.m.type].label + " · " + nxt.m.skill + " · +" + nxt.m.xp + " XP")),
         h("span", { class: "btn primary" }, "Open", ICON("arrow"))));
     } else {
-      today.append(h("div", { class: "card empty-state" }, h("p", null, "You finished every task that's available. New levels are coming soon.")));
+      today.append(h("div", { class: "card empty-state" }, h("p", null, "You finished the whole course. 🎉 Your portfolio is on the Career page. Daily review and On call keep your knowledge fresh.")));
     }
     const R = G.review;
     if (R.unlocked) {

@@ -78,7 +78,7 @@ Do you have an error message? Paste it into the box on the same page. The game k
 | 5 | Data Modeling with dbt | dbt staging and marts, tests, star schema, seeds, data contracts | playable |
 | 6 | Automation with Airflow | Airflow in Docker, DAGs, schedules, retries, alerts, clearing failed runs | playable |
 | 7 | Data Quality and Incidents | dbt source freshness, volume checks, test severity and stored failures, quarantines, incident triage | playable |
-| 8 | Launch Day | Dashboards, security, presenting your work | coming soon |
+| 8 | Launch Day | Access rights and personal data in Postgres, a mart and a report page for the business, time zones, presenting your work | playable |
 
 ## Project folders
 
@@ -113,4 +113,4 @@ Run the test suite from the project folder:
 python -m unittest discover -s tests -t . -v
 ```
 
-The tests run in a temporary folder (`DATASHIFT_ROOT`), so your files and progress are never touched. Checks that need Postgres use an in-memory DuckDB stand-in. The guides of Levels 1 to 4 can also be tested on a real Postgres: with `DATASHIFT_DOCKER=1`, `tests.test_level1` and `tests.test_guides` start throwaway containers and run every script and query the way a player would. Task 1.G is tested on throwaway Git repositories with their own settings. The Level 5 and Level 7 tests run real dbt: install `dbt-duckdb` (or point `DATASHIFT_DBT` at a dbt executable), otherwise they're skipped.
+The tests run in a temporary folder (`DATASHIFT_ROOT`), so your files and progress are never touched. Checks that need Postgres use an in-memory DuckDB stand-in. The guides of Levels 1 to 4 can also be tested on a real Postgres: with `DATASHIFT_DOCKER=1`, `tests.test_level1`, `tests.test_level8` and `tests.test_guides` start throwaway containers and run every script and query the way a player would. Task 1.G is tested on throwaway Git repositories with their own settings. The tests of Levels 5, 7 and 8 run real dbt: install `dbt-duckdb` (or point `DATASHIFT_DBT` at a dbt executable), otherwise they're skipped.

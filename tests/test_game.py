@@ -144,6 +144,14 @@ class GameTest(unittest.TestCase):
         with self.assertRaises(game.GameError):
             game.interview_finish()
 
+    def test_a_finished_course(self):
+        s = game.load()
+        s["completed"] = {mid: {"stars": 3, "at": "2026-12-20T10:00:00"} for mid in game.MISSIONS}
+        text = game._portfolio_md(s)
+        for tool in ("dbt", "Apache Airflow", "Docker", "roles and access rights"):
+            self.assertIn(tool, text.split("## Tools")[1])
+        self.assertEqual(game.rank_of(game.xp_total(s))["name"], "Head of Data")   # without any extra XP
+
     def test_portfolio_lists_done_work_only(self):
         r = game.write_portfolio()
         self.assertIn("Fixed a broken revenue report", r["text"])

@@ -473,6 +473,40 @@ ONCALL = [
                  "dbt has a bug", "The test should be deleted"],
      "answer": 1,
      "explain": "Error is for the impossible. For the unusual, warn (and store the failures so someone looks today)."},
+    {"id": "oc-shared-login", "after": "8.2", "difficulty": 2, "npc": "daniel", "title": "One login for everybody",
+     "text": md("""
+        Someone deleted 3,000 rows from `transactions` last night. The database log says the user was `playline`. The app uses this login, and so do Sam, two analysts and a dashboard tool.
+
+        What was the real mistake?
+     """),
+     "options": ["The password was too short", "Everybody shares one powerful login, so anyone could delete data, and now nobody knows who it was",
+                 "The table had no index", "The log should be deleted"],
+     "answer": 1,
+     "explain": "Give each person their own login, and each program too. Put the people in roles that can only do what they need. Then an analyst can't delete rows, and the log has a real name."},
+    {"id": "oc-avg-margin", "after": "8.3", "difficulty": 2, "npc": "priya", "title": "The margin looks too good",
+     "text": md("""
+        The mart has one row per day and market, with `turnover` and `ggr`. The dashboard shows the margin of the month like this:
+
+        ```sql
+        SELECT avg(100 * ggr / turnover) AS margin FROM mart_daily_market
+        ```
+
+        It says 9%. Finance says 4.6%. What's wrong?
+     """),
+     "options": ["Finance forgot some markets", "It averages the margins, so a tiny market on a quiet day counts as much as a huge one. Use `100 * sum(ggr) / sum(turnover)`",
+                 "`avg` ignores negative numbers", "The mart needs more rows"],
+     "answer": 1,
+     "explain": "Never average ratios. Add up both parts first, and then divide."},
+    {"id": "oc-late-monday", "after": "8.B", "difficulty": 3, "npc": "maya", "title": "Only the first of the month is wrong",
+     "text": md("""
+        The monthly report for Brazil never matches the local team's report. The difference is always small, and it always comes from bets around the first of the month. Over the whole year, both reports are almost the same.
+
+        What do you tell Maya?
+     """),
+     "options": ["Some bets are counted twice", "One report ends the month at midnight UTC, and the other at midnight in São Paulo. Agree on one, and write it on both reports",
+                 "The players in Brazil bet too late", "The report needs a faster database"],
+     "answer": 1,
+     "explain": "Three hours of bets move to the next month. Nothing is lost, but the two reports use different months."},
     {"id": "oc-backfill-all", "after": "2.B", "difficulty": 3, "npc": "maya", "title": "A one-row fix, a three-hour job",
      "text": md("""
         Sam fixed 12 bets from last March. The team re-runs the full lake rebuild, which takes three hours and rewrites five years of files. During the rebuild, the dashboard shows half-empty months.

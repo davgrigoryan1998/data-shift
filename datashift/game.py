@@ -260,6 +260,8 @@ ACHIEVEMENTS = [
      "test": lambda s: "6.3" in s["completed"]},
     {"id": "pager", "name": "Nobody sleeps through it", "desc": "Turn a silent failure into an alert, and recover the run.",
      "test": lambda s: "6.B" in s["completed"]},
+    {"id": "launch", "name": "Launch night", "desc": "Explain two different numbers for the same night, and finish the whole course.",
+     "test": lambda s: "8.B" in s["completed"]},
     {"id": "streak-3", "name": "Warming up", "desc": "Finish your daily review 3 days in a row.",
      "test": lambda s: s["review"]["streak"].get("best", 0) >= 3},
     {"id": "streak-7", "name": "A week of review", "desc": "Finish your daily review 7 days in a row.",
@@ -937,6 +939,14 @@ def _portfolio_md(s: dict) -> str:
         tools.append("JSON Lines")
     if "3.3" in done:
         tools.append("incremental loads (watermarks, MERGE)")
+    if "5.2" in done:
+        tools.append("dbt (models, tests, seeds)")
+    if "6.2" in done:
+        tools += ["Apache Airflow", "Docker"]
+    if "7.2" in done:
+        tools.append("data quality checks")
+    if "8.2" in done:
+        tools.append("PostgreSQL roles and access rights")
     lines += ["## Tools", "", " · ".join(tools), "",
               f"*Written by Data Shift on {_today().isoformat()}. Run it again after new tasks to update this page.*", ""]
     return "\n".join(lines)
