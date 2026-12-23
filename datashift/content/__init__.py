@@ -1,25 +1,25 @@
 """All game content: levels, missions, colleagues, review cards."""
-from . import level0, level1, level2, level3, level4, level5, level6, level7, level8
+from . import level0, level1, level2, level3, level4, level5, level6, level7, level8, level9
 from .review import REVIEW
 
 COMPANY = {"name": "Playline", "tagline": "Online sportsbook & casino"}
 
 # Colleagues who talk to you in the task chat. "system" lines are channel/time markers.
 NPCS = {
-    "system": {"name": "", "role": "", "initials": "", "color": "system"},
-    "lena": {"name": "Lena Novak", "role": "Data Team Lead", "initials": "LN", "color": "teal"},
-    "sam": {"name": "Sam Okafor", "role": "Backend Developer", "initials": "SO", "color": "blue"},
-    "maya": {"name": "Maya Chen", "role": "Head of Finance", "initials": "MC", "color": "amber"},
-    "daniel": {"name": "Daniel Ruiz", "role": "Risk & Responsible Gaming", "initials": "DR", "color": "violet"},
-    "jonas": {"name": "Jonas Berg", "role": "QA Engineer", "initials": "JB", "color": "rose"},
-    "priya": {"name": "Priya Nair", "role": "Data Analyst", "initials": "PN", "color": "cyan"},
+    "system": {"name": "", "role": ""},
+    "lena": {"name": "Lena Novak", "role": "Data Team Lead"},
+    "sam": {"name": "Sam Okafor", "role": "Backend Developer"},
+    "maya": {"name": "Maya Chen", "role": "Head of Finance"},
+    "daniel": {"name": "Daniel Ruiz", "role": "Risk & Responsible Gaming"},
+    "jonas": {"name": "Jonas Berg", "role": "QA Engineer"},
+    "priya": {"name": "Priya Nair", "role": "Data Analyst"},
 }
 
 # Levels shown on the roadmap but not built yet.
 FUTURE: list[dict] = []
 
 LEVELS = [level0.LEVEL, level1.LEVEL, level2.LEVEL, level3.LEVEL, level4.LEVEL, level5.LEVEL, level6.LEVEL, level7.LEVEL,
-          level8.LEVEL] + [
+          level8.LEVEL, level9.LEVEL] + [
     {**f, "missions": [], "sealed": True, "blurb": "Coming soon. This level opens in a later update."} for f in FUTURE
 ]
 

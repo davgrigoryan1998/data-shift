@@ -5,9 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Data Shift · Playline</title>
   <link rel="icon" type="image/png" href="icon.png">
+  <!-- Your choice of light or dark, before the first paint. No choice means: like the computer. -->
+  <script>try { const t = localStorage.getItem("pl-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) { /* no storage: like the computer */ }</script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..900&family=Inter:ital,wght@0,400..800;1,400..800&family=JetBrains+Mono:wght@400;500;700&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -29,16 +31,24 @@
         <span class="logo-text"><strong class="wordmark">Play<span>line</span></strong><span>Data team</span></span>
       </a>
       <div id="me" class="me"></div>
+      <!-- data-short is the name in a narrow window, where the sidebar is only as wide as an icon -->
       <nav class="nav" aria-label="Main">
-        <a href="#/roadmap" data-tab="roadmap"><span class="nav-icon" data-icon="map"></span>Roadmap</a>
-        <a href="#/review" data-tab="review"><span class="nav-icon" data-icon="refresh"></span>Daily review<span id="review-count" class="nav-count" hidden></span></a>
-        <a href="#/oncall" data-tab="oncall"><span class="nav-icon" data-icon="bell"></span>On call<span id="oncall-count" class="nav-count" hidden></span></a>
-        <a href="#/interview" data-tab="interview"><span class="nav-icon" data-icon="mic"></span>Interview</a>
-        <a href="#/wiki" data-tab="wiki"><span class="nav-icon" data-icon="book"></span>Knowledge base</a>
-        <a href="#/career" data-tab="career"><span class="nav-icon" data-icon="briefcase"></span>Career</a>
-        <a href="#/help" data-tab="help"><span class="nav-icon" data-icon="help"></span>Help</a>
+        <a href="#/roadmap" data-tab="roadmap" data-short="Roadmap"><span class="nav-icon" data-icon="map"></span><span class="nav-label">Roadmap</span></a>
+        <a href="#/review" data-tab="review" data-short="Review"><span class="nav-icon" data-icon="refresh"></span><span class="nav-label">Daily review</span><span id="review-count" class="nav-count" hidden></span></a>
+        <a href="#/oncall" data-tab="oncall" data-short="On call"><span class="nav-icon" data-icon="bell"></span><span class="nav-label">On call</span><span id="oncall-count" class="nav-count" hidden></span></a>
+        <a href="#/interview" data-tab="interview" data-short="Interview"><span class="nav-icon" data-icon="mic"></span><span class="nav-label">Interview</span></a>
+        <a href="#/wiki" data-tab="wiki" data-short="Articles"><span class="nav-icon" data-icon="book"></span><span class="nav-label">Knowledge base</span></a>
+        <a href="#/career" data-tab="career" data-short="Career"><span class="nav-icon" data-icon="briefcase"></span><span class="nav-label">Career</span></a>
+        <a href="#/help" data-tab="help" data-short="Help"><span class="nav-icon" data-icon="help"></span><span class="nav-label">Help</span></a>
       </nav>
-      <p class="sidebar-foot">Data Shift · v0.9</p>
+      <div class="sidebar-foot">
+        <span class="version">Data Shift v0.9</span>
+        <div class="theme" role="group" aria-label="Colours">
+          <button type="button" data-theme-set="auto" aria-label="Like my computer" title="Like my computer"><span data-icon="screen"></span></button>
+          <button type="button" data-theme-set="light" aria-label="Light" title="Light"><span data-icon="sun"></span></button>
+          <button type="button" data-theme-set="dark" aria-label="Dark" title="Dark"><span data-icon="moon"></span></button>
+        </div>
+      </div>
     </aside>
     <main id="app" tabindex="-1">
       <p class="loading">Loading your workspace…</p>
@@ -50,6 +60,10 @@
 
   <script src="md.js"></script>
   <script src="icons.js"></script>
+  <script src="art.js"></script>
+  <script src="guide.js"></script>
+  <script src="film.js"></script>
+  <script src="chart.js"></script>
   <script src="help.js"></script>
   <script>document.querySelectorAll("[data-icon]").forEach((el) => el.append(ICON(el.dataset.icon)));</script>
   <script src="app.js"></script>

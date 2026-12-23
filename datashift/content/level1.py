@@ -1,6 +1,7 @@
 from ..checks import level1 as checks
 from ._md import md
 from .level1_git import GIT_TASK
+from .level1_python import PYTHON_TASKS
 from .level1_sql import WARMUP
 
 OLD_QUERY = """```sql
@@ -20,10 +21,10 @@ ORDER BY ggr DESC;
 LEVEL = {
     "id": 1,
     "name": "The First Database",
-    "topic": "Source systems, Postgres and SQL",
+    "topic": "Source systems, Postgres, Python and SQL",
     "book": "Fundamentals of Data Engineering, Ch. 1, 2 and 5",
     "stage": "Playline grows: 25 people · 5,000 players",
-    "blurb": "Every number at Playline starts in the app's database. Build your own copy of it with realistic data, learn how apps store data, learn SQL step by step, save your work with Git, and fix your first broken report.",
+    "blurb": "Every number at Playline starts in the app's database. Build your own copy of it with realistic data, learn how apps store data, learn Python and SQL step by step from zero, save your work with Git, and fix your first broken report.",
     "missions": [
         # ------------------------------------------------------------------ 1.1
         {
@@ -297,12 +298,13 @@ LEVEL = {
             """)},
             "debrief": [("sam", "Nice, a clean setup and no password in Git. You're already better than our last freelancer 😄")],
         },
+        *PYTHON_TASKS,  # 1.P1 to 1.P3: Python from zero
         # ------------------------------------------------------------------ 1.3
         {
             "id": "1.3",
             "type": "field",
             "title": "The first players",
-            "skill": "Tools",
+            "skill": "Python",
             "xp": 70,
             "coffee": 3,
             "story": [
@@ -312,7 +314,7 @@ LEVEL = {
             "body": md("""
                 You'll write your first **data generator**: a Python script that invents 1,000 realistic players and saves them in your database. Everything you build later uses this data.
 
-                This is your first script that talks to a database, so this guide goes step by step. Read each piece of code before you paste it: the comments explain what it does.
+                You know most of this Python already: functions, loops and chance are from the last three tasks. New is the part that talks to a database. Read each piece of code before you paste it: the comments explain what it does.
 
                 ## What you're building
 
@@ -328,19 +330,17 @@ LEVEL = {
                 | registered_at | timestamptz | when they signed up: spread over the last two years, never in the future |
                 | updated_at | timestamptz | the last time their profile changed: never before registered_at |
 
-                ## Step 1. Use the project's Python
+                ## Step 1. Is everything on?
 
-                The game already installed every library you need (`faker`, `psycopg`, `python-dotenv`) in the project's **virtual environment**, a private Python just for this project. Turn it on in the VS Code terminal:
+                **Python:** in the VS Code terminal, the line should start with `(.venv)`. If it doesn't, turn the project's Python on:
 
                 ```
                 .\\.venv\\Scripts\\Activate.ps1
                 ```
 
-                *You should see:* `(.venv)` at the start of the terminal line. Do this every time you open a new terminal.
+                The libraries that this script needs (`faker`, `psycopg` and `python-dotenv`) are already in there.
 
-                If PowerShell says *running scripts is disabled*, run this once, then try again: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
-
-                **Is your database still on?** In the same terminal, type `docker compose ps`. *You should see* a line with `db`, like in task 1.2. An empty list or an error means that it's off, for example because you restarted your computer. Then start Docker Desktop, wait until it says *Engine running*, and type `docker compose up -d`.
+                **Your database:** in the same terminal, type `docker compose ps`. *You should see* a line with `db`, like in task 1.2. An empty list or an error means that it's off, for example because you restarted your computer. Then start Docker Desktop, wait until it says *Engine running*, and type `docker compose up -d`.
 
                 ## Step 2. Create the file and connect
 
@@ -371,7 +371,9 @@ LEVEL = {
                     )
                 ```
 
-                Without `connect_timeout`, a script can wait for minutes when the database isn't running, and it looks frozen. You'll copy this `connect()` into your later scripts too.
+                - `os.environ` is a dictionary, like a bet in task 1.P2. It has your settings in it, and `os.environ["POSTGRES_DB"]` takes one of them out.
+                - Without `connect_timeout`, a script can wait for minutes when the database isn't running, and it looks frozen.
+                - You'll copy this `connect()` into your later scripts too.
 
                 ## Step 3. Describe the table
 
@@ -392,7 +394,9 @@ LEVEL = {
                 '''
                 ```
 
-                `DROP TABLE IF EXISTS` deletes the old table first. That's why you can run the script again and again without duplicates. `CASCADE` also removes things that depend on the table (you'll have those in task 1.5).
+                - Three quotes `\'\'\'` start a text that goes over many lines. For Python, all this SQL is just a text. Only the database can read it.
+                - `DROP TABLE IF EXISTS` deletes the old table first. That's why you can run the script again and again without duplicates.
+                - `CASCADE` also removes things that depend on the table (you'll have those in task 1.5).
 
                 ## Step 4. Invent the players
 
@@ -420,7 +424,9 @@ LEVEL = {
                     return rows
                 ```
 
-                `random.choices(..., weights=...)` picks Malta 30 times more often than weight 1 would, so the markets have different sizes, like in real life.
+                It looks long, but it's your `make_player` from task 1.P3, with three more columns. The loop is in the function now, so one call makes all the players.
+
+                `fake.user_name()` invents a name like `jsmith`. Faker repeats itself sooner or later, so the player's number at the end keeps every name different.
 
                 ## Step 5. Save them in the database
 
@@ -441,7 +447,9 @@ LEVEL = {
                     main()
                 ```
 
-                The `%s` are **placeholders**: psycopg fills in the values safely. Never build SQL by gluing strings together.
+                - `with connect() as conn:` opens the connection, and closes it at the end of the block, even after an error.
+                - `executemany` runs the same `INSERT` for every player in the list.
+                - The `%s` are **placeholders**: psycopg fills in the values safely. Never put values into SQL with an f-string.
 
                 ## Step 6. Run it, twice
 
@@ -565,7 +573,7 @@ LEVEL = {
             "id": "1.5",
             "type": "field",
             "title": "Games, bets and payments",
-            "skill": "Tools",
+            "skill": "Python",
             "xp": 90,
             "coffee": 4,
             "story": [
@@ -668,7 +676,7 @@ LEVEL = {
                 GAME_WEIGHTS = [1 + 30 // game[0] for game in GAMES]   # the first games are the most popular
                 ```
 
-                `game[0]` is the first value of a game: its number. `//` divides and drops the rest. So game 1 gets the weight 31, game 2 gets 16, and game 20 gets only 2.
+                The last line is a **list comprehension**: a whole loop in one line. It does the same as an empty list, a `for` and an `append`. For every game, it takes `game[0]`, the game's number, and makes a weight out of it. `//` divides and drops the rest. So game 1 gets the weight 31, game 2 gets 16, and game 20 gets only 2.
 
                 ## Step 3. Make a bet
 
@@ -702,7 +710,8 @@ LEVEL = {
                     return (bet_id, player_id, game_id, stake, 0, "lost", placed, settled, settled)
                 ```
 
-                - **Each `return` gives one row.** Its values are in the same order as the columns of `bets`.
+                - **`game_id, name, category, min_stake = …`** takes a game apart: four values, four names, in the same order.
+                - **Each `return` gives one row.** Its values are in the same order as the columns of `bets`. The first `return` that Python reaches ends the function.
                 - **`0.95 / odds` is how a betting company earns money.** With odds of 2, a fair game would win 50% of the time. Here it wins 47.5%. So players get back about 95% of what they stake, and Playline keeps about 5%. That share is called the **margin**.
                 - **A foreign key can't see time.** It checks that the player exists, not that they had already signed up when they placed the bet. That rule is your job, and it's why `placed` starts from `registered`.
 
@@ -1139,7 +1148,7 @@ LEVEL = {
             "id": "1.B",
             "type": "boss",
             "title": "Incident: the data is different every time",
-            "skill": "Tools",
+            "skill": "Python",
             "xp": 200,
             "coffee": 6,
             "story": [

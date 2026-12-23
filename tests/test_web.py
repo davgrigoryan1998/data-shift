@@ -1,0 +1,75 @@
+"""The pages of the game: every file, icon, medal, room and portrait that they name exists.
+
+The browser shows no error for most of these: a room without a wall colour is simply grey. So this test reads the files.
+"""
+import re
+import unittest
+
+from tests.helpers import REPO
+from datashift import game
+from datashift.content import LEVELS, MISSIONS, NPCS
+
+WEB = REPO / "datashift" / "web"
+SCRIPTS = ("app.js", "guide.js", "film.js", "art.js", "chart.js", "icons.js")
+
+
+def read(name: str) -> str:
+    return (WEB / name).read_text(encoding="utf-8")
+
+
+ICONS = set(re.findall(r"""^    "?([\w-]+)"?: '<""", read("icons.js"), re.M))
+
+
+class WebTest(unittest.TestCase):
+    def test_the_page_loads_every_file(self):
+        named = {f for f in re.findall(r'(?:src|href)="([^"#]+)"', read("index.html")) if not f.startswith("http")}
+        self.assertEqual(named, {p.name for p in WEB.iterdir() if p.suffix in (".js", ".css", ".png")} - {"index.html"})
+
+    def test_every_icon_exists(self):
+        self.assertGreater(len(ICONS), 40)
+        used = set(re.findall(r'data-icon="([\w-]+)"', read("index.html")))
+        for name in ("app.js", "guide.js", "film.js"):
+            for found in re.findall(r'(?:ICON|tile|medal|nudgeEl)\("([\w-]+)"|icon: "([\w-]+)"|button\("[^"]*", "[^"]*", "([\w-]+)"', read(name)):
+                used.add("".join(found))
+        self.assertGreater(len(used), 25)
+        self.assertEqual(used - ICONS, set())
+
+    def test_every_badge_has_a_medal(self):
+        medals = dict(re.findall(r'"?([\w-]+)"?: "([\w-]+)"', re.search(r"const MEDALS = \{(.*?)\};", read("app.js"), re.S).group(1)))
+        self.assertEqual(set(medals), {a["id"] for a in game.ACHIEVEMENTS})
+        self.assertEqual(set(medals.values()) - ICONS, set())
+
+    def test_every_level_and_page_has_a_room(self):
+        art, css = read("art.js"), read("style.css")
+        rooms = re.findall(r"^    // (\d+) · .*\n    \(\) =>", art, re.M)
+        self.assertEqual([int(n) for n in rooms], [lvl["id"] for lvl in LEVELS])
+        places = re.findall(r"^    (\w+): \(\) => base\(", art, re.M)
+        self.assertEqual(set(places), set(re.findall(r'pageHead\("(\w+)"', read("app.js"))))
+        for wall in [f".lv{n}" for n in rooms] + [f".at-{p}" for p in places]:
+            self.assertRegex(css, rf"(?m)^{re.escape(wall)} \{{[^}}]*--wall: #", wall)
+
+    def test_everyone_who_writes_has_a_portrait(self):
+        faces = set(re.findall(r"^    (\w+): \{ bg: ", read("art.js"), re.M))
+        self.assertEqual(faces, set(NPCS) - {"system"} | {"you"})   # "system" lines are only a channel and a time
+        for mid, m in MISSIONS.items():
+            self.assertLessEqual({npc for npc, _ in m["story"] + m.get("debrief", [])}, set(NPCS), mid)
+
+    def test_the_scripts_ask_for_nothing_from_the_internet(self):
+        """The fonts are the only thing that may come from outside, and the game works without them."""
+        for name in SCRIPTS + ("md.js", "help.js", "style.css"):
+            self.assertEqual([u for u in re.findall(r"(?:fetch|import|url)\(\s*[\"'](https?:[^\"']+)", read(name))], [], name)
+        outside = set(re.findall(r'(?:src|href)="(https?://[^/"]+)', read("index.html")))
+        self.assertEqual(outside, {"https://fonts.googleapis.com", "https://fonts.gstatic.com"})
+
+
+class ArticleTest(unittest.TestCase):
+    def test_summaries_fit_into_their_card(self):
+        """The knowledge base has two columns: a long line of code is cut off there, and nobody scrolls sideways to read a summary."""
+        for mid, m in MISSIONS.items():
+            for code in re.findall(r"```[^\n]*\n(.*?)```", (m.get("codex") or {}).get("text", ""), re.S):
+                for line in code.splitlines():
+                    self.assertLessEqual(len(line), 43, f"{mid}: {line}")
+
+
+if __name__ == "__main__":
+    unittest.main()

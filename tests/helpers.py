@@ -111,7 +111,7 @@ def blocks(mid: str, lang: str = "", phase: int = 0) -> list[str]:
     without the indentation of a list."""
     from datashift.content import MISSIONS
     text = MISSIONS[mid]["phases"][phase - 1]["text"] if phase else MISSIONS[mid]["body"]
-    found = re.findall(r"^( *)```(\w*)\n(.*?)^ *```", text, re.S | re.M)
+    found = re.findall(r"^( *)```(\w*)(?: watch)?\n(.*?)^ *```", text, re.S | re.M)
     return [re.sub(f"^{pad}", "", code, flags=re.M) for pad, kind, code in found if kind == lang]
 
 

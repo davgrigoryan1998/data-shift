@@ -113,6 +113,11 @@ def hint(mid: str, body: HintIn):
     return _call(game.buy_hint, mid, body.index)
 
 
+@app.get("/api/missions/{mid}/watch/{n}")
+def watch(mid: str, n: int):
+    return _call(game.watch, mid, n)
+
+
 @app.get("/api/doctor")
 def doctor():
     from .checks.doctor import diagnose

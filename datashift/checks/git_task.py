@@ -113,7 +113,7 @@ def saved_with_git(ctx) -> Report:
                   "`git switch -` and `git merge try/second-go`.")
     rep.check("The report was made on a branch and merged into your main line", done, detail)
 
-    ok, waiting = git("status", "--porcelain", "--", *([compose] if compose else []), "generator", "sql")
+    ok, waiting = git("status", "--porcelain", "--", *([compose] if compose else []), "generator", "practice", "sql")
     names = [line.split(None, 1)[1].strip('"') for line in waiting.splitlines()] if ok else []
     rep.check("Nothing of yours is waiting to be saved", ok and not names,
               "" if ok and not names else

@@ -1,0 +1,388 @@
+/* Data Shift's drawings: Playline's building, the rooms inside it, and the people who work there.
+   Plain SVG made by hand, so the game needs no image files and works offline.
+
+   ART.face(who)        a portrait (64 x 64)
+   ART.room(place)      the room of a level (0 to 9), or of a page ("review", "help"...). 360 x 150, the floor starts at y = 126
+   ART.city(levels)     the office tower: every level is a floor, every task is a window */
+(function () {
+  "use strict";
+
+  // ------------------------------------------------------------ small helpers
+  const rect = (x, y, w, h, fill, r, more) => '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + fill + '"' + (r ? ' rx="' + r + '"' : "") + (more ? " " + more : "") + "/>";
+  const circ = (x, y, r, fill, more) => '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + fill + '"' + (more ? " " + more : "") + "/>";
+  const elli = (x, y, rx, ry, fill, more) => '<ellipse cx="' + x + '" cy="' + y + '" rx="' + rx + '" ry="' + ry + '" fill="' + fill + '"' + (more ? " " + more : "") + "/>";
+  const shape = (d, fill, more) => '<path d="' + d + '" fill="' + fill + '"' + (more ? " " + more : "") + "/>";
+  const line = (d, color, w, more) => '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="' + w + '" stroke-linecap="round" stroke-linejoin="round"' + (more ? " " + more : "") + "/>";
+  const group = (x, y, s, inner, more) => '<g transform="translate(' + x + " " + y + ") scale(" + s + ')"' + (more ? " " + more : "") + ">" + inner + "</g>";
+  const times = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join("");
+  // The same "random" numbers every time, so a drawing never changes between two looks.
+  const noise = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+
+  const GOLD = "#ffc95c", INK = "#241c33";
+
+  // ------------------------------------------------------------ people
+  // Every face has the same build, so they look like one team. Only hair, clothes and skin are different.
+  const PEOPLE = {
+    lena: { bg: "#1f9d7a", skin: "#f3c7a6", shade: "#dfa883", hair: "#8c3f24", top: "#f4efe6", top2: "#1d3f3a", style: "bob" },
+    sam: { bg: "#3f78e0", skin: "#8a5a3c", shade: "#6f4630", hair: "#1d1722", top: "#ffb84d", top2: "#e39a2c", style: "crop", beard: true },
+    maya: { bg: "#e08a1e", skin: "#efc9a0", shade: "#d9a878", hair: "#1f1a2b", top: "#5a2f5e", top2: "#ffffff", style: "long", blazer: true },
+    daniel: { bg: "#8056d6", skin: "#d9a276", shade: "#bd845a", hair: "#33241f", top: "#23304f", top2: "#e9edf7", style: "wave", beard: true },
+    jonas: { bg: "#dc5272", skin: "#f6d3ba", shade: "#e2b094", hair: "#d8a24a", top: "#35506e", top2: "#27405b", style: "side", glasses: true },
+    priya: { bg: "#1494a8", skin: "#b97b50", shade: "#9b623d", hair: "#241a22", top: "#f2637e", top2: "#d64b67", style: "bun", earrings: true },
+    you: { bg: "#2a3354", skin: "#e8b88f", shade: "#cf9a70", hair: "#4a3140", top: "#2fc48d", top2: "#1f9d6f", style: "you", headset: true },
+  };
+
+  const HAIR_BACK = {
+    bob: (c) => shape("M17.6 33C15.8 16 23.4 10 32 10s16.2 6 14.4 23c-.4 5.6-1.6 10-4.6 11.4H22.2C19.2 43 18 38.6 17.6 33z", c),
+    long: (c) => shape("M17 34C15 15.5 23 9.6 32 9.6S49 15.5 47 34c.4 8 .8 14 2 19-4 2-9 2.6-17 2.6S19 55 15 53c1.2-5 1.6-11 2-19z", c),
+    bun: (c) => circ(32, 9.5, 6.2, c) + shape("M18.5 32c-1-14 6-19 13.5-19s14.5 5 13.5 19l-2 5h-23z", c),
+    you: (c) => shape("M18.4 31C17 15.5 24.5 10.8 32 10.8S47 15.5 45.6 31l-2 4.5H20.4z", c),
+  };
+  const HAIR_FRONT = {
+    bob: (c) => shape("M19.6 28.5C18.6 17.5 24.8 12.4 33 12.6c7.8.2 12 6 11.4 15.6-4.2-1.2-8.6-4-11-7.8C31.2 24.6 25.6 27.6 19.6 28.5z", c),
+    crop: (c) => shape("M19.8 27.5c-1.3-3-1-7.5 1.2-10.3C23 13.3 27.2 11.3 32 11.3s9 2 11 5.9c2.2 2.8 2.5 7.3 1.2 10.3-.7-3-1.8-5.2-3.4-6.4-5.6 1.3-12 1.3-17.6 0-1.6 1.2-2.7 3.4-3.4 6.4z", c),
+    long: (c) => shape("M19.6 31.5c-1.2-11.5 4.4-18.6 12.4-18.9C40 12.9 45.6 20 44.4 31.5c-1.7-6.2-5.8-10.6-12-13.5C26.8 21 21.4 25.3 19.6 31.5z", c),
+    wave: (c) => shape("M19.9 27.6c-1.5-4.6-.7-9.2 2.5-11.3 1-3.8 5.8-6 10-4.7 4.2-1.7 9.2.2 10.5 4 2.7 2.5 2.9 7.4 1.2 12-.8-2.6-1.6-4.3-2.9-5.6-3.2.9-6.3.4-8.8-1.2-3 2-6.8 2.4-9.9 1.5-1.2 1.2-1.9 2.9-2.6 5.3z", c),
+    side: (c) => shape("M19.9 27.4c-1.7-5.5-.3-11.6 5-13.9 5.6-3.3 14.4-2.2 17.6 2.6 2.3 2.9 2.7 7.2 1.6 11.3-.8-2.7-1.9-4.7-3.5-6-5.5 1-11.6.2-15.7-2.4-1.9 2-3.7 5-5 8.4z", c),
+    bun: (c) => shape("M19.7 29C18.7 18.5 24.3 12.9 32 12.9S45.3 18.5 44.3 29c-2.3-5.2-6.5-8.3-12.3-8.7-5.8.4-10 3.5-12.3 8.7z", c),
+    you: (c) => shape("M20 28.5c-.8-9.5 4.8-14.6 12.4-14.6S44.6 19 44 28.5c-1.8-3.4-3.2-5.2-5-6.3-2 1.3-4.3 1.6-6.6 1.1-1.7 1.2-4 1.7-6 1.2-2.6.5-4.6 1.9-6.4 4z", c),
+  };
+
+  function bust(p) {
+    let s = "";
+    if (HAIR_BACK[p.style]) s += HAIR_BACK[p.style](p.hair);
+    // shoulders and clothes
+    s += shape("M8.5 66c0-11.5 8.5-16.6 23.5-16.6S55.5 54.5 55.5 66z", p.top);
+    if (p.blazer) s += shape("M26 48.5 32 60l6-11.5 3 1L34 66h-4l-7-16.5z", p.top2) + shape("M25.5 49 31 66h-6.5l-5-14.8zM38.5 49 33 66h6.5l5-14.8z", p.top);
+    else if (p.style === "bob") s += shape("M25 49.5c2 4.6 4.2 6.7 7 6.7s5-2.1 7-6.7z", p.top2);
+    else if (p.style === "wave") s += shape("M25.5 46.5h13v5.2c-2 1.5-4.2 2.2-6.5 2.2s-4.5-.7-6.5-2.2z", p.top2);
+    else s += shape("M24.5 49.6c1.6 4.2 4.3 6.3 7.5 6.3s5.9-2.1 7.5-6.3l-2-.9h-11z", p.top2);
+    // neck and head
+    s += shape("M27.3 38h9.4v10.3c-1.3 2.5-2.9 3.7-4.7 3.7s-3.4-1.2-4.7-3.7z", p.shade);
+    s += circ(20.5, 30.5, 2.5, p.skin) + circ(43.5, 30.5, 2.5, p.skin);
+    s += shape("M20.6 26c0-8 4.7-12.4 11.4-12.4S43.4 18 43.4 26v5.2c0 7.2-5.2 12-11.4 12s-11.4-4.8-11.4-12z", p.skin);
+    if (p.beard) s += shape("M20.7 31.5c.9.8 1.7 1.9 2.3 3.3 2.2-1.4 5.3-2.1 9-2.1s6.8.7 9 2.1c.6-1.4 1.4-2.5 2.3-3.3-.1 7.4-5.2 12.2-11.3 12.2s-11.2-4.8-11.3-12.2z", p.hair, 'opacity=".86"');
+    // the face: the same dots and lines for everybody
+    s += circ(27.4, 29.6, 1.5, INK) + circ(36.6, 29.6, 1.5, INK);
+    s += line("M25.3 25.9q2.1-1.3 4.2-.4M34.5 25.5q2.1-.9 4.2.4", p.hair === "#d8a24a" ? "#a87a2f" : p.hair, 1.3);
+    s += line("M32 30.8l-.9 2.7h1.5", p.shade, 1.1);
+    s += p.beard ? line("M28.9 37.2q3.1 2.1 6.2 0", "#fff", 1.5) : line("M28.7 37q3.3 2.7 6.6 0", "#a3474a", 1.4);
+    if (!p.beard) s += circ(24.9, 34.2, 1.9, "#e8705f", 'opacity=".22"') + circ(39.1, 34.2, 1.9, "#e8705f", 'opacity=".22"');
+    if (HAIR_FRONT[p.style]) s += HAIR_FRONT[p.style](p.hair);
+    if (p.glasses) s += '<g fill="none" stroke="#23304f" stroke-width="1.3">' + '<circle cx="27.3" cy="29.7" r="3.9"/><circle cx="36.7" cy="29.7" r="3.9"/><path d="M31.2 29.3q.8-.6 1.6 0"/></g>';
+    if (p.earrings) s += circ(20.3, 34.4, 1.3, GOLD) + circ(43.7, 34.4, 1.3, GOLD);
+    if (p.headset) s += line("M19.2 29.5C18.6 16.5 25 9.8 32 9.8s13.4 6.7 12.8 19.7", "#eef2fb", 2.1) + rect(16.8, 27, 4.6, 8, "#eef2fb", 2.3) + rect(42.6, 27, 4.6, 8, "#eef2fb", 2.3);
+    return s;
+  }
+
+  function face(who) {
+    const p = PEOPLE[who];
+    if (!p) return "";
+    return '<svg viewBox="0 0 64 64" aria-hidden="true">' + rect(0, 0, 64, 64, p.bg) + circ(32, 34, 25, "#fff", 'opacity=".1"') + bust(p) + "</svg>";
+  }
+  // The same person, standing behind something in a room.
+  const person = (who, x, y, s) => group(x, y, s, bust(PEOPLE[who]));
+
+  // ------------------------------------------------------------ rooms: one for each level
+  // A room is 360 x 150 with the floor at y = 126. Walls and floor go on far outside the picture, so the same
+  // drawing works as a small tile and as a wide banner. Things with class "glow" and "led" go out when a level is locked.
+  const FLOOR = 126;
+  const base = (wall, low, floor) => rect(-3000, -200, 6600, 326, wall) + rect(-3000, 98, 6600, 28, low) + rect(-3000, FLOOR, 6600, 400, floor) + rect(-3000, FLOOR, 6600, 3, "#fff", 0, 'opacity=".1"');
+  const lamp = (x, len) => line("M" + x + " -200V" + len, "#fff", 1.4, 'opacity=".35"') +
+    '<path class="glow" d="M' + (x - 9) + " " + (len + 9) + "h18l30 " + (FLOOR - len - 9) + "h-78z" + '" fill="' + GOLD + '" opacity=".16"/>' +
+    shape("M" + (x - 12) + " " + (len + 9) + "a12 11 0 0 1 24 0z", "#f7f1e6") + elli(x, len + 9.5, 7, 2.2, GOLD, 'class="glow"');
+  const plant = (x, y, s) => group(x, y, s, shape("M0-16C-16-18-20-32-18-40-6-38 0-28 0-16zM0-16C16-18 20-32 18-40 6-38 0-28 0-16zM0-14C-7-26-6-40 0-50 6-40 7-26 0-14z", "#46c98f") +
+    shape("M0-14C-16-12-24-20-26-27-13-28-3-24 0-14zM0-14C16-12 24-20 26-27 13-28 3-24 0-14z", "#2fa873") + shape("M-10-14h20l-3 14H-7z", "#f0d9b8"));
+  const crate = (x, y, w, h, c) => rect(x, y, w, h, c, 2) + rect(x, y, w, h * 0.28, "#fff", 2, 'opacity=".16"') + rect(x + w / 2 - 2, y, 4, h, "#000", 0, 'opacity=".12"');
+  const LED = ["#5ff0b4", "#5ff0b4", "#5ff0b4", GOLD, "#ff7d6b"];
+
+  const ROOMS = [
+    // 0 · Onboarding: the lobby
+    () => base("#1c6f60", "#175d51", "#0f443b") +
+      '<use href="#pl-logo" x="54" y="24" width="42" height="42"/>' +
+      rect(30, 86, 90, 26, "#d8694f", 9) + rect(36, 100, 78, 16, "#ee8567", 6) + rect(24, 96, 14, 24, "#c95a42", 6) + rect(112, 96, 14, 24, "#c95a42", 6) + rect(34, 118, 5, 8, "#3a221c") + rect(111, 118, 5, 8, "#3a221c") +
+      lamp(196, 8) + person("lena", 166, 38, 0.82) +
+      rect(224, 64, 28, 19, "#20344a", 2.5) + rect(226.5, 66.5, 23, 14, "#5b86a8", 1.5) + rect(235, 83, 6, 5, "#20344a") +
+      rect(144, 87, 122, 7, "#ffe4b8", 2.5) + rect(150, 94, 110, 32, "#e0a25a", 2) + rect(150, 94, 110, 6, "#000", 0, 'opacity=".1"') + times(4, (i) => rect(160 + i * 24, 104, 17, 16, "#c98a45", 2)) +
+      plant(284, 126, 0.82) +
+      rect(308, 36, 46, 90, "#124a40", 3) + rect(312, 40, 38, 86, "#bfe9f2", 2) + shape("M312 104c10-8 24-10 38-4v26h-38z", "#7fc9a0") + circ(338, 58, 6, "#fff4c9") + rect(330, 40, 2.5, 86, "#124a40") + rect(325, 82, 2.5, 12, "#f0d9b8", 1),
+
+    // 1 · The First Database: the server room
+    () => base("#343d92", "#2b337d", "#1c2259") +
+      times(3, (r) => rect(22 + r * 48, 28, 42, 98, "#161a45", 3) + times(8, (i) => rect(26 + r * 48, 34 + i * 11, 34, 7.5, "#28306d", 1.5) +
+        times(3, (k) => circ(30.5 + r * 48 + k * 5, 37.8 + i * 11, 1.5, LED[Math.floor(noise(r * 40 + i * 7 + k) * 5)], 'class="led"')) + rect(47 + r * 48, 37, 10, 1.5, "#4a55a8") + rect(47 + r * 48, 37 + i * 11, 10, 1.5, "#4a55a8"))) +
+      line("M146 122c14 6 26 4 42 2", "#ffb84d", 2.2) + line("M94 124c30 10 70 6 96 0", "#ff7d6b", 2.2) +
+      lamp(222, 2) +
+      times(3, (i) => rect(188, 100 - i * 23, 68, 17, i % 2 ? "#27b87f" : "#2fd08f") + elli(222, 117 - i * 23, 34, 7, i % 2 ? "#27b87f" : "#2fd08f") + elli(222, 100 - i * 23, 34, 7, "#8df5cd") + rect(196, 109 - i * 23, 12, 3, "#fff", 1.5, 'opacity=".55"')) +
+      person("sam", 288, 42, 0.8) + rect(276, 90, 76, 6, "#dfe5ff", 2.5) + rect(282, 96, 6, 30, "#8f9be0") + rect(340, 96, 6, 30, "#8f9be0") + shape("M296 90l4-16h30l4 16z", "#1c2259") + circ(315, 82, 2.2, "#8df5cd"),
+
+    // 2 · Storage and File Formats: the archive
+    () => base("#84552a", "#704722", "#4a2f17") +
+      rect(18, 14, 214, 112, "#5a3a1c", 3) + times(3, (r) => rect(23, 19 + r * 36, 204, 30, "#3f2812") + times(r === 1 ? 5 : 15, (i) => {
+        if (r === 1) return crate(27 + i * 40, 60, 35, 25, ["#2fbf8a", "#f0b44c", "#5f93ee", "#ef7d5f", "#a583ea"][i]) +
+          '<text x="' + (44.5 + i * 40) + '" y="77" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-weight="700" font-size="8.5" fill="#fff">' + ["CSV", "JSON", "PARQ", "CSV", "AVRO"][i] + "</text>";
+        const t = 20 + noise(r * 31 + i) * 8;
+        return rect(26 + i * 13.4, 49 + r * 36 - t, 11, t, ["#ef7d5f", "#f6e3c2", "#2fbf8a", "#5f93ee", "#f0b44c", "#a583ea"][Math.floor(noise(i * 9 + r * 5) * 6)], 1.2) + rect(28.5 + i * 13.4, 54 + r * 36 - t, 6, 2, "#000", 0, 'opacity=".25"');
+      })) +
+      line("M196 8 172 126M212 8l-20 118", "#e8b672", 3.4) + times(7, (i) => line("M" + (193.5 - i * 2.9) + " " + (21 + i * 15) + "h15.5", "#e8b672", 2.6)) +
+      lamp(300, 4) + person("priya", 274, 44, 0.8) + rect(250, 92, 104, 6, "#ffe4b8", 2.5) + rect(256, 98, 92, 28, "#c58a48", 2) + rect(268, 105, 68, 3, "#000", 1, 'opacity=".16"') +
+      shape("M322 92l3-17h20l3 17z", "#f6e3c2") + shape("M326 75h18l-2-6h-14z", "#fff"),
+
+    // 3 · Moving Data: the loading dock
+    () => base("#a04d30", "#8a4027", "#552718") +
+      line("M-3000 16H236M-3000 24H236", "#c96f4e", 4) + line("M236 16v30M228 24v22", "#c96f4e", 4) +
+      rect(256, 22, 96, 104, "#3a1d14", 2) + rect(262, 28, 84, 98, "#ffd99b") + shape("M262 92c20-10 60-12 84-4v38h-84z", "#f2b766") +
+      rect(272, 46, 64, 68, "#f7f5f1", 4) + rect(302.5, 46, 3, 68, "#c9c4bb") + '<use href="#pl-logo" x="279" y="58" width="17" height="17"/>' + rect(268, 112, 72, 7, "#2b2d42", 2) + rect(277, 118, 12, 8, "#1c1d2c", 2) + rect(319, 118, 12, 8, "#1c1d2c", 2) + rect(276, 103, 8, 5, "#ff6b57", 1) + rect(324, 103, 8, 5, "#ff6b57", 1) +
+      times(8, (i) => shape("M256 " + (30 + i * 12) + "h6v6l-6 6z", GOLD) + shape("M346 " + (30 + i * 12) + "h6v6l-6 6z", GOLD)) +
+      person("you", 190, 47, 0.84) +
+      crate(24, 74, 28, 25, "#f0b870") + crate(66, 80, 22, 19, "#e39a55") + crate(134, 72, 30, 27, "#f0b870") + circ(149, 86, 4.5, "#fff", 'opacity=".7"') +
+      rect(-3000, 98, 3248, 9, "#2b2d42", 4.5) + times(20, (i) => circ(-120 + i * 19, 102.5, 2.7, "#6f7390")) + rect(30, 107, 7, 19, "#3c3f59") + rect(112, 107, 7, 19, "#3c3f59") + rect(210, 107, 7, 19, "#3c3f59") +
+      rect(122, 44, 7, 56, "#e8ecf7", 2) + rect(169, 44, 7, 56, "#e8ecf7", 2) + rect(117, 36, 64, 12, "#e8ecf7", 3) + circ(149, 42, 3, "#5ff0b4", 'class="led"') +
+      '<path class="glow" d="M132 48h34l5 50h-44z" fill="#5ff0b4" opacity=".28"/>',
+
+    // 4 · The Data Warehouse
+    () => base("#2c6199", "#245282", "#173a5e") +
+      lamp(66, 0) + lamp(162, 0) +
+      times(2, (k) => times(3, (r) => times(3, (i) => {
+        const w = 22 + noise(k * 50 + r * 11 + i) * 6, t = 18 + noise(k * 17 + r * 5 + i * 3) * 9;
+        return crate(26 + k * 98 + i * 28.5, 51 + r * 36 - t, w, t, ["#f0b870", "#ef7d5f", "#5fd6a8", "#e8ecf7", "#f0b44c"][Math.floor(noise(k * 7 + r * 13 + i * 29) * 5)]);
+      }))) +
+      times(3, (k) => rect(16 + k * 98, 18, 6, 108, "#ff8a4c", 1)) + times(2, (r) => rect(16, 51 + r * 36, 202, 5, "#ff8a4c", 1)) + rect(16, 121, 202, 5, "#d96b30", 1) +
+      person("maya", 276, 44, 0.62) +
+      shape("M270 48h42v4h-38v40h-4z", "#3a3f57") + rect(308, 50, 4, 44, "#3a3f57") + rect(266, 84, 62, 26, "#ffc04a", 6) + rect(266, 98, 62, 12, "#e39f2b", 5) + rect(312, 76, 18, 16, "#e39f2b", 4) +
+      rect(256, 40, 5, 78, "#3a3f57", 1) + rect(228, 97, 33, 4, "#3a3f57", 1) + crate(227, 70, 27, 27, "#5fd6a8") +
+      circ(278, 113, 12, "#1c2136") + circ(278, 113, 5, "#8f98b8") + circ(318, 113, 12, "#1c2136") + circ(318, 113, 5, "#8f98b8"),
+
+    // 5 · Data Modeling with dbt: the studio
+    () => base("#5b3c9d", "#4d3288", "#34215f") +
+      times(5, (i) => rect(16 + (i % 2) * 22, 26 + Math.floor(i / 2) * 22, 17, 17, ["#ffc95c", "#5ff0b4", "#ff9c8a", "#8fc1ff", "#ffc95c"][i], 1.5)) +
+      rect(66, 14, 158, 88, "#d9d2ee", 4) + rect(70, 18, 150, 80, "#fdfcff", 2) +
+      line("M145 58 95 36M145 58l50-22M145 58 95 81M145 58l50 23", "#b7a9dc", 2) +
+      [[78, 26, "#2fbf8a"], [178, 26, "#f0a53c"], [78, 71, "#4f8df5"], [178, 71, "#f2637e"]].map(([x, y, c]) => rect(x, y, 34, 20, "#f1ecfb", 2.5) + rect(x, y, 34, 7, c, 2.5) + rect(x + 4, y + 10, 20, 2, "#c9bfe6") + rect(x + 4, y + 14.5, 14, 2, "#c9bfe6")).join("") +
+      rect(124, 43, 42, 31, "#ece4fb", 3) + rect(124, 43, 42, 9, "#6d43cf", 3) + times(3, (i) => rect(129, 56 + i * 5.5, 28 - i * 5, 2.2, "#b7a9dc")) +
+      rect(92, 102, 3, 24, "#a596d6") + rect(196, 102, 3, 24, "#a596d6") +
+      lamp(292, 2) + person("lena", 268, 42, 0.84) + rect(240, 94, 114, 6, "#ffe4b8", 2.5) + rect(248, 100, 6, 26, "#c9a06a") + rect(340, 100, 6, 26, "#c9a06a") +
+      crate(322, 78, 16, 16, "#f0a53c") + crate(338, 78, 14, 16, "#2fbf8a") + crate(330, 63, 15, 15, "#4f8df5"),
+
+    // 6 · Automation with Airflow: the control room
+    () => base("#176273", "#125261", "#0b3742") +
+      rect(22, 12, 226, 80, "#061d26", 6) +
+      line("M52 52h34M112 52c16 0 12-20 28-20h12M112 52c16 0 12 20 28 20h12M178 32c16 0 12 20 28 20M178 72c16 0 12-20 28-20", "#3f8ea0", 2) +
+      [[32, 44, 1], [88, 44, 1], [152, 24, 1], [152, 64, 0], [204, 44, -1]].map(([x, y, on]) => rect(x, y, 27, 16, on > 0 ? "#2fd08f" : on === 0 ? GOLD : "#2c5563", 4, on === 0 ? 'class="led"' : "") +
+        (on > 0 ? line("M" + (x + 9) + " " + (y + 8) + "l3.5 3.5 6-7", "#06301f", 2.2) : on === 0 ? circ(x + 13.5, y + 8, 3, "#5a3b00") : rect(x + 8, y + 7, 11, 2, "#6f9aa6"))).join("") +
+      '<text class="led" x="32" y="30" font-family="JetBrains Mono, Consolas, monospace" font-weight="700" font-size="11" fill="' + GOLD + '">03:00</text>' +
+      times(6, (i) => rect(32 + i * 7, 82 - i * 1.6, 4, 4 + i * 1.6, "#3f8ea0", 1)) +
+      circ(306, 26, 15, "#eaf6f8") + circ(306, 26, 12.5, "#fff") + line("M306 26v-8M306 26l6 3", "#0b3742", 2) +
+      person("daniel", 280, 44, 0.84) +
+      rect(14, 102, 344, 6, "#d8f0f4", 2.5) + rect(20, 108, 332, 18, "#1d7487", 2) + times(12, (i) => rect(30 + i * 20, 113, 9, 4, LED[Math.floor(noise(i + 3) * 5)], 1, 'class="led"')) +
+      shape("M108 102l3-9h36l3 9z", "#eaf6f8") + times(4, (i) => rect(114 + i * 8, 96, 5, 2.5, "#8fbcc6", 1)) +
+      group(262, 90, 1, line("M0 12V0", "#eaf6f8", 1.6) + [["#ff7d6b", 0], [GOLD, 90], ["#5ff0b4", 180], ["#8fc1ff", 270]].map(([c, a]) => shape("M0 0C-1-7 4-11 9-10 8-5 5-1 0 0z", c, 'transform="rotate(' + a + ')"')).join("") + circ(0, 0, 1.8, "#fff")),
+
+    // 7 · Data Quality and Incidents: the test lab
+    () => base("#8b3b62", "#773153", "#4f1f38") +
+      shape("M56 14c10 6 18 8 28 8 0 22-6 36-28 46-22-10-28-24-28-46 10 0 18-2 28-8z", "#ffd9e4") + shape("M56 21c7 4 13 5.5 21 6-.5 16-5.5 26-21 33.5C40.5 53 35.5 43 35 27c8-.5 14-2 21-6z", "#e2577d") + line("M46.5 40l7 7.5 13-15", "#fff", 4) +
+      rect(108, 34, 92, 5, "#ffe9ef", 1.5) + [[116, "#5ff0b4"], [136, GOLD], [156, "#8fc1ff"], [176, "#ff9c8a"]].map(([x, c]) => rect(x, 14, 8, 20, "#fff", 3, 'opacity=".35"') + rect(x, 22, 8, 12, c, 3) + rect(x - 1.5, 12, 11, 3, "#ffe9ef", 1.5)).join("") +
+      person("jonas", 262, 42, 0.86) +
+      rect(-3000, 94, 3352, 6, "#ffe9ef", 2.5) + rect(-3000, 100, 3346, 26, "#a24a74") + times(6, (i) => rect(22 + i * 56, 105, 46, 17, "#8f3f65", 2) + rect(39 + i * 56, 109, 12, 2.5, "#ffe9ef", 1)) +
+      rect(36, 78, 68, 16, "#fff", 2) + times(3, (r) => times(4, (i) => rect(41 + i * 15.5, 81.5 + r * 4, 11, 2.2, r === 1 && i === 2 ? "#ff5a49" : "#d9b9c7"))) +
+      circ(81, 72, 17, "#bfe3f5", 'opacity=".5"') + '<circle cx="81" cy="72" r="17" fill="none" stroke="#2b1b2c" stroke-width="4"/>' + line("M94 84l12 10", "#2b1b2c", 5) +
+      shape("M150 94l4-18v-12h12v12l4 18z", "#d9f4ff", 'opacity=".55"') + shape("M151.5 94l2.5-11h12l2.5 11z", "#5ff0b4") + rect(152, 61, 16, 4, "#ffe9ef", 1.5) +
+      rect(200, 52, 22, 42, "#2b1b2c", 5) + circ(211, 61, 5, "#6d2f3d") + circ(211, 73, 5, "#6d5a2f") + circ(211, 85, 5, "#5ff0b4", 'class="led"') +
+      rect(326, 74, 22, 20, "#2b1b2c", 3) + shape("M330 88a7 7 0 0 1 14 0z", "#ffe9ef") + line("M337 88l3.5-4.5", "#e2577d", 1.8),
+
+    // 8 · Launch Day: the stage
+    () => base("#2d2a6c", "#26235d", "#171536") +
+      '<path class="glow" d="M60-10 20 126h96z" fill="#fff" opacity=".09"/><path class="glow" d="M300-10 246 126h104z" fill="' + GOLD + '" opacity=".13"/>' +
+      rect(84, 12, 176, 86, "#0f1433", 6) + rect(88, 16, 168, 78, "#141b45", 3) +
+      times(8, (i) => rect(100 + i * 18, 84 - (10 + i * 5.5 + noise(i) * 6), 11, 10 + i * 5.5 + noise(i) * 6, i === 7 ? GOLD : "#2fd08f", 2)) + line("M100 66C130 62 150 56 176 46s40-18 68-20", "#fff", 2.2) + circ(244, 26, 3.4, "#fff") +
+      line("M-60-6C40 22 90 14 172 6s130 8 260-14", "#fff", 1, 'opacity=".5"') +
+      [[8, 9], [40, 12.5], [72, 13], [104, 11], [204, 6.5], [236, 7], [268, 7.5], [300, 6.5], [332, 3]].map(([x, y], i) => shape("M" + x + " " + y + "h15l-7.5 14z", ["#ff7d6b", GOLD, "#5ff0b4", "#8fc1ff", "#f2637e", GOLD, "#a583ea", "#5ff0b4", "#ff7d6b"][i])).join("") +
+      shape("M-3000-200H22c4 100-2 220-26 326H-3000z", "#b23a5e") + shape("M8-10c2 60 0 100-14 136M-14-10c2 60 0 100-14 136", "none", 'stroke="#8f2b4a" stroke-width="3" fill="none"') +
+      rect(56, 112, 290, 14, "#5a52bd", 3) + rect(56, 112, 290, 4, "#8a82ea", 2) + rect(36, 119, 24, 7, "#4a43a3", 2) +
+      person("maya", 282, 36, 0.88) + shape("M284 84h52l-5 30h-42z", "#ffe4b8") + shape("M284 84h52l-1.5 8h-49z", "#e0a25a") + '<use href="#pl-logo" x="302" y="95" width="14" height="14"/>' + line("M296 84c-2-8 0-12 6-14", "#d9d5f5", 1.8) + circ(303, 69, 3, "#1b1a3a") +
+      times(16, (i) => rect(70 + noise(i) * 210, 2 + noise(i + 50) * 92, 4.5, 2.6, ["#ff7d6b", GOLD, "#5ff0b4", "#8fc1ff"][i % 4], 0.6, 'transform="rotate(' + Math.round(noise(i + 9) * 90) + " " + (72 + noise(i) * 210).toFixed(0) + " " + (3 + noise(i + 50) * 92).toFixed(0) + ')" class="glow"')),
+    // 9 · Your Own Project: the fan shop
+    () => base("#4c6424", "#415620", "#26330f") + lamp(96, 0) + lamp(250, 0) +
+      // shirts on a rail
+      line("M14 26h138", "#e9efd8", 2.4) + line("M22 26v-240M144 26v-240", "#e9efd8", 1.2, 'opacity=".5"') +
+      times(4, (i) => group(33 + i * 34, 28, 1, line("M0-2v4M-9 6 0 2l9 4", "#e9efd8", 1.2) +
+        shape("M-9 5-16 11l4 7 4-2.5v24H8v-24l4 2.5 4-7-7-6c-4 4-14 4-18 0z", ["#2fd08f", "#f7f1e6", "#2fd08f", "#ff7d6b"][i]) + shape("M-4 6.2c2.5 1.6 5.5 1.6 8 0l-1 3h-6z", "#000", 'opacity=".16"') +
+        '<use href="#pl-logo" x="-5" y="18" width="10" height="10"/>')) +
+      // scarves and mugs on two shelves
+      rect(196, 22, 146, 4, "#d9b27a", 1) + rect(196, 58, 146, 4, "#d9b27a", 1) +
+      times(5, (i) => rect(203 + i * 14, 26, 10, 24, ["#2fd08f", GOLD, "#ff7d6b", "#8fc1ff", "#2fd08f"][i], 1) + rect(203 + i * 14, 32, 10, 3, "#fff", 0, 'opacity=".55"') + rect(203 + i * 14, 41, 10, 3, "#fff", 0, 'opacity=".55"') +
+        times(4, (k) => line("M" + (204.5 + i * 14 + k * 2.4) + " 50v3.5", "#fff", 0.9, 'opacity=".6"'))) +
+      times(4, (i) => rect(282 + i * 15, 12, 9, 10, i % 2 ? "#f7f1e6" : "#2fd08f", 1.5) + '<path d="M' + (291 + i * 15) + ' 14h1.5a2.2 2.2 0 0 1 0 5h-1.5" fill="none" stroke="' + (i % 2 ? "#f7f1e6" : "#2fd08f") + '" stroke-width="1.4"/>') +
+      // you, behind the counter, with your own pipeline on the screen
+      person("you", 206, 52, 0.86) + rect(168, 100, 150, 7, "#f3dcae", 2.5) + rect(174, 107, 138, 19, "#b98a4c", 2) + rect(182, 111, 122, 2.5, "#000", 1, 'opacity=".14"') +
+      rect(258, 72, 46, 28, "#10151f", 2.5) + rect(261, 75, 40, 22, "#1a2338", 1.5) + rect(252, 98.5, 58, 2.5, "#cfd6e6", 1.2) +
+      times(3, (i) => circ(267 + i * 14, 82, 2.6, i === 2 ? GOLD : "#5ff0b4", 'class="led"')) + line("M269.6 82h8.8M283.6 82h8.8", "#7f8cb0", 1.2) + rect(265, 89, 30, 2, "#5ff0b4", 1, 'class="glow"') +
+      // parcels, ready to go
+      crate(20, 98, 34, 28, "#d9a765") + crate(58, 106, 26, 20, "#c98f4c") + crate(28, 80, 22, 18, "#e8bd80") + rect(33, 105, 9, 5, "#fff", 1, 'opacity=".7"') + plant(334, 126, 0.62),
+  ];
+
+  // ------------------------------------------------------------ the other places in the building, one for each page
+  const mug = (x, y, c, steam) => shape("M" + x + " " + y + "h11v8a3 3 0 0 1-3 3h-5a3 3 0 0 1-3-3z", c) + '<path d="M' + (x + 11) + " " + (y + 2) + 'h2a2.5 2.5 0 0 1 0 5h-2" fill="none" stroke="' + c + '" stroke-width="1.6"/>' +
+    (steam ? line("M" + (x + 3.5) + " " + (y - 3) + "c-2-3 2-4 0-7M" + (x + 7.5) + " " + (y - 3) + "c-2-3 2-4 0-7", "#fff", 1.2, 'opacity=".55" class="glow"') : "");
+  const books = (x, y, w, h, seed, colors) => {   // one shelf, filled from left to right; every sixth place is a gap or a leaning book
+    let s = "", at = x + 2;
+    for (let i = 0; at < x + w - 9; i++) {
+      const bw = 5.5 + Math.round(noise(seed + i) * 5), t = h * (0.66 + noise(seed * 2 + i) * 0.28), c = colors[Math.floor(noise(seed + i * 7) * colors.length)];
+      if (i % 6 === 5) { s += rect(at + 4, y - t, bw - 1, t, c, 1, 'transform="rotate(12 ' + (at + 4) + " " + y + ')"'); at += bw + 11; continue; }
+      s += rect(at, y - t, bw, t, c, 1) + rect(at + 1.5, y - t + 4, bw - 3, 1.8, "#fff", 0, 'opacity=".5"');
+      at += bw + 1;
+    }
+    return s;
+  };
+
+  const PLACES = {
+    // Daily review: the coffee corner. The cards on the line are the ones you learn.
+    review: () => base("#56703a", "#4a6232", "#303f20") +
+      line("M70 20C104 40 150 40 186 18", "#f6f1de", 1.4, 'opacity=".8"') +
+      [[84, 29, -9, "#ffc95c"], [110, 35, -3, "#fff"], [136, 34.5, 4, "#8df5cd"], [161, 28, 10, "#ff9c8a"]].map(([x, y, a, c]) => '<g transform="rotate(' + a + " " + (x + 9) + " " + y + ')">' + rect(x, y, 19, 25, c, 2.5) + rect(x + 7.5, y - 3, 4, 7, "#c58a48", 1) +
+        rect(x + 4, y + 9, 11, 2, INK, 1, 'opacity=".4"') + rect(x + 4, y + 13.5, 8, 2, INK, 1, 'opacity=".4"') + "</g>").join("") +
+      rect(202, 32, 146, 5, "#f0d9b8", 1.5) + [[210, "#ff9c8a"], [230, "#fff"], [250, "#8fc1ff"]].map(([x, c]) => mug(x, 21, c)).join("") + rect(280, 14, 13, 18, "#fff", 2, 'opacity=".4"') + rect(280, 20, 13, 12, "#6b4226", 2) + rect(279, 11, 15, 4, "#c58a48", 1.5) +
+      rect(299, 14, 13, 18, "#fff", 2, 'opacity=".4"') + rect(299, 23, 13, 9, "#e0a25a", 2) + rect(298, 11, 15, 4, "#c58a48", 1.5) + shape("M326 32l-3-10h18l-3 10z", "#e0744f") + shape("M332 22c-9-3-10-10-8-14 5 1 8 6 8 14zM332 22c9-3 10-10 8-14-5 1-8 6-8 14z", "#46c98f") +
+      lamp(180, 2) +
+      person("sam", 284, 40, 0.86) + mug(281, 78, "#fff", true) +
+      rect(204, 48, 52, 42, "#2b2d42", 5) + rect(204, 48, 52, 12, "#454966", 5) + circ(212, 54, 2.2, "#5ff0b4", 'class="led"') + circ(219, 54, 2.2, GOLD, 'class="led"') + rect(216, 62, 28, 6, "#8f98b8", 2) + rect(222, 68, 3, 4, "#8f98b8") + rect(235, 68, 3, 4, "#8f98b8") + mug(224, 77, "#ffc95c") +
+      rect(150, 88, 3300, 7, "#ffe9c9", 2.5) + rect(156, 95, 3300, 31, "#c58a48", 2) + times(5, (i) => rect(163 + i * 39, 100, 33, 22, "#b27a3c", 2) + rect(175 + i * 39, 104, 9, 2.5, "#ffe9c9", 1)) +
+      crate(160, 72, 22, 16, "#f0b870") + '<g transform="rotate(-5 171 68)">' + rect(159, 66, 24, 5, "#fff", 1) + rect(160, 61, 24, 5, "#8df5cd", 1) + rect(158, 56, 24, 5, "#ffc95c", 1) + "</g>" +
+      plant(116, 126, 0.9),
+
+    // On call: the desk at night
+    oncall: () => base("#262d55", "#1f2547", "#141931") +
+      rect(38, 18, 116, 66, "#0c1130", 3) + times(16, (i) => circ((42 + noise(i + 4) * 108).toFixed(0), (22 + noise(i + 90) * 34).toFixed(0), 0.8, "#fff", 'opacity=".8"')) + circ(132, 35, 9, "#f3ecd2") + circ(129, 33, 2, "#ddd3b0") + circ(135, 38, 1.5, "#ddd3b0") +
+      shape("M38 84V64h12v-8h14v14h10V52h16v18h9V60h13v12h10V56h15v10h17v18z", "#1b2250") + times(9, (i) => rect(42 + i * 12, 70 + noise(i + 5) * 8, 2.5, 3, GOLD)) + rect(94, 18, 3, 66, "#4a5390") + rect(38, 50, 116, 2.5, "#4a5390") + rect(34, 83, 124, 5, "#6470b8", 1.5) +
+      '<path class="glow" d="M196 24 150-60h92z" fill="#ff5a49" opacity=".18"/><path class="glow" d="M196 24 120 0v60zM196 24l76-24v60z" fill="#ff5a49" opacity=".16"/>' + shape("M184 30a12 13 0 0 1 24 0z", "#ff5a49", 'class="led"') + rect(181, 30, 30, 5, "#dfe5ff", 1.5) +
+      rect(226, 16, 62, 24, "#0c1130", 4) + '<text class="led" x="257" y="33.5" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-weight="700" font-size="15" fill="#ff7d6b">02:47</text>' +
+      person("you", 236, 42, 0.86) +
+      rect(150, 56, 62, 38, "#0b0f26", 4) + rect(153, 59, 56, 32, "#2a1626", 2) + shape("M181 63l13 22h-26z", "#ff6b57", 'class="led"') + rect(179.8, 70, 2.4, 8, "#fff", 1) + circ(181, 81.5, 1.5, "#fff") + rect(177, 94, 8, 5, "#8f9be0") + rect(168, 98, 26, 2.5, "#8f9be0", 1) +
+      rect(296, 60, 54, 34, "#0b0f26", 4) + rect(299, 63, 48, 28, "#141b45", 2) + times(5, (i) => rect(303, 67 + i * 4.6, [30, 38, 22, 34, 16][i], 2, i === 3 ? "#ff7d6b" : "#5ff0b4", 1, 'opacity=".9"')) + rect(320, 94, 7, 5, "#8f9be0") +
+      rect(118, 99, 3300, 6, "#dfe5ff", 2.5) + rect(128, 105, 7, 21, "#8f9be0") + rect(336, 105, 7, 21, "#8f9be0") + rect(262, 105, 58, 21, "#3a4380", 2) + rect(284, 113, 14, 2.5, "#dfe5ff", 1) +
+      mug(214, 88, "#ffc95c", true) + rect(126, 94, 20, 5, "#f7f5f1", 1.5, 'transform="rotate(-6 136 96)"') + line("M124 88c-3-2-4-5-3-8M147 85c3-3 3-6 2-8M119 90c-5-4-6-9-5-13M152 87c5-4 5-8 4-12", "#ff7d6b", 1.6, 'class="led"'),
+
+    // Mock interview: the meeting room
+    interview: () => base("#4a5d80", "#3f506f", "#2a364d") +
+      rect(70, 12, 226, 66, "#bfe4f5", 3) + circ(96, 30, 9, "#fff4c9") + shape("M70 78V56h18V44h20v18h14V38h22v22h16V48h18v14h20V42h16v18h22V50h20v14h20v14z", "#8fbcd8") + shape("M70 78V66h26v-8h20v12h30V62h24v10h34v-8h22v8h30v-6h20v12z", "#6f9fc0") + rect(143, 12, 4, 66, "#dfe8f7") + rect(219, 12, 4, 66, "#dfe8f7") + rect(66, 76, 234, 5, "#dfe8f7", 1.5) +
+      person("maya", 112, 45, 0.84) + person("jonas", 168, 45, 0.84) + person("you", 276, 45, 0.84) +
+      shape("M206 28h36a7 7 0 0 1 7 7v10a7 7 0 0 1-7 7h-26l-10 8v-8a7 7 0 0 1-7-7V35a7 7 0 0 1 7-7z", "#fff") + '<text x="224" y="46.5" text-anchor="middle" font-family="Gabarito, Trebuchet MS, sans-serif" font-weight="800" font-size="19" fill="#5b3c9d">?</text>' +
+      shape("M266 18h36a6 6 0 0 1 6 6v8a6 6 0 0 1-6 6v7l-8-7h-28a6 6 0 0 1-6-6v-8a6 6 0 0 1 6-6z", "#5ff0b4") + times(3, (i) => circ(276 + i * 8, 28, 2.2, "#0f443b")) +
+      rect(92, 96, 262, 8, "#ffe4b8", 3) + rect(104, 104, 238, 22, "#c98a45", 3) + rect(104, 104, 238, 5, "#000", 0, 'opacity=".12"') +
+      rect(150, 91, 26, 5, "#fff", 1, 'transform="rotate(-3 163 94)"') + rect(222, 86, 8, 10, "#d9f4ff", 1.5, 'opacity=".75"') + rect(222, 90, 8, 6, "#8fd3f2", 1.5, 'opacity=".9"') + rect(262, 86, 8, 10, "#d9f4ff", 1.5, 'opacity=".75"') + rect(262, 90, 8, 6, "#8fd3f2", 1.5, 'opacity=".9"') + mug(196, 85, "#ff9c8a") +
+      plant(334, 126, 0.95),
+
+    // Knowledge base: the library
+    wiki: () => base("#2b5a45", "#244d3b", "#183427") +
+      rect(64, 6, 176, 120, "#7a4e2a", 3) + times(3, (r) => rect(69, 11 + r * 38, 81, 32, "#4a2d16") + rect(154, 11 + r * 38, 81, 32, "#4a2d16") + books(69, 43 + r * 38, 81, 32, 11 + r * 17, ["#ef7d5f", "#f6e3c2", "#46c98f", "#5f93ee", "#f0b44c", "#a583ea"]) + books(154, 43 + r * 38, 81, 32, 5 + r * 23, ["#f0b44c", "#5f93ee", "#f6e3c2", "#ef7d5f", "#46c98f", "#f2637e"])) +
+      '<path class="glow" d="M338 40l30 86h-62z" fill="' + GOLD + '" opacity=".2"/>' + rect(336.5, 34, 3, 88, "#d9b98a") + rect(326, 121, 24, 5, "#d9b98a", 2) + shape("M326 40l6-18h12l6 18z", "#ffe4b8") + elli(338, 40, 12, 2.6, GOLD, 'class="glow"') +
+      rect(256, 64, 70, 54, "#c95a42", 14) + person("priya", 262, 40, 0.88) + rect(248, 88, 18, 32, "#b14c36", 8) + rect(316, 88, 18, 32, "#b14c36", 8) + rect(260, 104, 62, 16, "#d8694f", 5) + rect(256, 118, 6, 8, "#3a221c") + rect(320, 118, 6, 8, "#3a221c") +
+      shape("M291 88c-7-5-15-6-23-4v21c8-2 16-1 23 4 7-5 15-6 23-4V84c-8-2-16-1-23 4z", "#fff") + line("M291 88v20", "#c9c4bb", 1.5) + times(3, (i) => line("M273 " + (90 + i * 4.5) + "c5-.5 9 .3 13 2.5M309 " + (90 + i * 4.5) + "c-5-.5-9 .3-13 2.5", "#b9b2c9", 1.2)) +
+      elli(196, 133, 60, 5, "#c95a42", 'opacity=".45"') + rect(200, 120, 34, 6, "#5f93ee", 1) + rect(203, 114, 30, 6, "#f0b44c", 1) + rect(199, 108, 32, 6, "#f6e3c2", 1),
+
+    // Help: the workshop
+    help: () => base("#8a6420", "#79571a", "#4d3710") +
+      rect(84, 10, 150, 70, "#e8c48f", 4) + times(48, (i) => circ(94 + (i % 12) * 11.8, 20 + Math.floor(i / 12) * 16.5, 1, "#b98e55")) +
+      rect(100, 30, 5, 34, "#b4552f", 2) + rect(91, 20, 24, 12, "#6b7390", 2.5) +
+      line("M136 34v28", "#7d88a8", 6) + '<circle cx="136" cy="27" r="7" fill="none" stroke="#7d88a8" stroke-width="5"/>' + shape("M132.5 14h7v11h-7z", "#e8c48f") +
+      rect(159, 20, 9, 20, "#e2577d", 3.5) + rect(162, 40, 3, 24, "#7d88a8", 1) +
+      '<circle cx="200" cy="36" r="13" fill="#2f8fd8"/><circle cx="200" cy="36" r="5.5" fill="#e8c48f"/>' + line("M200 49c10 2 18 8 18 18", "#2f8fd8", 4) +
+      lamp(264, 0) + person("lena", 270, 42, 0.86) +
+      rect(-3000, 92, 3354, 7, "#ffe9c9", 2.5) + rect(-3000, 99, 3348, 27, "#a8752c") + times(5, (i) => rect(98 + i * 52, 104, 44, 18, "#94641f", 2) + rect(115 + i * 52, 109, 10, 2.5, "#ffe9c9", 1)) +
+      rect(118, 56, 58, 36, "#2b2d42", 4) + rect(121.5, 59.5, 51, 29, "#8fd3f2", 2) + shape("M112 92h70l-4-4h-62z", "#c8d0e6") +
+      circ(139, 71, 2, INK) + circ(155, 71, 2, INK) + line("M141 80q6-4.5 12 0", INK, 1.8) +
+      '<g transform="rotate(-32 166 63)">' + rect(155, 59.5, 24, 8, "#ffe0bd", 4) + rect(163, 59.5, 8, 8, "#f2c08c") + "</g>" +
+      rect(200, 70, 34, 22, "#fff", 4) + rect(211, 65, 12, 6, "#dfe5ff", 2) + rect(214, 74, 6, 14, "#ff5a49", 1) + rect(210, 78, 14, 6, "#ff5a49", 1) +
+      line("M238 92c6-14 14-14 18-6", "#2b2d42", 2.6) + circ(257, 88, 4.5, "#7d88a8") + mug(330, 81, "#8df5cd", true),
+  };
+
+  function room(place, fit) {
+    const draw = ROOMS[place] || PLACES[place];
+    if (!draw) return "";
+    return '<svg class="room-art" viewBox="0 0 360 150" preserveAspectRatio="' + (fit || "xMidYMax slice") + '" aria-hidden="true">' + draw() + "</svg>";
+  }
+
+  // ------------------------------------------------------------ the city, with Playline's tower
+  // levels: [{id, name, unlocked, done, missions: [{status}]}]. One floor for each level, one window for each task.
+  // The colours come from CSS (.city.morning, .day, .evening, .night), so the light changes with the real time.
+  function skyline(seed, n, low, high, cls) {
+    let x = -40, d = "";
+    for (let i = 0; i < n; i++) {
+      const w = 34 + noise(seed + i) * 46;
+      const t = low + noise(seed * 3 + i) * (high - low);
+      const y = (316 - t).toFixed(0);
+      d += "M" + x.toFixed(0) + " 316V" + y + "h" + (w * (noise(seed + i * 5) > 0.7 ? 0.4 : 0)).toFixed(0) + "v-9h" + (w * (noise(seed + i * 5) > 0.7 ? 0.25 : 0)).toFixed(0) + "v9H" + (x + w).toFixed(0) + "V316z";
+      x += w + (noise(seed + i * 11) > 0.6 ? 6 : 0);
+    }
+    return '<path class="' + cls + '" d="' + d + '"/>';
+  }
+
+  function city(levels) {
+    const X = 846, W = 206, SIDE = 34, H = 25, GROUND = 316;
+    const done = levels.filter((l) => l.done).length;
+    const all = done === levels.length;
+    const built = all ? levels.length : Math.min(levels.length, done + 1);
+    const top = GROUND - built * H;
+    let s = "";
+
+    // sky
+    s += '<g class="stars">' + times(46, (i) => circ((noise(i) * 1200).toFixed(0), (noise(i + 70) * 170).toFixed(0), (0.6 + noise(i + 30) * 1.1).toFixed(1), "#fff", 'opacity="' + (0.35 + noise(i + 12) * 0.6).toFixed(2) + '"' + (i % 6 === 0 ? ' class="twinkle"' : ""))) + "</g>";
+    s += '<g class="sun">' + circ(0, 0, 46, "#fff", 'opacity=".12"') + circ(0, 0, 34, "#fff", 'opacity=".16"') + circ(0, 0, 24, "currentColor") + "</g>";
+    s += '<g class="moon">' + circ(0, 0, 38, "#fff", 'opacity=".07"') + circ(0, 0, 20, "#f3ecd2") + circ(-6, -4, 4, "#ddd3b0") + circ(6, 6, 3, "#ddd3b0") + circ(5, -8, 2, "#ddd3b0") + "</g>";
+    const cloud = (x, y, k, cls) => '<g class="cloud ' + cls + '">' + group(x, y, k, shape("M0 20c-10 0-14-14-3-17C-2-8 14-12 20-3 28-12 46-8 45 3c12-1 15 17 2 17z", "currentColor")) + "</g>";
+    s += cloud(742, 60, 1.1, "c1") + cloud(776, 156, 0.8, "c2") + cloud(1096, 58, 1.2, "c3");
+    s += skyline(3, 30, 60, 150, "far") + skyline(9, 32, 26, 92, "mid");
+    s += '<g class="citylights">' + times(40, (i) => rect((noise(i + 200) * 1200).toFixed(0), (270 + noise(i + 240) * 40).toFixed(0), 3, 4, GOLD, 0, 'opacity="' + (0.35 + noise(i) * 0.5).toFixed(2) + '"')) + "</g>";
+
+    // street
+    s += '<rect class="ground" x="-3000" y="' + GROUND + '" width="7200" height="600"/><rect class="kerb" x="-3000" y="' + GROUND + '" width="7200" height="5"/>' + times(24, (i) => rect(-60 + i * 56, 341, 26, 2.5, "#fff", 1, 'opacity=".28"'));
+
+    // floors that don't exist yet: only a plan
+    for (let i = built; i < levels.length; i++) s += '<rect class="plan" x="' + X + '" y="' + (GROUND - (i + 1) * H) + '" width="' + W + '" height="' + H + '"/>';
+
+    // the crane, until everything is built
+    if (!all) {
+      const c = Math.max(26, top - 62), hook = X + 92;
+      s += '<g class="crane">' + rect(1108, c, 8, GROUND - c, "currentColor") + times(Math.floor((GROUND - c) / 14), (i) => line("M1108 " + (c + i * 14) + "l8 14", "#00000055", 1.2)) +
+        shape("M" + (X + 30) + " " + (c + 10) + "h320v6H" + (X + 30) + "z", "currentColor") + line("M1112 " + (c - 14) + "L" + (X + 60) + " " + (c + 10) + "M1112 " + (c - 14) + "l72 24", "currentColor", 1.6) + shape("M1108 " + c + "l4-16 4 16z", "currentColor") +
+        rect(1160, c + 14, 24, 16, "#5b6485", 2) + rect(1100, c + 16, 15, 14, "#f7f1e6", 2) +
+        '<g class="load">' + line("M" + hook + " " + (c + 16) + "V" + (top - 24), "currentColor", 1.3) + line("M" + hook + " " + (top - 24) + "l-26 9M" + hook + " " + (top - 24) + "l26 9", "currentColor", 1.1) + rect(hook - 30, top - 15, 60, 8, "#ff8a4c", 1.5) + "</g></g>";
+    }
+
+    // the tower
+    s += '<path class="side" d="M' + (X + W) + " " + top + "l" + SIDE + " 9V" + GROUND + "h-" + SIDE + 'z"/>';
+    for (let i = 0; i < built; i++) {
+      const l = levels[i], ms = l.missions, n = Math.max(1, ms.length);
+      const y = GROUND - (i + 1) * H, gap = n > 9 ? 4 : 6, w = (W - 18 - (n - 1) * gap) / n;
+      let f = '<rect class="facade' + (l.done ? "" : " new") + '" x="' + X + '" y="' + y + '" width="' + W + '" height="' + H + '"/>';
+      f += ms.map((m, k) => '<rect class="win ' + (m.status === "done" ? "on" : m.status === "open" ? "now" : "") + (m.type === "boss" ? " boss" : "") + '" style="--i:' + (i * 5 + k) + '" x="' + (X + 9 + k * (w + gap)).toFixed(1) + '" y="' + (y + 7) + '" width="' + w.toFixed(1) + '" height="13" rx="1.5"/>').join("");
+      f += '<rect class="slab" x="' + (X - 3) + '" y="' + (y - 1.5) + '" width="' + (W + 6) + '" height="3"/>';
+      f += '<path class="sideline" d="M' + (X + W) + " " + y + "l" + SIDE + ' 9"/><path class="sidewin' + (l.done ? " on" : "") + '" d="M' + (X + W + 8) + " " + (y + 9.5) + "l18 4.6v9l-18-4.6z" + '"/>';
+      const tip = "Level " + l.id + ": " + l.name + " · " + ms.filter((m) => m.status === "done").length + " of " + ms.length + " tasks";
+      s += '<a class="lvl-floor" href="#/level/' + l.id + '" aria-label="' + tip.replace(/"/g, "") + '"><title>' + tip.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</title>" + f + "</a>";
+    }
+    s += '<rect class="slab" x="' + (X - 5) + '" y="' + (top - 4) + '" width="' + (W + 10) + '" height="5" rx="1"/>';
+
+    // the roof: a sign and flags when the tower is finished, and a small sign by the door before that
+    if (all) {
+      s += rect(X + 40, top - 9, 3, 7, "#8f98b8") + rect(X + 160, top - 9, 3, 7, "#8f98b8") + '<g class="sign"><rect x="' + (X + 26) + '" y="' + (top - 42) + '" width="152" height="34" rx="7" fill="#0b8a5f"/><use href="#pl-logo" x="' + (X + 32) + '" y="' + (top - 38) + '" width="26" height="26"/>' +
+        '<text x="' + (X + 66) + '" y="' + (top - 18) + '" class="signtext" font-size="23">Playline</text></g>';
+      s += '<g class="party">' + [[770, 66], [1136, 90], [720, 138]].map(([x, y], k) => times(12, (i) => line("M" + (x + Math.cos(i * 0.5236) * 11).toFixed(1) + " " + (y + Math.sin(i * 0.5236) * 11).toFixed(1) + "L" + (x + Math.cos(i * 0.5236) * 27).toFixed(1) + " " + (y + Math.sin(i * 0.5236) * 27).toFixed(1), [GOLD, "#ff7d6b", "#5ff0b4"][k], 2.6))).join("") + "</g>";
+    } else {
+      s += '<g class="streetsign">' + rect(782, 296, 4, 20, "#5b6485") + rect(816, 296, 4, 20, "#5b6485") + '<rect x="768" y="272" width="66" height="25" rx="5" fill="#0b8a5f"/><use href="#pl-logo" x="771" y="275" width="19" height="19"/><text x="794" y="288.5" class="signtext" font-size="10.5">Playline</text>' + "</g>";
+    }
+
+    // trees and street lamps
+    const tree = (x, k) => group(x, GROUND, k, rect(-2.5, -22, 5, 22, "#5a4034") + '<circle class="leaf" cx="0" cy="-34" r="17"/><circle class="leaf2" cx="-9" cy="-26" r="10"/><circle class="leaf" cx="10" cy="-27" r="10"/>');
+    const post = (x) => '<path class="beam" d="M' + (x - 5) + " " + (GROUND - 52) + "h10l20 52h-50z" + '"/>' + rect(x - 1.2, GROUND - 54, 2.4, 54, "#5b6485") + '<rect class="bulb" x="' + (x - 6) + '" y="' + (GROUND - 57) + '" width="12" height="5" rx="2"/>';
+    s += tree(652, 1) + tree(690, 0.75) + tree(1146, 1.05) + tree(1178, 0.8) + tree(470, 0.85) + post(742) + post(560) + post(1098);
+    return '<svg class="city-art" viewBox="0 0 1200 360" preserveAspectRatio="xMaxYMax slice" role="group" aria-label="Playline\'s office: every floor is a level, every window is a task">' + s + "</svg>";
+  }
+
+  function daytime(hour) {
+    const h = hour == null ? new Date().getHours() : hour;
+    return h >= 5 && h < 11 ? "morning" : h >= 11 && h < 17 ? "day" : h >= 17 && h < 21 ? "evening" : "night";
+  }
+
+  window.ART = { face, room, city, daytime, PEOPLE };
+})();

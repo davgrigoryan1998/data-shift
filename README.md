@@ -57,7 +57,7 @@ Every finished task unlocks a few **review cards**: short new questions about it
 
 Open **Help** in the sidebar and press **Check my setup**. The setup doctor checks Python, Git, Docker, your container, `.env`, the database port and login, and DBeaver, and explains each problem with its fix. Below it are answers to the most frequent problems.
 
-Do you have an error message? Paste it into the box on the same page. The game knows more than 40 frequent problems, from Docker to Airflow, and shows you the answer to yours.
+Do you have an error message? Paste it into the box on the same page. The game knows more than 50 frequent problems, from Python and Docker to Airflow, and shows you the answer to yours.
 
 ## More ways to practise
 
@@ -71,7 +71,7 @@ Do you have an error message? Paste it into the box on the same page. The game k
 | Level | Name | Topic | Status |
 |---|---|---|---|
 | 0 | Onboarding | What a data engineer does, your tools | playable |
-| 1 | The First Database | Source systems, Postgres, SQL from zero (`SELECT` to `LEFT JOIN`), Git (commits and branches) | playable |
+| 1 | The First Database | Source systems, Postgres, Python from zero (first script to functions), SQL from zero (`SELECT` to `LEFT JOIN`), Git (commits and branches) | playable |
 | 2 | Storage and File Formats | CSV, JSON, Parquet, partitions, DuckDB, idempotency | playable |
 | 3 | Moving Data | Full and incremental loads into a DuckDB warehouse, watermarks, upserts, reconciliation, CDC | playable |
 | 4 | The Data Warehouse | How warehouses work and charge, window frames, cohort retention, marts | playable |
@@ -79,17 +79,20 @@ Do you have an error message? Paste it into the box on the same page. The game k
 | 6 | Automation with Airflow | Airflow in Docker, DAGs, schedules, retries, alerts, clearing failed runs | playable |
 | 7 | Data Quality and Incidents | dbt source freshness, volume checks, test severity and stored failures, quarantines, incident triage | playable |
 | 8 | Launch Day | Access rights and personal data in Postgres, a mart and a report page for the business, time zones, presenting your work | playable |
+| 9 | Your Own Project | The final project: a brief instead of a guide, your own pipeline for messy data, fault injection, a README for employers, a source that changes | playable |
 
 ## Project folders
 
 ```
 data-shift/
 ├── datashift/    the game: local server, checks, content, web app
+├── practice/     YOUR first Python scripts (Level 1)
 ├── generator/    YOUR data generator (Level 1)
 ├── pipelines/    YOUR export and cleaning scripts (Level 2+)
 ├── sql/          YOUR SQL queries, checked by the game
 ├── dbt/          YOUR dbt project (Level 5)
 ├── airflow/      YOUR Airflow image and DAGs (Level 6)
+├── project/      YOUR own project (Level 9)
 ├── inbox/        files that partners send to Playline (input for some tasks)
 ├── data/         YOUR data lake, warehouse and other data files (never committed)
 ├── tests/        the game's own test suite
@@ -102,6 +105,8 @@ data-shift/
 - The game server only listens on `127.0.0.1` (your own computer), and it ignores requests from other websites open in your browser.
 - **Reset progress** (Career page) backs up your progress in `.datashift/backups/` first, and you can bring it back on the same page.
 - Checks never change anything: database queries run in read-only sessions, the warehouse is opened read-only, and file checks only read.
+- Three tasks in Level 1 (1.P1 to 1.P3) run a script of yours: `practice/bet.py`, `practice/bets.py` and `practice/players.py`. They run the same way as in your terminal, and the game stops them after a few seconds.
+- Level 9 runs your own `project/pipeline.py`, on copies of your files in a temporary folder. The game stops it after a minute.
 - One tool does write to your database, and only when you run it: `python -m datashift.tools.app_activity` (Level 3) acts like Playline's app, placing and settling bets.
 - `.env` and your saved progress are in `.gitignore`. Keep it that way.
 

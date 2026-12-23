@@ -13,15 +13,16 @@ from .content import COMPANY, LEVELS, MISSIONS, NPCS
 from .content.oncall import ONCALL
 from .content.portfolio import PORTFOLIO
 from .paths import BACKUP_DIR, ROOT, SAVE_DIR, SAVE_FILE
+from .watch import examples, film
 
 LOCK = threading.RLock()
 
 # Your job title grows with XP. Each level is worth about 700 XP, so every finished level is roughly one promotion.
 RANKS = [
     (0, "Data Intern"), (150, "Junior Data Engineer"), (750, "Data Engineer"), (1450, "Data Engineer II"),
-    (2600, "Senior Data Engineer"), (4000, "Staff Data Engineer"), (5400, "Head of Data"),
+    (2600, "Senior Data Engineer"), (4000, "Staff Data Engineer"), (6400, "Head of Data"),
 ]
-SKILLS = ["Foundations", "Tools", "SQL", "Storage", "Ingestion", "Modeling", "Reliability"]
+SKILLS = ["Foundations", "Tools", "SQL", "Python", "Storage", "Ingestion", "Modeling", "Reliability"]
 START_COFFEE = 3
 
 # Daily review (spaced repetition, Leitner boxes). A right answer moves a card up a box and pushes its next
@@ -260,8 +261,12 @@ ACHIEVEMENTS = [
      "test": lambda s: "6.3" in s["completed"]},
     {"id": "pager", "name": "Nobody sleeps through it", "desc": "Turn a silent failure into an alert, and recover the run.",
      "test": lambda s: "6.B" in s["completed"]},
-    {"id": "launch", "name": "Launch night", "desc": "Explain two different numbers for the same night, and finish the whole course.",
+    {"id": "launch", "name": "Launch night", "desc": "Explain two different numbers for the same night.",
      "test": lambda s: "8.B" in s["completed"]},
+    {"id": "no-guide", "name": "No guide needed", "desc": "Build a pipeline of your own from nothing but a brief.",
+     "test": lambda s: "9.3" in s["completed"]},
+    {"id": "graduate", "name": "Ready for the real thing", "desc": "Finish your own project, and the whole course.",
+     "test": lambda s: "9.B" in s["completed"]},
     {"id": "streak-3", "name": "Warming up", "desc": "Finish your daily review 3 days in a row.",
      "test": lambda s: s["review"]["streak"].get("best", 0) >= 3},
     {"id": "streak-7", "name": "A week of review", "desc": "Finish your daily review 7 days in a row.",
@@ -304,7 +309,7 @@ def _complete(s: dict, m: dict) -> dict:
         "level_cleared": LEVELS[idx]["name"] if level_cleared else None,
         "codex": m.get("codex", {}).get("title"),
         "title_earned": m.get("reward_title"),
-        "achievements": [{"name": a["name"], "desc": a["desc"]} for a in new_ach],
+        "achievements": [{"id": a["id"], "name": a["name"], "desc": a["desc"]} for a in new_ach],
         "debrief": [_line(l) for l in m.get("debrief", [])],
         "next": nxt,
     }
@@ -322,7 +327,7 @@ def _run_check(fn, ctx) -> Report:
 
 def _require_open(s: dict, m: dict) -> None:
     if not mission_unlocked(s, m):
-        raise GameError("This mission is still sealed.")
+        raise GameError("This task is still locked.")
     if m.get("clarify") and m["id"] not in s["clarify"] and m["id"] not in s["completed"]:
         raise GameError("Ask your questions about the request first.")
 
@@ -353,6 +358,17 @@ def verify(mid: str) -> dict:
             s["fails"][mid] = s["fails"].get(mid, 0) + 1
         save(s)
         return {"report": rep.to_dict(), "reward": reward}
+
+
+def watch(mid: str, n: int) -> dict:
+    """Example number n in the guide of a task, line by line: what Python does, and what it remembers."""
+    m = _mission(mid)
+    with LOCK:
+        _require_open(load(), m)
+    found = examples(m.get("body", ""))
+    if not 0 <= n < len(found):
+        raise GameError("There's no example with this number.")
+    return {"steps": film(found[n])}
 
 
 def _boss_strike(s: dict, m: dict) -> dict:
@@ -727,7 +743,7 @@ def review_answer(cid: str, choice: int) -> dict:
         return {"correct": correct, "answer": card["answer"], "explain": card["explain"], "box": state["box"],
                 "next_days": REVIEW_DAYS[state["box"]], "xp": REVIEW_XP if correct else 0, "session": session,
                 "rank_up": after["name"] if after["index"] > before_rank else None,
-                "achievements": [{"name": a["name"], "desc": a["desc"]} for a in new_ach]}
+                "achievements": [{"id": a["id"], "name": a["name"], "desc": a["desc"]} for a in new_ach]}
 
 
 def _shown_streak(s: dict) -> int:
@@ -947,6 +963,8 @@ def _portfolio_md(s: dict) -> str:
         tools.append("data quality checks")
     if "8.2" in done:
         tools.append("PostgreSQL roles and access rights")
+    if "9.4" in done:
+        tools.append("fault injection")
     lines += ["## Tools", "", " · ".join(tools), "",
               f"*Written by Data Shift on {_today().isoformat()}. Run it again after new tasks to update this page.*", ""]
     return "\n".join(lines)
@@ -977,8 +995,6 @@ def company_stats() -> dict:
     queries = {
         "players": "SELECT count(*) FROM players",
         "bets": "SELECT count(*) FROM bets",
-        "ggr_30d": """SELECT coalesce(sum(stake - payout), 0) FROM bets
-                      WHERE status IN ('won', 'lost') AND placed_at > (SELECT max(placed_at) - interval '30 days' FROM bets)""",
         "margin": """SELECT 100 * (sum(stake) - sum(payout)) / nullif(sum(stake), 0) FROM bets WHERE status IN ('won', 'lost')""",
         "games": "SELECT count(*) FROM games",
     }
@@ -989,6 +1005,20 @@ def company_stats() -> dict:
                 out[key] = round(float(v), 2) if v is not None else None
             except Exception:  # noqa: BLE001 - the table may not exist yet
                 out[key] = None
+        try:
+            # The last 30 calendar days in UTC, up to the newest bet. A day without bets is a day with 0, not a missing day.
+            out["days"] = [{"day": day, "ggr": round(float(ggr), 2), "bets": n} for day, ggr, n in rows(conn, """
+                WITH daily AS (
+                    SELECT (placed_at AT TIME ZONE 'UTC')::date AS day, count(*) AS bets,
+                           sum(stake - payout) FILTER (WHERE status IN ('won', 'lost')) AS ggr
+                    FROM bets WHERE placed_at > (SELECT max(placed_at) FROM bets) - interval '32 days' GROUP BY 1)
+                SELECT (last_day - n)::text, coalesce(daily.ggr, 0), coalesce(daily.bets, 0)
+                FROM (SELECT max(day) AS last_day FROM daily) AS newest CROSS JOIN generate_series(0, 29) AS n
+                LEFT JOIN daily ON daily.day = last_day - n
+                WHERE last_day IS NOT NULL ORDER BY n DESC""")]
+        except Exception:  # noqa: BLE001 - no table bets yet
+            out["days"] = []
+    out["ggr_30d"] = round(sum(d["ggr"] for d in out["days"]), 2) if out["days"] else None   # the same days as the chart
     lake = ROOT / "data" / "lake"
     out["lake_mb"] = round(sum(p.stat().st_size for p in lake.rglob("*") if p.is_file()) / 1e6, 1) if lake.is_dir() else None
     return out

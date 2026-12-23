@@ -35,12 +35,14 @@
       if (!t) { i++; continue; }
 
       if (t.startsWith("```")) {
-        const lang = t.slice(3).trim();
+        const fence = t.match(/^`+/)[0];   // a longer fence (````) can show a shorter one inside
+        const [lang, watch] = t.slice(fence.length).trim().split(/\s+/);   // ```python watch: an example that you can play line by line
         const buf = [];
         i++;
-        while (i < lines.length && !lines[i].trim().startsWith("```")) { buf.push(lines[i]); i++; }
+        while (i < lines.length && !lines[i].trim().startsWith(fence)) { buf.push(lines[i]); i++; }
         i++;
-        out.push('<pre class="code"' + (lang ? ' data-lang="' + esc(lang) + '"' : "") + "><code>" + esc(buf.join("\n")) + "</code></pre>");
+        out.push('<pre class="code"' + (lang ? ' data-lang="' + esc(lang) + '"' : "") + (watch === "watch" ? " data-watch" : "") +
+          "><code>" + esc(buf.join("\n")) + "</code></pre>");
         continue;
       }
       const hm = t.match(/^(#{1,4})\s+(.*)$/);

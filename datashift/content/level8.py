@@ -393,7 +393,7 @@ LEVEL = {
             "id": "8.4",
             "type": "field",
             "title": "The launch page",
-            "skill": "Tools",
+            "skill": "Python",
             "xp": 120,
             "coffee": 4,
             "story": [
@@ -798,7 +798,7 @@ LEVEL = {
                 ("maya", "I read your sentence to the board, word for word. They nodded. Then they asked who you are 😄"),
                 ("sam", "Three hours of difference, and I was already looking for a bug in my code. Beer's on me."),
                 ("lena", "You started here with an empty database. Tonight, eight countries run on yours. You take data from an app to a decision, you test it, you fix it when it breaks, and you can explain it. That's the job. **You're a data engineer.** 🎉"),
-                ("lena", "Open your Career page. Your portfolio is ready to show."),
+                ("lena", "One thing is left. Until now, I always gave you the steps. Next time, you only get the goal. 😉"),
             ],
             "reward_title": "Launch Lead",
         },

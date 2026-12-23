@@ -22,6 +22,62 @@ ONCALL = [
                  "Ask them to make the password longer", "Delete the commit and say nothing"],
      "answer": 1,
      "explain": "Once a secret is pushed, assume it's leaked: Git keeps history, and private repos get cloned and shared. Move it to an ignored file or a secret manager, and rotate the password."},
+    {"id": "oc-zero-inside", "after": "1.P2", "difficulty": 1, "npc": "sam", "title": "All bets, or only the last one?",
+     "text": md("""
+        Sam wants the total of all stakes from today. The last bet was 12 euros, and the script says `12.0`, no matter how many bets there are:
+
+        ```python
+        for bet in bets:
+            total = 0
+            total += bet["stake"]
+
+        print(total)
+        ```
+
+        What's wrong?
+     """),
+     "options": ["`print` has to be inside the loop", "`total = 0` is inside the loop, so every round starts from zero again",
+                 "`+=` replaces the old value", "The bets are in the wrong order"],
+     "answer": 1,
+     "explain": "The start value belongs above the loop, so it's set only once. Before the loop: zero. In the loop: add. After the loop: show the result."},
+    {"id": "oc-remove-loop", "after": "1.P2", "difficulty": 2, "npc": "sam", "title": "One cancelled bet always stays",
+     "text": md("""
+        Sam deletes the cancelled bets from a list. When two of them stand next to each other, the second one is still there:
+
+        ```python
+        for bet in bets:
+            if bet["status"] == "cancelled":
+                bets.remove(bet)
+        ```
+
+        Why, and what's the fix?
+     """),
+     "options": ["`remove` only works once per list. Start the loop again", "The second bet has a different status, like `Cancelled`. Compare in small letters",
+                 "After a `remove`, the rest of the list moves up by one place, so the loop jumps over the next bet. Make a new list with the bets you keep",
+                 "The loop needs `range(len(bets))`"],
+     "answer": 2,
+     "explain": "Never change a list while a loop goes through it. Start with `keep = []`, and `append` every bet that isn't cancelled."},
+    {"id": "oc-shared-list", "after": "1.P3", "difficulty": 3, "npc": "sam", "title": "Ben has Anna's bets",
+     "text": md("""
+        A function puts a bet into a basket. `basket=[]` means: if nobody gives me a basket, take an empty one. But Ben's basket already has Anna's bet in it:
+
+        ```python
+        def add_bet(bet, basket=[]):
+            basket.append(bet)
+            return basket
+
+        anna = add_bet("Dragon Gold")
+        ben = add_bet("Wimbledon")
+        print(ben)          # ['Dragon Gold', 'Wimbledon']
+        ```
+
+        How did that happen?
+     """),
+     "options": ["`append` always adds to the last list that was used", "`return` gives back the basket of the first call",
+                 "`anna` and `ben` are two names for the same player",
+                 "Python makes the empty list only once, when it reads the `def`. All calls share it"],
+     "answer": 3,
+     "explain": "Write `basket=None`, and make the list inside the function: `if basket is None: basket = []`. This is one of the most popular questions in Python interviews."},
     {"id": "oc-count-star", "after": "1.7", "difficulty": 1, "npc": "maya", "title": "Every country has bets?",
      "text": md("""
         Maya's report says every country had bets last month, even Brazil, which launched yesterday:
@@ -507,6 +563,66 @@ ONCALL = [
                  "The players in Brazil bet too late", "The report needs a faster database"],
      "answer": 1,
      "explain": "Three hours of bets move to the next month. Nothing is lost, but the two reports use different months."},
+    {"id": "oc-inner-join", "after": "9.3", "difficulty": 2, "npc": "maya", "title": "The sum of the parts",
+     "text": md("""
+        Revenue per country adds up to €43,000. Revenue per category adds up to €38,400. Both come from the same orders:
+
+        ```sql
+        SELECT p.category, sum(i.quantity * i.price_eur) AS revenue
+        FROM items i
+        JOIN products p ON p.sku = i.sku
+        GROUP BY p.category
+        ```
+
+        Where are the missing €4,600?
+     """),
+     "options": ["The exchange rate is wrong", "Some sold products aren't in `products`, and the `JOIN` drops them",
+                 "`GROUP BY` removes small categories", "Some countries count twice"],
+     "answer": 1,
+     "explain": "Use a `LEFT JOIN` and `coalesce(p.category, 'unknown')`. Two totals that must be the same are one of the cheapest checks there is."},
+    {"id": "oc-green-failure", "after": "9.4", "difficulty": 2, "npc": "jonas", "title": "Green, but empty",
+     "text": md("""
+        Last night, a file was broken. The log has the word `ERROR`, but the run in Airflow is green, and nobody got an alert:
+
+        ```python
+        try:
+            load(file)
+        except Exception as problem:
+            print("ERROR:", problem)
+        ```
+
+        What's wrong?
+     """),
+     "options": ["Airflow was too slow", "The code catches the error and goes on, so the program ends with exit code 0",
+                 "`print` must be in capital letters", "The file name is missing"],
+     "answer": 1,
+     "explain": "Airflow only looks at the exit code. Print the message and then stop with `sys.exit(1)`, or don't catch the error at all."},
+    {"id": "oc-resent-line", "after": "9.3", "difficulty": 3, "npc": "sam", "title": "Shipped, and then paid again?",
+     "text": md("""
+        Order S100482 was shipped on Tuesday. Since Friday, it's `paid` again in your table. The shop says that nothing has changed. Your code keeps the last line of each order:
+
+        ```python
+        for line in all_lines:        # file by file, oldest file first
+            order = json.loads(line)
+            newest[order["order_id"]] = order
+        ```
+
+        What happened?
+     """),
+     "options": ["The customer paid twice", "The shop sent an old line again on Friday, and the code trusts the order of the lines and not `changed_at`",
+                 "The file of Tuesday was deleted", "The order has two ids"],
+     "answer": 1,
+     "explain": "Replace a version only if the new `changed_at` is later. The order in which data arrives is not the order in which it happened."},
+    {"id": "oc-hundred", "after": "9.B", "difficulty": 3, "npc": "maya", "title": "The best Wednesday ever",
+     "text": md("""
+        Revenue on Tuesday: €2,900. On Wednesday: €301,000. The number of orders is normal, there are no duplicates, and the pipeline ended without an error.
+
+        What do you look at first?
+     """),
+     "options": ["The time zone of Wednesday", "One order from Wednesday: is the price in another unit now, like cents?",
+                 "The number of countries", "The speed of the pipeline"],
+     "answer": 1,
+     "explain": "Normal orders and about 100 times the money: that's a change of the unit. A check that compares each day with the days before would have stopped it."},
     {"id": "oc-backfill-all", "after": "2.B", "difficulty": 3, "npc": "maya", "title": "A one-row fix, a three-hour job",
      "text": md("""
         Sam fixed 12 bets from last March. The team re-runs the full lake rebuild, which takes three hours and rewrites five years of files. During the rebuild, the dashboard shows half-empty months.

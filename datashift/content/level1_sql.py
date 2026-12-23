@@ -150,11 +150,11 @@ WARMUP = [
         "hints": [],
         "codex": {"title": "SELECT, WHERE, ORDER BY, NULL", "text": md("""
             ```sql
-            SELECT bet_id, stake        -- which columns
-            FROM bets                   -- which table
-            WHERE status = 'won'        -- which rows
-            ORDER BY stake DESC         -- in which order
-            LIMIT 10;                   -- how many
+            SELECT bet_id, stake   -- which columns
+            FROM bets              -- which table
+            WHERE status = 'won'   -- which rows
+            ORDER BY stake DESC    -- in which order
+            LIMIT 10;              -- how many
             ```
 
             Text goes in **single quotes**. Double quotes are for column names.

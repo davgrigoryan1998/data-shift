@@ -3,6 +3,7 @@
 The second part starts a throwaway Postgres container, so it only runs when you ask for it: set DATASHIFT_DOCKER=1.
 Your own database is never touched: the container has its own name, a free port and no volume.
 """
+import datetime as dt
 import os
 import re
 import subprocess
@@ -11,6 +12,7 @@ import unittest
 
 from tests import helpers
 from tests.helpers import blocks, failed
+from datashift import game
 from datashift.checks import base, level1, sqlgrade
 from datashift.content import MISSIONS, level1 as content
 from datashift.paths import ROOT
@@ -228,6 +230,37 @@ class RealPostgresTest(unittest.TestCase):
         self.assertEqual(failed(level1.new_seed(mark)), [])
         self.assertFalse(level1.same_seed(mark).passed)
         self.assertEqual(failed(level1.bets_and_payments({})), [])  # still good data, with 5,000 players
+
+    def test_the_dashboard_grows_with_the_tables(self):
+        """The live numbers on the roadmap: right with all the tables, and no error before they exist."""
+        import psycopg
+
+        def change(sql: str) -> None:
+            with psycopg.connect(**base.conn_params()) as conn:
+                conn.execute(sql)
+
+        change("DROP TABLE IF EXISTS transactions, bets, games, players CASCADE")
+        empty = game.company_stats()
+        self.assertEqual((empty["online"], empty["players"], empty["bets"], empty["ggr_30d"], empty["days"]), (True, None, None, None, []))
+        self.generate(helpers.generator("1.3"), times=1)
+        half = game.company_stats()
+        self.assertEqual((half["players"], half["bets"], half["days"]), (1000, None, []))
+
+        self.generate(helpers.generator("1.5"), times=1)
+        full = game.company_stats()
+        self.assertEqual((full["players"], full["bets"]), (1000, 100000))
+        days = [dt.date.fromisoformat(d["day"]) for d in full["days"]]
+        self.assertEqual(days, [days[0] + dt.timedelta(days=n) for n in range(30)])  # oldest first, no day is missing
+        want = self.ask("""SELECT max((placed_at AT TIME ZONE 'UTC')::date) FROM bets""")[0][0]
+        self.assertEqual(days[-1], want)
+        ggr, bets = self.ask(f"""SELECT sum(stake - payout) FILTER (WHERE status IN ('won', 'lost')), count(*)
+                                 FROM bets WHERE (placed_at AT TIME ZONE 'UTC')::date >= '{days[0]}'""")[0]
+        self.assertAlmostEqual(full["ggr_30d"], float(ggr), places=2)
+        self.assertAlmostEqual(sum(d["ggr"] for d in full["days"]), full["ggr_30d"], places=2)  # the number and the chart agree
+        self.assertEqual(sum(d["bets"] for d in full["days"]), bets)
+
+        change(f"DELETE FROM bets WHERE (placed_at AT TIME ZONE 'UTC')::date = '{days[10]}'")
+        self.assertEqual(game.company_stats()["days"][10], {"day": str(days[10]), "ggr": 0.0, "bets": 0})
 
 
 if __name__ == "__main__":

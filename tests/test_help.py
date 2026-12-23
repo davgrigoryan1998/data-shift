@@ -31,6 +31,34 @@ REAL_ERRORS = {
         "My script does nothing for minutes",
     "Traceback (most recent call last):\n  File \"C:\\x\\generator\\generate.py\", line 4, in <module>\n    from faker import Faker\nModuleNotFoundError: No module named 'faker'":
         "No module named 'faker'",
+    "C:\\x\\data-shift\\.venv\\Scripts\\python.exe: can't open file 'C:\\\\x\\\\data-shift\\\\practice\\\\practice\\\\bet.py': [Errno 2] No such file or directory":
+        "can't open file",
+    ">>> python practice/bet.py\n  File \"<python-input-0>\", line 1\n    python practice/bet.py\n           ^^^^^^^^\nSyntaxError: invalid syntax":
+        "The terminal shows >>>",
+    "Traceback (most recent call last):\n  File \"C:\\x\\practice\\bet.py\", line 6, in <module>\n    print(f\"{player} gets {mony:.2f} euros\")\n                           ^^^^\nNameError: name 'mony' is not defined. Did you mean: 'money'?":
+        "NameError",
+    "  File \"C:\\x\\practice\\bet.py\", line 6\n    if status == \"won\"\n                      ^\nSyntaxError: expected ':'":
+        "SyntaxError",
+    "  File \"C:\\x\\practice\\bet.py\", line 7\n    money = stake * odds\n    ^^^^^\nIndentationError: expected an indented block after 'if' statement on line 6":
+        "IndentationError",
+    "    print(\"12.50\" + 2)\n          ~~~~~~~~^~~\nTypeError: can only concatenate str (not \"int\") to str":
+        "TypeError with str",
+    "    money = stake * odds\n            ~~~~~~^~~~~~\nTypeError: can't multiply sequence by non-int of type 'float'":
+        "TypeError with str",
+    "    print(f\"{money:.2f}\")\n              ^^^^^^^^^^^\nTypeError: unsupported format string passed to NoneType.__format__":
+        "TypeError with str",
+    "AttributeError: 'NoneType' object has no attribute 'date'":
+        "TypeError with str",
+    "    print(bets[10])\n          ~~~~^^^^\nIndexError: list index out of range":
+        "IndexError: list index out of range",
+    "    print(bet[\"Player\"])\n          ~~~^^^^^^^^^^\nKeyError: 'Player'":
+        "IndexError: list index out of range",
+    "TypeError: can't compare offset-naive and offset-aware datetimes":
+        "can't compare offset-naive",
+    "AttributeError: module 'random' has no attribute 'choice' (consider renaming 'C:\\x\\practice\\random.py' since it has the same name as the standard library module named 'random' and the import system gives it precedence)":
+        "module 'random' has no attribute",
+    "  File \"C:\\Program Files\\Python313\\Lib\\encodings\\cp1252.py\", line 23, in decode\nUnicodeDecodeError: 'charmap' codec can't decode byte 0x81 in position 12: character maps to <undefined>":
+        "'charmap' codec can't decode",
     "    dbname=os.environ[\"POSTGRES_DB\"],\n  File \"<frozen os>\", line 717, in __getitem__\nKeyError: 'POSTGRES_DB'":
         "KeyError: 'POSTGRES_DB'",
     'psycopg.errors.UniqueViolation: duplicate key value violates unique constraint "players_username_key"\nDETAIL:  Key (username)=(anna) already exists.':
@@ -111,7 +139,7 @@ class HelpTest(unittest.TestCase):
                 self.assertEqual(x["a"].count("**") % 2, 0)
                 for e in x.get("e", []):
                     re.compile(e)
-                for task in re.findall(r"\btask (\d\.\w)", x["a"]):
+                for task in re.findall(r"\btask (\d\.\w+)", x["a"]):
                     self.assertIn(task, MISSIONS)
 
     def test_real_errors_find_their_answer(self):

@@ -60,6 +60,7 @@ GIT_TASK = {
           (use "git add <file>..." to include in what will be committed)
                 docker-compose.yml
                 generator/
+                practice/
                 sql/
         ```
 
@@ -71,10 +72,10 @@ GIT_TASK = {
         Choose what to save:
 
         ```
-        git add docker-compose.yml generator sql
+        git add docker-compose.yml generator practice sql
         ```
 
-        *(Plan B, without Docker: leave out `docker-compose.yml`.)* You may see `warning: … LF will be replaced by CRLF`. That's harmless: Windows and Linux end a line of text in different ways, and Git converts it for you.
+        Leave out what you don't have: without Docker (Plan B) there's no `docker-compose.yml`, and you may not have the folder `practice`. You may also see `warning: … LF will be replaced by CRLF`. That's harmless: Windows and Linux end a line of text in different ways, and Git converts it for you.
 
         Now look before you save. This is the most important habit in Git:
 
@@ -90,7 +91,7 @@ GIT_TASK = {
         git commit -m "Add the database, the data generator and my first reports"
         ```
 
-        The text after `-m` is the **message**. It says what this commit does, for the person who reads it in a year. That's often you. *You should see* a line like `3 files changed` (your number can be different).
+        The text after `-m` is the **message**. It says what this commit does, for the person who reads it in a year. That's often you. *You should see* a line like `7 files changed` (your number can be different).
 
         ## Step 4. Break something and get it back
 

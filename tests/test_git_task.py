@@ -35,7 +35,7 @@ def commands(text: str) -> list[list[str]]:
 @unittest.skipUnless(shutil.which("git"), "Git is not installed")
 class GitTaskTest(unittest.TestCase):
     def setUp(self):
-        helpers.fresh_root("generator", "sql")
+        helpers.fresh_root("generator", "practice", "sql")
         config = Path(tempfile.mkdtemp(prefix="datashift-gitconfig-")) / "config"
         self.addCleanup(shutil.rmtree, config.parent, True)
         env = mock.patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": str(config), "GIT_CONFIG_NOSYSTEM": "1", "GIT_PAGER": "cat"})
@@ -44,12 +44,15 @@ class GitTaskTest(unittest.TestCase):
         # The project as a new player has it: one old commit, on a main line that isn't called "main".
         git("init", "-q", "-b", "our-main-line")
         shutil.copy(REPO / ".gitignore", ROOT / ".gitignore")
-        git("add", ".gitignore")
+        git("add", ".gitignore", "inbox")
         git("-c", "user.name=Game", "-c", "user.email=game@example.com", "commit", "-q", "-m", "The game")
         (ROOT / ".env").write_text("POSTGRES_PASSWORD=test-only\n")
         (ROOT / "docker-compose.yml").write_text("services:\n")
         (ROOT / "generator/generate.py").write_text("print('hi')\n")
         (ROOT / "sql/1.S2_bets_by_status.sql").write_text("SELECT status, count(*) AS bets\nFROM bets\nGROUP BY status;\n")
+        (ROOT / "sql/1.S3_deposits_per_player.sql").write_text("SELECT 3;\n")
+        for name in ("bet", "bets", "players"):
+            (ROOT / f"practice/{name}.py").write_text(f"print('{name}')\n")
 
     def check(self):
         return git_task.saved_with_git({})
@@ -57,7 +60,7 @@ class GitTaskTest(unittest.TestCase):
     def first_commit(self, *extra: str):
         git("config", "--global", "user.name", "Test Player")
         git("config", "--global", "user.email", "player@example.com")
-        git("add", *extra, "docker-compose.yml", "generator", "sql")
+        git("add", *extra, "docker-compose.yml", "generator", "practice", "sql")
         git("commit", "-q", "-m", "Save my work")
 
     def save_report(self, text: str = "SELECT 1;\n"):
@@ -99,9 +102,11 @@ class GitTaskTest(unittest.TestCase):
                                 "commit", "switch", "merge", "log", "branch"])
         # What the guide promises on the screen.
         self.assertIn("Untracked files:", said["status"][0])
+        shown = next(b for b in blocks("1.G") if "Untracked files" in b).split("committed)\n")[1].split()
+        self.assertEqual(said["status"][0].split("committed)\n")[1].split("\n\n")[0].split(), shown)
         self.assertIn("Changes to be committed:", said["status"][1])
         self.assertNotIn(".env", said["status"][0] + said["status"][1])
-        self.assertIn("3 files changed", said["commit"][0])
+        self.assertIn("7 files changed", said["commit"][0])
         self.assertIn("-FROM bets", said["diff"][0])
         self.assertIn("Switched to a new branch 'try/bets-by-country'", said["switch"][0])
         self.assertIn("Fast-forward", said["merge"][0])
@@ -131,6 +136,9 @@ class GitTaskTest(unittest.TestCase):
         git("switch", "-q", "-")
         (ROOT / "generator/generate.py").write_text("print('changed')\n")
         self.only_failure("generator/generate.py")
+        git("checkout", "-q", "generator")
+        (ROOT / "practice/new.py").write_text("")
+        self.only_failure("practice/new.py")
 
     def test_saved_on_the_main_line_can_still_be_repaired(self):
         self.first_commit()
@@ -171,6 +179,7 @@ class GitTaskTest(unittest.TestCase):
         (ROOT / "docker-compose.yml").unlink()  # Plan B: Postgres without Docker
         git("config", "--global", "user.name", "Test Player")
         git("config", "--global", "user.email", "player@example.com")
+        helpers.remove(ROOT / "practice")       # a player who did Level 1 before it had Python tasks
         git("add", "generator", "sql")
         git("commit", "-q", "-m", "Save my work")
         self.only_failure("Make a branch")
