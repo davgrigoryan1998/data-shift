@@ -56,9 +56,29 @@ def read_env() -> dict[str, str]:
     return env
 
 
+def find_program(name: str) -> str | None:
+    """Where this program is, also when the player installed it a minute ago.
+
+    The game's own PATH is from the moment it started. Windows keeps the current one in the registry.
+    """
+    found = shutil.which(name)
+    if found or os.name != "nt":
+        return found
+    import winreg
+    folders = []
+    for root, key in ((winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"),
+                      (winreg.HKEY_CURRENT_USER, "Environment")):
+        try:
+            with winreg.OpenKey(root, key) as k:
+                folders.append(os.path.expandvars(winreg.QueryValueEx(k, "Path")[0]))
+        except OSError:
+            continue
+    return shutil.which(name, path=os.pathsep.join(folders))
+
+
 def run(cmd: list[str], timeout: int = 15) -> tuple[int | None, str]:
     """Run a command and return (exit code, first line of output). None means not installed."""
-    exe = shutil.which(cmd[0])
+    exe = find_program(cmd[0])
     if not exe:
         return None, "not found"
     try:
@@ -91,15 +111,17 @@ def conn_params() -> dict:
     }
 
 
-def nothing_listening(p: dict) -> bool:
-    """True if the database is on this computer and nothing answers on its port, so it's surely stopped.
+def answers(p: dict) -> bool:
+    """False if the database is on this computer and nothing answers on its port, so it's surely stopped.
 
     On Windows, psycopg doesn't notice a refused connection: it waits for the whole connect_timeout, once for each
-    address of "localhost". Asking the port first gives the answer at once."""
+    address of "localhost". So ask the port first, and put the address that answers into p: psycopg goes straight there.
+    The order is the one that Windows gives to every program, so the game finds the same server as the player's scripts."""
     if p["host"] not in ("localhost", "127.0.0.1", "::1"):
-        return False
-    hosts = ("127.0.0.1", "::1") if p["host"] == "localhost" else (p["host"],)
-    return not any(port_open(h, p["port"], 0.6) for h in hosts)
+        return True   # another computer: psycopg will find out
+    hosts = ("::1", "127.0.0.1") if p["host"] == "localhost" else (p["host"],)
+    p["hostaddr"] = next((h for h in hosts if port_open(h, p["port"], 0.6)), None)
+    return p["hostaddr"] is not None
 
 
 def connect():
@@ -112,7 +134,7 @@ def connect():
     # Session-wide settings: every statement is read-only, slow queries are cut off, times are shown in UTC.
     options = "-c default_transaction_read_only=on -c statement_timeout=30000 -c TimeZone=UTC"
     try:
-        if nothing_listening(p):
+        if not answers(p):
             raise ConnectionError("connection refused, nothing answers on this port")
         conn = psycopg.connect(**p, autocommit=True, options=options)
     except Exception as exc:  # noqa: BLE001 - we want a friendly message for every failure
@@ -137,7 +159,7 @@ def port_open(host: str, port: int, timeout: float = 1.5) -> bool:
 
 def find_native_postgres() -> str | None:
     """Path to psql from a PostgreSQL installed directly on the computer (not in Docker), if any."""
-    found = shutil.which("psql")
+    found = find_program("psql")
     if found:
         return found
     if os.name == "nt":

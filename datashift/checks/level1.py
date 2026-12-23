@@ -195,6 +195,10 @@ def bets_and_payments(ctx) -> Report:
                           f"{bad_upd} bets break this" if bad_upd else "")
                 span = scalar(conn, "SELECT extract(day FROM max(placed_at) - min(placed_at)) FROM bets") or 0
                 rep.check("Bets cover at least 300 days", span >= 300, f"{int(span)} days")
+                early = scalar(conn, """SELECT count(*) FROM bets b JOIN players p ON p.player_id = b.player_id
+                                        WHERE b.placed_at < p.registered_at""")
+                rep.check("No bet is placed before its player signed up", early == 0,
+                          f"{early:,} bets are too early. Calculate `placed` from the player's `registered` (step 3)." if early else "")
                 margin = scalar(conn, """SELECT (sum(stake) - sum(payout)) / nullif(sum(stake), 0)
                                          FROM bets WHERE status IN ('won', 'lost')""")
                 m = float(margin or 0)
@@ -213,6 +217,10 @@ def bets_and_payments(ctx) -> Report:
                       n >= 1000 and bool(types) and types <= {"deposit", "withdrawal", "bonus"} and bad_amt == 0,
                       f"{n:,} transactions, types: {', '.join(sorted(map(str, types))) or 'none'}"
                       + (f", {bad_amt} with amount ≤ 0" if bad_amt else ""))
+            early = scalar(conn, """SELECT count(*) FROM transactions t JOIN players p ON p.player_id = t.player_id
+                                    WHERE t.created_at < p.registered_at""")
+            rep.check("No transaction happens before its player signed up", early == 0,
+                      f"{early:,} are too early. Calculate `created_at` from the player's `registered` (step 4)." if early else "")
     return rep
 
 
@@ -342,6 +350,9 @@ SELECT country, player_id, username, round(turnover, 2) AS turnover,
 FROM ranked
 WHERE rank_in_country <= 3
 """
+
+
+highest_share = _answer(f"SELECT max(share_pct) FROM ({TOP_PLAYERS_REF}) top")
 
 
 def top_players(ctx) -> Report:

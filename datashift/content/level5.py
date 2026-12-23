@@ -1,6 +1,61 @@
 from ..checks import level5 as checks
 from ._md import md
 
+ALARM_STEP = md("""
+    **Set the alarm.** In `dbt/models/staging/_models.yml`, add the column `country` to `stg_players`, with an **accepted_values** test. The values are our 8 markets: `Malta`, `Estonia`, `Finland`, `Ireland`, `Germany`, `Sweden`, `Spain` and `Brazil`. It works like your test on `status`.
+
+    **Then reproduce the change.** In the VS Code terminal, in the project folder, with `(.venv)` at the start of the line:
+
+    ```
+    python -m datashift.tools.app_activity --country-codes
+    python pipelines/ingest_dims.py
+    cd dbt
+    dbt build
+    cd ..
+    ```
+
+    First, 40 new players sign up with Sam's new form. The second line copies the players to your warehouse, and `dbt build` tests them.
+
+    *You should see* `FAIL 8 accepted_values_stg_players_country__…` (a little less than 8 is fine: it's the number of new codes), and also `SKIP relation main.dim_players`. That's good news, twice. Your alarm works. And dbt didn't rebuild `dim_players` from bad data, so the table still has its last correct version.
+""")
+
+SEED_STEP = md("""
+    **The seed.** Create the folder `dbt/seeds`, and in it `country_codes.csv`:
+
+    ```
+    code,country
+    MT,Malta
+    EE,Estonia
+    FI,Finland
+    IE,Ireland
+    DE,Germany
+    SE,Sweden
+    ES,Spain
+    BR,Brazil
+    ```
+
+    `dbt build` loads it as a table, and your models read it with `{{ ref('country_codes') }}`.
+
+    **Your turn: the join.** Change `stg_players.sql`. Join the seed to the players where `code` is the player's country. The result still has one column called `country`: the name from the seed if the player has a code, and the old value if not. Task 1.S3 has both tools you need: a join that keeps rows without a match, and a function that returns the first value that isn't empty.
+
+    **Look before you check.** A failed check costs a trust point here, so test your work first. In the VS Code terminal, from the project folder:
+
+    ```
+    cd dbt
+    dbt build
+    cd ..
+    duckdb -readonly data/warehouse.duckdb
+    ```
+
+    The build must end with `ERROR=0`. Then, at the DuckDB prompt:
+
+    ```sql
+    SELECT country, count(*) AS players FROM dim_players GROUP BY country ORDER BY players DESC;
+    ```
+
+    *You should see* 8 full names and not one code. Type `.quit`, then run the checks.
+""")
+
 CONTRACT_STEP = md("""
     The seed fixed today's data. The contract protects tomorrow's. Every model above `stg_players` relies on its columns, so make them a promise that dbt checks on every build.
 
@@ -32,9 +87,17 @@ CONTRACT_STEP = md("""
             data_type: timestamp with time zone
     ```
 
-    Your columns and types may be a little different: list exactly the columns your `stg_players.sql` selects. Run `dbt build` in the `dbt` folder. If a type is wrong, dbt stops and prints a table: `definition_type` is the type your SQL really makes. Copy it into the YAML and build again.
+    Your columns and types may be a little different: list exactly the columns that your `stg_players.sql` selects. Then, in the VS Code terminal, go into the `dbt` folder (`cd dbt`) and run `dbt build`. If a type is wrong, dbt stops and shows you a table:
 
-    **See it work:** in `stg_players.sql`, rename `country` to `country_name` and run `dbt build`. dbt refuses, and nothing downstream gets the wrong column. Undo it, and build again until everything passes.
+    ```
+    | column_name | definition_type | contract_type | mismatch_reason    |
+    | ----------- | --------------- | ------------- | ------------------ |
+    | player_id   | INTEGER         | BIGINT        | data type mismatch |
+    ```
+
+    `definition_type` is the type that your SQL really makes. Copy it into the YAML and build again, until you see `ERROR=0`.
+
+    **See it work.** In `stg_players.sql`, change `as country` to `as country_name`, and run `dbt build`. *You should see* `missing in definition`: dbt refuses to build the model, so nothing above it gets the wrong column. Undo the change, and build once more. When it says `ERROR=0`, go back with `cd ..` and run the checks.
 """)
 
 
@@ -145,23 +208,41 @@ LEVEL = {
                 ("lena", "We'll start with staging: one clean model for each raw table. Boring? Yes. But everything else will be built on it."),
             ],
             "body": md("""
-                dbt is a new tool, so here's every file. Your warehouse needs `raw.bets`, `raw.players` and `raw.games` (Levels 3 and 4).
+                dbt is a new tool, so this guide gives you almost every file and tells you what it does. dbt works on your warehouse, so `raw.bets`, `raw.players` and `raw.games` must be in it (Levels 3 and 4).
 
                 ## Step 1. Install dbt
 
-                In the VS Code terminal, with the project's Python active (`(.venv)` at the start of the line):
+                In the VS Code terminal, with `(.venv)` at the start of the line:
 
                 ```
                 python -m pip install dbt-duckdb
                 ```
 
-                *You should see:* `dbt --version` prints a version, with `duckdb` listed under plugins.
+                This is dbt, plus the part that talks to DuckDB. It downloads for a minute or two. Then check it:
 
-                ## Step 2. Create the project files
+                ```
+                dbt --version
+                ```
 
-                Create a folder `dbt` in the project folder, and in it these two files.
+                *You should see* `installed: 1.` with more numbers after it, and `duckdb` in the list of plugins. dbt may also tell you that version 2 is available. Stay on version 1 here: this course is made for it, and the ideas are the same.
 
-                `dbt/dbt_project.yml`, the project's settings:
+                ## Step 2. Create the project
+
+                A dbt project is a folder with text files. At the end of this task, yours looks like this:
+
+                ```
+                dbt/
+                ├── dbt_project.yml          the project's settings
+                ├── profiles.yml             where the warehouse is
+                └── models/
+                    └── staging/
+                        ├── _sources.yml     the raw tables that dbt reads
+                        ├── stg_bets.sql     one model for each raw table
+                        ├── stg_games.sql
+                        └── stg_players.sql
+                ```
+
+                In VS Code, create the folder `dbt` in the project folder, next to `pipelines`. Then create the first file in it, `dbt/dbt_project.yml`:
 
                 ```yaml
                 name: playline
@@ -176,11 +257,13 @@ LEVEL = {
                   playline:
                     staging:
                       +materialized: view
-                    marts:
-                      +materialized: table
                 ```
 
-                `dbt/profiles.yml`, where the warehouse is. dbt runs from the `dbt` folder, so the path starts with `../`:
+                The last four lines mean: build everything in the folder `staging` as a **view**. A view is a saved query, so it always shows the newest data.
+
+                **YAML is strict about spaces.** Every level is two spaces deeper than the one above it, and tabs aren't allowed. When dbt complains about a YAML file, look at the spaces first.
+
+                The second file is `dbt/profiles.yml`:
 
                 ```yaml
                 playline:
@@ -192,9 +275,11 @@ LEVEL = {
                       threads: 4
                 ```
 
-                ## Step 3. Declare the sources
+                `..` means "one folder up". dbt runs inside the `dbt` folder, and the warehouse is next to it, in `data`.
 
-                `dbt/models/staging/_sources.yml`:
+                ## Step 3. Tell dbt about the raw tables
+
+                Create the folders `dbt/models` and `dbt/models/staging`, and then `dbt/models/staging/_sources.yml`:
 
                 ```yaml
                 version: 2
@@ -208,9 +293,11 @@ LEVEL = {
                       - name: games
                 ```
 
+                A **source** is a table that dbt reads, but doesn't build. From now on you write `{{ source('raw', 'bets') }}` instead of `raw.bets`. So dbt knows which model depends on which table.
+
                 ## Step 4. Write the staging models
 
-                `dbt/models/staging/stg_bets.sql`:
+                A **model** is a file with one `SELECT`. The file's name becomes the name of the view or table. This is `dbt/models/staging/stg_bets.sql`:
 
                 ```sql
                 select
@@ -226,18 +313,63 @@ LEVEL = {
                 from {{ source('raw', 'bets') }}
                 ```
 
-                Write `stg_players.sql` and `stg_games.sql` the same way: select the columns you need from `{{ source('raw', 'players') }}` and `{{ source('raw', 'games') }}`, with clean names and types.
+                There's no semicolon at the end. That's important: dbt puts your `SELECT` inside a bigger command.
+
+                **Your turn.** Write the other two in the same way, in the same folder:
+
+                | file | reads | columns |
+                |---|---|---|
+                | `stg_players.sql` | the source `players` | player_id, username, country, signup_channel, registered_at |
+                | `stg_games.sql` | the source `games` | game_id, name, category, min_stake |
+
+                Did you notice what's missing? The players' **email**. It's personal data and no report needs it, so it stays in `raw`.
 
                 ## Step 5. Build
 
-                Close DBeaver's connection to the warehouse first (one writer at a time). Then, in the same VS Code terminal as step 1, starting in the project folder:
+                Only one program at a time can write to the warehouse. So first type `.quit` in your DuckDB terminal, or disconnect DBeaver. Then, in the VS Code terminal, go into the `dbt` folder and build:
 
                 ```
                 cd dbt
                 dbt build
                 ```
 
-                *You should see:* green `OK created sql view model main.stg_bets` lines, and `Completed successfully` at the end. Then run `cd ..` to go back to the project folder.
+                *You should see* these lines, among others:
+
+                ```
+                1 of 3 OK created sql view model main.stg_bets ............. [OK in 0.07s]
+                2 of 3 OK created sql view model main.stg_games ............ [OK in 0.07s]
+                3 of 3 OK created sql view model main.stg_players .......... [OK in 0.08s]
+                Completed successfully
+                Done. PASS=3 WARN=0 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=3
+                ```
+
+                **How to read it:** start with the last line. `ERROR=0` means that everything was built. If there's an error, the lines just above `Done` name the file and the problem.
+
+                ## Step 6. Look at your views
+
+                Go back to the project folder and open the warehouse:
+
+                ```
+                cd ..
+                duckdb -readonly data/warehouse.duckdb
+                ```
+
+                Then ask one of your new views something:
+
+                ```sql
+                SELECT category, count(*) AS games, min(min_stake) AS smallest_bet
+                FROM stg_games
+                GROUP BY category
+                ORDER BY games DESC;
+                ```
+
+                *You should see* one row for each category. `stg_games` is only a saved query: every time you ask, it reads `raw.games`.
+
+                ## Step 7. Run the checks
+
+                Type `.quit`, then press **Run checks**.
+
+                Something doesn't work? **Help** in the sidebar explains the most common dbt errors.
             """),
             "objectives": [
                 "`dbt/dbt_project.yml` and `dbt/profiles.yml` exist, and dbt connects to `data/warehouse.duckdb`.",
@@ -246,12 +378,6 @@ LEVEL = {
                 "`dbt build` completes successfully.",
             ],
             "check": checks.first_project,
-            "hints": [
-                {"cost": 1, "text": "**`pip install` fails with *Windows Long Path support* or *No such file or directory* on a very long path**: one of dbt's packages has deep folders, and Windows limits paths to 260 characters. Either move the project to a short path (like `C:\\dev\\data-shift`), or enable long paths once, in PowerShell **as administrator**: `New-ItemProperty -Path \"HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem\" -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force`, then restart the terminal and install again."},
-                {"cost": 1, "text": "**`Could not find profile named 'playline'`**: run dbt from inside the `dbt` folder (`cd dbt`), where `profiles.yml` is. Or add `--profiles-dir .`."},
-                {"cost": 1, "text": "**`IO Error: Could not set lock on file`**: another program has the warehouse open (DBeaver, a DuckDB shell, or the game's checks running at that moment). Close it and run `dbt build` again."},
-                {"cost": 1, "text": "**`Catalog Error: Table with name bets does not exist`**: the source points to the wrong schema. Check `schema: raw` in `_sources.yml`, and that your Level 3 pipeline created `raw.bets`."},
-            ],
             "codex": {"title": "A dbt project", "text": md("""
                 `dbt_project.yml` (settings and folder configs), `profiles.yml` (the connection), `models/` (one `.sql` file per model), sources in YAML. `dbt build` = run models, then test them, in DAG order.
             """)},
@@ -270,7 +396,11 @@ LEVEL = {
                 ("lena", "Jonas is right. In dbt, a test is one line of YAML. Let's write the ones that would have saved us in the past."),
             ],
             "body": md("""
-                Add tests to your staging models, in `dbt/models/staging/_models.yml`. The generic tests look like this:
+                A dbt **test** is a query that looks for bad rows. If it finds none, the test passes. For the most common rules you don't even write the query: a line of YAML is enough.
+
+                ## Step 1. Your first three tests
+
+                Create `dbt/models/staging/_models.yml`:
 
                 ```yaml
                 version: 2
@@ -289,29 +419,92 @@ LEVEL = {
                                 values: ['won', 'lost', 'open', 'cancelled']
                 ```
 
-                (With dbt older than 1.10, write `values:` directly under `accepted_values:`, without `arguments:`.)
+                **How to read it:** in the model `stg_bets`, no `bet_id` is there twice, and none is empty. And `status` is always one of these four words.
 
-                ## Your tests
+                ## Step 2. Every bet has a player
 
-                1. `stg_bets.bet_id`: **unique** and **not_null**.
-                2. `stg_bets.status`: **accepted_values** (the four statuses).
-                3. `stg_bets.player_id`: **relationships** to `stg_players.player_id` (every bet's player exists).
-                4. `stg_players.player_id`: **unique**.
-                5. A **singular test**: a file `dbt/tests/won_bets_pay_more.sql` with a query that returns the rows that break a rule. For example, won bets whose payout isn't bigger than their stake. If it returns no rows, the test passes.
+                In Postgres, a foreign key makes sure of that. A warehouse usually has no foreign keys, so a test does the job. It's called **relationships**. Add one more column under `status`, with the same number of spaces before `- name`:
 
-                Then run `dbt build` (or `dbt test`). Every test should pass.
+                ```yaml
+                      - name: player_id
+                        data_tests:
+                          - relationships:
+                              arguments:
+                                to: ref('stg_players')
+                                field: player_id
+                ```
 
-                **Try breaking one on purpose:** change `'cancelled'` to `'canceled'` in the YAML, run `dbt test`, and read the failure. Then fix it back.
+                `ref('stg_players')` is how you point to another model in dbt.
+
+                ## Step 3. Every player is there once
+
+                **Your turn.** Add a second model to the same file: `stg_players`. Its `player_id` must be **unique**. The new part starts with `- name: stg_players`, with as many spaces before it as `- name: stg_bets` has.
+
+                ## Step 4. A rule of your own
+
+                Rules that only your business has need a query. That's a **singular test**: a file in the folder `dbt/tests` with a `SELECT` that finds the rows that break the rule. This one, for example, looks for settled bets without a settlement time:
+
+                ```sql
+                select bet_id, status
+                from {{ ref('stg_bets') }}
+                where status in ('won', 'lost') and settled_at is null
+                ```
+
+                **Your turn.** Create the folder `dbt/tests`, and in it `won_bets_pay_more.sql`. It looks for **won** bets with a `payout` that isn't bigger than their `stake`.
+
+                ## Step 5. Run the tests
+
+                In the VS Code terminal, from the project folder:
+
+                ```
+                cd dbt
+                dbt build
+                ```
+
+                *You should see* your three views, and then six tests:
+
+                ```
+                5 of 9 PASS not_null_stg_bets_bet_id ....................... [PASS in 0.06s]
+                7 of 9 PASS unique_stg_bets_bet_id ......................... [PASS in 0.07s]
+                9 of 9 PASS won_bets_pay_more .............................. [PASS in 0.02s]
+                Done. PASS=9 WARN=0 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=9
+                ```
+
+                dbt made the names from your YAML: the rule, the model and the column.
+
+                ## Step 6. Break one on purpose
+
+                Would you trust a smoke alarm that you've never heard? In `_models.yml`, change `'cancelled'` to `'canceled'` and save the file. Then run only the tests:
+
+                ```
+                dbt test
+                ```
+
+                *You should see,* near the end:
+
+                ```
+                [ERROR]: in test accepted_values_stg_bets_status__won__lost__open__canceled
+                  Got 1 result, configured to fail if != 0
+                  compiled code at target\\compiled\\playline\\models\\staging\\...
+                Done. PASS=5 WARN=0 ERROR=1 SKIP=0 NO-OP=0 REUSED=0 TOTAL=6
+                ```
+
+                **How to read it:** `Got 1 result` means that the test found one status that isn't in your list. And `compiled code at` shows you the file with the query that dbt ran. When a test fails at work, run that query yourself, and you see the bad rows.
+
+                Now change it back to `'cancelled'`, and run `dbt build` again. It must end with `ERROR=0`.
+
+                ## Step 7. Run the checks
+
+                Go back to the project folder with `cd ..`, then press **Run checks**.
             """),
             "objectives": [
-                "Generic tests: unique and not_null on `stg_bets.bet_id`, accepted_values on `stg_bets.status`, relationships from `stg_bets.player_id` to `stg_players`, unique on `stg_players.player_id`.",
-                "A singular test in `dbt/tests/`.",
-                "The last `dbt build` (or `dbt test`) passes.",
+                "**Steps 1–3:** `unique` and `not_null` on `stg_bets.bet_id`, `accepted_values` on `stg_bets.status`, `relationships` from `stg_bets.player_id` to `stg_players`, and `unique` on `stg_players.player_id`.",
+                "**Step 4:** a singular test in `dbt/tests`.",
+                "**Step 6:** you've seen a test fail, and the last `dbt build` passes again.",
             ],
             "check": checks.tests_added,
             "hints": [
-                {"cost": 1, "text": "A relationships test:\n\n```yaml\n      - name: player_id\n        data_tests:\n          - relationships:\n              arguments:\n                to: ref('stg_players')\n                field: player_id\n```"},
-                {"cost": 1, "text": "A singular test is just a SELECT:\n\n```sql\nselect *\nfrom {{ ref('stg_bets') }}\nwhere status = 'won' and payout <= stake\n```"},
+                {"cost": 1, "text": "For step 4, turn the rule around. The rule is \"a won bet pays more than its stake\". So the bad rows are the won bets where `payout <= stake`."},
             ],
             "codex": {"title": "dbt tests", "text": md("""
                 **Generic tests** (YAML): `unique`, `not_null`, `accepted_values`, `relationships`. **Singular tests**: a `.sql` file that returns the bad rows.
@@ -333,42 +526,141 @@ LEVEL = {
                 ("lena", "Then we build them once: a star schema. One fact table, two dimensions, clear grains. Priya will never write that join again."),
             ],
             "body": md("""
-                Build the marts in `dbt/models/marts/`. They're **tables** (see `dbt_project.yml`), and they read only staging models, with `ref()`.
+                You'll build the **marts**: the tables that people really use. One **fact** table has the bets, and two **dimensions** describe the players and the games.
 
                 | model | grain | columns |
                 |---|---|---|
                 | `dim_players` | one row per player | player_id, username, country, signup_channel, registered_at |
                 | `dim_games` | one row per game | game_id, name, category, min_stake |
-                | `fct_bets` | one row per bet | bet_id, player_id, game_id, stake, payout, status, placed_at, settled_at, plus a measure of your choice such as `ggr` (stake − payout for settled bets, else 0) |
+                | `fct_bets` | one row per bet | bet_id, player_id, game_id, stake, payout, status, placed_at, settled_at, ggr |
 
-                ## Plan
+                ## Step 1. Marts are tables
 
-                1. Write the two dimensions first: simple selects from their staging models.
-                2. Write `fct_bets` from `stg_bets`. Keep the keys (`player_id`, `game_id`) so people can join the dimensions. Don't copy player or game columns into the fact.
-                3. Add tests: `unique` on each primary key, and `relationships` from `fct_bets` to both dimensions.
-                4. `dbt build`, then try a query on the star:
+                Your staging models are views. Marts are read all day long, so they should be real **tables**: calculated once, and then fast. At the end of `dbt/dbt_project.yml`, add the last two lines, so that it ends like this:
 
-                ```sql
-                select p.country, g.category, round(sum(f.ggr), 2) as ggr
-                from fct_bets f
-                join dim_players p using (player_id)
-                join dim_games g using (game_id)
-                group by all
-                order by ggr desc;
+                ```yaml
+                models:
+                  playline:
+                    staging:
+                      +materialized: view
+                    marts:
+                      +materialized: table
                 ```
 
-                *You should see:* GGR per country and category, from three clean tables.
+                ## Step 2. The two dimensions
+
+                Create the folder `dbt/models/marts`, and in it `dim_players.sql`:
+
+                ```sql
+                select
+                    player_id,
+                    username,
+                    country,
+                    signup_channel,
+                    registered_at
+                from {{ ref('stg_players') }}
+                ```
+
+                `ref('stg_players')` means "the model with this name". Marts read only staging models, never the raw tables. So when you fix something in staging, every mart gets the fix.
+
+                **Your turn:** write `dim_games.sql` in the same way.
+
+                ## Step 3. The fact table
+
+                **Your turn again:** write `fct_bets.sql`. It reads `stg_bets`, and its columns are in the table above. Two things to know:
+
+                - Keep the **keys** `player_id` and `game_id`, but no names and no countries. Whoever needs those joins the dimensions. So this model has no join at all, and that keeps its grain safe: one row per bet.
+                - `ggr` is a **measure**, a number that people add up. It's `stake - payout` for settled bets, and 0 for all the others. In SQL, "if … then … otherwise" is a `CASE`:
+
+                ```sql
+                case when status in ('won', 'lost') then stake - payout else 0 end as ggr
+                ```
+
+                ## Step 4. Test the keys
+
+                Create `dbt/models/marts/_models.yml`. This is the first half:
+
+                ```yaml
+                version: 2
+
+                models:
+                  - name: dim_players
+                    columns:
+                      - name: player_id
+                        data_tests:
+                          - unique
+
+                  - name: fct_bets
+                    columns:
+                      - name: bet_id
+                        data_tests:
+                          - unique
+                      - name: player_id
+                        data_tests:
+                          - relationships:
+                              arguments:
+                                to: ref('dim_players')
+                                field: player_id
+                ```
+
+                **Your turn:** add the model `dim_games` with a unique `game_id`, and a `relationships` test from the `game_id` of `fct_bets` to `dim_games`.
+
+                ## Step 5. Build
+
+                Close everything that has the warehouse open. Then, in the VS Code terminal, from the project folder:
+
+                ```
+                cd dbt
+                dbt build
+                ```
+
+                *You should see* `OK created sql table model` for `main.dim_players`, `main.dim_games` and `main.fct_bets`, and `ERROR=0` at the end. Look at the order: first staging, then its tests, and only then the marts. You never told dbt this order. It found it in your `ref()`s.
+
+                ## Step 6. Answer Priya's question
+
+                ```
+                cd ..
+                duckdb -readonly data/warehouse.duckdb
+                ```
+
+                At the DuckDB prompt:
+
+                ```sql
+                SELECT p.country, g.category, round(sum(f.ggr), 2) AS ggr
+                FROM fct_bets f
+                JOIN dim_players p USING (player_id)
+                JOIN dim_games g USING (game_id)
+                GROUP BY ALL
+                ORDER BY ggr DESC;
+                ```
+
+                *You should see* the revenue for each country and game category. `USING (player_id)` means that this column is the same in both tables. `GROUP BY ALL` groups by every column that isn't a sum or a count. Type `.quit` when you've seen enough.
+
+                ## Step 7. See the map of your project
+
+                dbt knows how everything is connected, and it can draw it:
+
+                ```
+                cd dbt
+                dbt docs generate --static
+                cd ..
+                ```
+
+                This makes one big web page, `dbt/target/static_index.html`. In VS Code, right-click it, choose **Reveal in File Explorer**, and open it with a double-click. Then click the round button in the bottom right corner.
+
+                *You should see* your raw tables on the left, then the staging models, then the marts and your own test, with arrows between them. This picture is called the **lineage**. When somebody asks "what breaks if we change this table?", you follow the arrows.
+
+                ## Step 8. Run the checks
+
+                Press **Run checks**.
             """),
             "objectives": [
-                "`dim_players`, `dim_games` and `fct_bets` are built as tables, from staging models via `ref()`.",
-                "`fct_bets` has exactly one row per bet, and every bet's player is in `dim_players`.",
-                "Tests on the marts' keys pass in `dbt build`.",
+                "**Steps 1–3:** `dim_players`, `dim_games` and `fct_bets` are tables, built from staging models with `ref()`.",
+                "**Step 3:** `fct_bets` has exactly one row per bet, and every bet's player is in `dim_players`.",
+                "**Steps 4–5:** the tests on the marts' keys pass in `dbt build`.",
+                "**Steps 6–7:** you've joined the star, and you've seen the lineage.",
             ],
             "check": checks.star_schema,
-            "hints": [
-                {"cost": 1, "text": "**fct_bets has more rows than raw.bets**: a join to a dimension multiplied rows. The fact doesn't need joins at all: keep the keys, and let people join the dimensions when they query."},
-                {"cost": 1, "text": "**Marts are views**: check that the folder is called `marts` and that `dbt_project.yml` has `marts: +materialized: table` under `models: playline:`."},
-            ],
             "codex": {"title": "Building a star", "text": md("""
                 **Dimensions** first (one row per entity), then the **fact** at its grain, holding **keys** and **measures**. Facts don't copy dimension attributes: people join them.
 
@@ -443,32 +735,21 @@ LEVEL = {
             "body": md("""
                 The app now writes **two-letter country codes** for new players. Nobody told the data team. This is exactly what tests and **data contracts** are for.
 
-                **The fix, the dbt way:** a **seed** with the codes, joined in **staging**. Then every model above sees clean country names, and the test turns green again.
+                **The plan**
 
-                `dbt/seeds/country_codes.csv`:
-
-                ```
-                code,country
-                MT,Malta
-                EE,Estonia
-                FI,Finland
-                IE,Ireland
-                DE,Germany
-                SE,Sweden
-                ES,Spain
-                BR,Brazil
-                ```
-
-                **A data contract** is an agreement between the team that produces data and the teams that use it: the columns, their types and allowed values, who owns them, and what happens when something must change (for example, a warning two weeks before). In step 3 you'll write one for `stg_players`, in dbt, where it's checked on every build.
+                1. **An alarm.** A test on `country` catches the change before anyone uses the wrong numbers.
+                2. **A fix in one place.** A **seed** is a small CSV file that dbt loads as a table. It will hold the codes and the names. You join it in **staging**, so every model above gets clean country names.
+                3. **A promise.** A **data contract** is an agreement between the team that produces data and the teams that use it: the columns, their types and allowed values, who owns them, and what happens before something changes (for example, a warning two weeks before). You'll write one in dbt, where it's checked on every build.
+                4. **A review**, as always.
 
                 **Team trust: 3 points.** A failed check in step 2, or a wrong answer in the review, costs one point.
             """),
             "phases": [
                 {"title": "Let the test catch it",
-                 "text": "Make sure `stg_players.country` has an **accepted_values** test with the 8 country names. Then reproduce the change: run `python -m datashift.tools.app_activity --country-codes`, reload players into the warehouse (`python pipelines/ingest_dims.py`), and run `dbt build` in the `dbt` folder. The country test must **fail**. That's your alarm working.",
+                 "text": ALARM_STEP,
                  "check": checks.incident_alarm, "costs_heart": False},
                 {"title": "Fix it in staging",
-                 "text": "Add the seed `dbt/seeds/country_codes.csv`, and join it in `stg_players` with `{{ ref('country_codes') }}`, so codes become names and names stay names. Run `dbt build`: everything must pass.",
+                 "text": SEED_STEP,
                  "check": checks.incident_mapping, "costs_heart": True},
                 {"title": "Write the contract into dbt",
                  "text": CONTRACT_STEP,
@@ -495,7 +776,6 @@ LEVEL = {
             ],
             "hints": [
                 {"cost": 1, "text": "The join in stg_players:\n\n```sql\nselect p.player_id, p.username,\n       coalesce(c.country, p.country) as country,\n       p.signup_channel, p.registered_at\nfrom {{ source('raw', 'players') }} p\nleft join {{ ref('country_codes') }} c on c.code = p.country\n```\n\nNames don't match any code, so `coalesce` keeps them."},
-                {"cost": 1, "text": "The seed isn't in the warehouse? `dbt build` loads seeds too, but only if the file is in `dbt/seeds/` and `seed-paths: [\"seeds\"]` is in dbt_project.yml."},
             ],
             "codex": {"title": "Seeds and data contracts", "text": md("""
                 **Seeds**: small CSV lookups in the dbt project, loaded with `dbt seed`/`dbt build`, joined with `ref()`.

@@ -161,7 +161,7 @@ LEVEL = {
 
                 *You should see:* your script's usual message. It adds one row to `raw._loads`. (If Airflow from Level 6 is running, it does this every hour anyway.)
 
-                Close DBeaver's connection to the warehouse first, if it's open. DuckDB allows one writer at a time.
+                Close DBeaver's connection to the warehouse first, if it's open. DuckDB allows one writer at a time. For the same reason, switch your DAG off while you work on this level.
 
                 ## Step 3. Check freshness
 
@@ -183,13 +183,15 @@ LEVEL = {
 
                 ## Step 4. See it go red
 
-                In `_sources.yml`, change `warn_after` to `{count: 1, period: minute}`, wait a minute, and run `dbt source freshness` again. *You should see:* `WARN freshness of raw._loads`. Now change it back to 2 hours and run the check once more, so it's green again.
+                A check that never fails proves nothing. In `_sources.yml`, change `warn_after` to `{count: 1, period: minute}`, wait a minute, and run `dbt source freshness` again.
+
+                *You should see:* `WARN freshness of raw._loads`. The data didn't change, only your limit did.
+
+                Now change it back to 2 hours and run the check once more, so it's green again. Then go back to the project folder with `cd ..`.
 
                 ## Step 5. Answer the questions, then run the checks
 
-                The **Questions** card is just above **Run checks**.
-
-                Something doesn't work? Open **Help** in the sidebar.
+                The **Questions** card is just above **Run checks**. Something doesn't work? Open **Help** in the sidebar.
             """),
             "objectives": [
                 "`raw._loads` is a source in `_sources.yml`, with `loaded_at_field: loaded_at`.",
@@ -224,9 +226,6 @@ LEVEL = {
                  "explain": "A watchdog can't live inside the thing it watches. Real teams run freshness from a separate scheduler, the BI tool, or a monitoring service. Here, you run it by hand or from another schedule.",
                  "nudge": "If nothing in Airflow runs, does a task in Airflow run?"},
             ],
-            "hints": [
-                {"cost": 1, "text": "`dbt source freshness` says `Nothing to do`? dbt only checks sources that have both `freshness` and a `loaded_at_field`. Check the indentation: both must be under `- name: _loads`, at the same level as `name`."},
-            ],
             "codex": {"title": "Source freshness", "text": md("""
                 In `_sources.yml`: `loaded_at_field` (which column is the load time) and `freshness:` with `warn_after` and `error_after`. Run `dbt source freshness`: PASS, WARN or ERROR, saved in `target/sources.json`.
 
@@ -248,47 +247,76 @@ LEVEL = {
                 ("lena", "Freshness was fine: data arrived, just not enough of it. That's a **volume** problem. Let's write a check that compares each day with the days before it."),
             ],
             "body": md("""
-                ## The rule
-
-                For each day, count the bets placed that day, and compare with the **average of the 7 days before it** (not including the day itself). If a day has **less than half** of that average, it's a **drop**.
-
-                ## What to return
-
-                Write `sql/7.3_volume.sql`. It reads your warehouse (`raw.bets`) and returns, for the **last 30 days** of data:
+                Write a query that finds the days with far too few bets. It reads your warehouse (`raw.bets`) and returns these columns, for the last 30 days, sorted by day:
 
                 | column | meaning |
                 |---|---|
                 | day | the UTC date of `placed_at`, as text `YYYY-MM-DD` |
                 | bets | bets placed that day |
-                | avg_prev_7 | the average of `bets` over the 7 calendar days before this day, rounded to 2 decimals. Days without bets simply aren't counted. Empty (NULL) when there are no earlier days |
-                | is_drop | `true` when `bets` is less than half of `avg_prev_7`, otherwise `false` (also `false` when `avg_prev_7` is empty) |
+                | avg_prev_7 | the average of `bets` over the 7 calendar days **before** this day, rounded to 2 decimals. Days without bets aren't counted. Empty (NULL) if there are no earlier days |
+                | is_drop | `true` if `bets` is less than half of `avg_prev_7`, otherwise `false` (also if `avg_prev_7` is empty) |
 
-                Sorted by day. "The last 30 days" means days after (the newest day − 30), like in task 4.3.
+                "The last 30 days" means days after (the newest day − 30), like in task 4.3.
 
-                ## The tool for the job: a window frame that skips today
+                ## Step 1. See it on paper
 
-                In 4.3 your frame ended at `CURRENT ROW`. Here the day itself must **not** be in its own average, so the frame ends one day earlier:
+                The same rule, with 3 days instead of 7:
+
+                | day | bets | average of the 3 days before | half of it | drop? |
+                |---|---|---|---|---|
+                | Mon | 100 | | | no |
+                | Tue | 110 | 100 | 50 | no |
+                | Wed | 90 | 105 | 52.5 | no |
+                | Thu | 45 | 100 | 50 | **yes** |
+                | Fri | 105 | 81.67 | 40.83 | no |
+
+                **Why isn't the day itself in its average?** Try it with Thursday: the average of 100, 110, 90 and 45 is 86.25, and half of that is 43. Now 45 isn't a drop any more. The bad day pulled its own limit down, and hid itself.
+
+                ## Step 2. One row per day
+
+                In the VS Code terminal, in the project folder, run `duckdb -readonly data/warehouse.duckdb`. Then switch to UTC, so your days are the same as the game's:
 
                 ```sql
-                avg(bets) OVER (ORDER BY d RANGE BETWEEN INTERVAL 7 DAY PRECEDING AND INTERVAL 1 DAY PRECEDING)
+                SET TimeZone = 'UTC';
                 ```
 
-                `RANGE` works with real dates, so a missing day doesn't shift the window (that's why it's not `ROWS`).
+                **Your turn.** Create `sql/7.3_volume.sql` in VS Code, and write a query with one row per day: the date of `placed_at`, and the number of bets. It's like step 2 of task 4.3, but here **every** bet counts, also the open and cancelled ones. Run it at the DuckDB prompt:
 
-                ## Steps
+                ```
+                .read sql/7.3_volume.sql
+                ```
 
-                1. **Count per day.** In DBeaver, open your warehouse connection and run a query with one row per day: `CAST(placed_at AS DATE)` and `count(*)`. Run `SET TimeZone = 'UTC';` first, so DBeaver uses the same days as the game.
-                2. **Add the average** with the window above, in a second CTE.
-                3. **Add the flag** and the 30-day filter, then format the day with `strftime(d, '%Y-%m-%d')`.
-                4. **Look at the result.** Does the newest day look like a drop? Think about why before you answer the questions.
-                5. Save the query in `sql/7.3_volume.sql`, **disconnect DBeaver from the warehouse**, answer the questions, and run the checks.
+                *You should see* one row for each day in your data, with similar numbers on days close to each other.
 
-                The game runs your file on your warehouse, and compares it with the same numbers from your app database. If they disagree, load first (`python pipelines/ingest_bets.py --incremental`).
+                ## Step 3. An average that skips today
+
+                In task 4.3, the frame ended at `CURRENT ROW`. Here it ends one day earlier:
+
+                ```sql
+                avg(bets) OVER (ORDER BY day RANGE BETWEEN INTERVAL 7 DAY PRECEDING AND INTERVAL 1 DAY PRECEDING)
+                ```
+
+                **How to read it:** sort by day, and take every row from 7 days ago up to yesterday.
+
+                **Your turn.** Put your query into a `WITH` block called `daily`, and calculate this average in a second block. Look at the result with `SELECT *`: on the very first day, the average is empty, because there's nothing before it.
+
+                ## Step 4. The flag, and the last 30 days
+
+                In the last `SELECT`:
+
+                1. Compare: `bets < 0.5 * …`. On a day without an average, this gives NULL, not `false`. `coalesce(…, false)` replaces a NULL with `false`.
+                2. Round the average, turn the day into text with `strftime`, and keep only the last 30 days, like in task 4.3.
+
+                *You should see* 30 rows, and `false` in nearly all of them. Now look at the **newest** day. Is it a drop? Think about why, before you answer the questions.
+
+                ## Step 5. Close it and run the checks
+
+                Type `.quit`, answer the questions below, then press **Run checks**. The game compares your result with the same numbers from the app's database. If they're different, load first: `python pipelines/ingest_bets.py --incremental`.
             """),
             "objectives": [
-                "Save the query in `sql/7.3_volume.sql`. It reads `raw.bets` in your warehouse.",
-                "Columns, exactly: `day`, `bets`, `avg_prev_7`, `is_drop`. The last 30 days, sorted by day.",
-                "Answer the questions in the game.",
+                "**Steps 2–4:** `sql/7.3_volume.sql` reads `raw.bets` in your warehouse, and returns the last 30 days, sorted by day.",
+                "The columns are exactly `day`, `bets`, `avg_prev_7` and `is_drop`.",
+                "**Step 5:** you've answered the questions.",
             ],
             "sql": {"file": "sql/7.3_volume.sql", "columns": ["day", "bets", "avg_prev_7", "is_drop"]},
             "check": checks.volume,
@@ -317,10 +345,6 @@ LEVEL = {
                  "answer": 1,
                  "explain": "ROWS counts rows, RANGE counts days. When a whole day is missing (exactly the outage you want to catch), only RANGE still means \"the last 7 days\".",
                  "nudge": "What's in the table for a day when nobody placed a bet?"},
-            ],
-            "hints": [
-                {"cost": 1, "text": "The shape:\n\n```sql\nWITH daily AS (\n  SELECT CAST(placed_at AS DATE) AS d, count(*) AS bets\n  FROM raw.bets GROUP BY 1\n),\nw AS (\n  SELECT d, bets, avg(bets) OVER (ORDER BY d RANGE BETWEEN INTERVAL 7 DAY PRECEDING AND INTERVAL 1 DAY PRECEDING) AS prev\n  FROM daily\n)\nSELECT …\nFROM w\nWHERE d > (SELECT max(d) FROM daily) - 30\nORDER BY d\n```"},
-                {"cost": 1, "text": "`is_drop` must be `false`, not empty, on the first day: `coalesce(bets < 0.5 * prev, false)`."},
             ],
             "codex": {"title": "Volume checks", "text": md("""
                 Compare each period with a **recent baseline** that doesn't include the period itself: `RANGE BETWEEN INTERVAL 7 DAY PRECEDING AND INTERVAL 1 DAY PRECEDING`.
@@ -377,7 +401,7 @@ LEVEL = {
 
                 ## Step 3. Let the jackpots happen
 
-                In the VS Code terminal, in the **project folder** (not in `dbt`), with `(.venv)` on:
+                In the VS Code terminal, in the **project folder** (not in `dbt`), with `(.venv)` at the start of the line:
 
                 ```
                 python -m datashift.tools.app_activity --jackpots
@@ -385,9 +409,15 @@ LEVEL = {
 
                 *You should see:* `Playline app activity done. 3 players hit a jackpot: their bets paid 60 times the stake (bet ids …).`
 
-                Then load them into the warehouse: `python pipelines/ingest_bets.py --incremental`
+                The jackpots are only in the app's database now. dbt reads the warehouse, so it can't see them yet. Load them:
+
+                ```
+                python pipelines/ingest_bets.py --incremental
+                ```
 
                 ## Step 4. Build
+
+                In the same terminal:
 
                 ```
                 cd dbt
@@ -398,20 +428,27 @@ LEVEL = {
 
                 ```
                 WARN 3 suspicious_payouts ........................ [WARN 3 in 0.05s]
-                Done. PASS=24 WARN=1 ERROR=0 SKIP=0 …
+                Done. PASS=19 WARN=1 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=20
                 ```
 
-                **How to read it:** `WARN 3` means the test found 3 rows. `ERROR=0` and `SKIP=0`: nothing was stopped. Your numbers may differ, and you may see more than 3 if your own data already had big wins.
+                **How to read it:** `WARN 3` means the test found 3 rows. `ERROR=0` and `SKIP=0`: nothing was stopped. Your `PASS` number may be different, and you may see more than 3 warnings if your own data already had big wins.
+
+                *No WARN?* Then the test found nothing, so the jackpots aren't in the warehouse. Go back to step 3 and check the load.
 
                 ## Step 5. Look at what was saved
 
-                In DBeaver, open your warehouse connection and run:
+                Above the last line, dbt also shows you where the rows are: `See test failures: select * from …`. In the same terminal, go back to the project folder and open the warehouse:
+
+                ```
+                cd ..
+                duckdb -readonly data/warehouse.duckdb
+                ```
 
                 ```sql
                 SELECT * FROM main_dbt_test__audit.suspicious_payouts;
                 ```
 
-                *You should see:* the jackpot bets, with their stakes and payouts. That's the list Daniel gets. **Disconnect DBeaver from the warehouse** afterwards.
+                *You should see:* the jackpot bets, with their stakes and payouts. That's the list Daniel gets. Close the terminal's DuckDB with `.quit`.
 
                 ## Step 6. Answer the questions, then run the checks
 
@@ -450,9 +487,6 @@ LEVEL = {
                  "answer": 1,
                  "explain": "\"The test failed\" starts an investigation. A table of the exact bad rows finishes it much faster, and you can share it.",
                  "nudge": "Where did you find the jackpot bets in step 5?"},
-            ],
-            "hints": [
-                {"cost": 1, "text": "The warn test passes (no WARN)? Then it found nothing. The order matters: the tool changes Postgres, the incremental load copies the change to the warehouse, and only then can dbt see it."},
             ],
             "codex": {"title": "Severity and stored failures", "text": md("""
                 **severity: error** (default): a failing test makes `dbt build` **skip** everything downstream, so the last good version stays: a circuit breaker. **severity: warn**: report and go on. `warn_if` / `error_if` (like `'>10'`) set limits on how many rows are acceptable.
@@ -545,7 +579,7 @@ LEVEL = {
             "phases": [
                 {"title": "Let the pipeline stop itself",
                  "text": md("""
-                    Create `dbt/tests/settled_after_placed.sql` (severity **error**, the default):
+                    Create `dbt/tests/settled_after_placed.sql`. It has no `config`, so its severity is **error**, the default:
 
                     ```sql
                     -- Impossible: a bet settled before it was placed.
@@ -554,7 +588,7 @@ LEVEL = {
                     where settled_at < placed_at
                     ```
 
-                    Now reproduce the incident. In the VS Code terminal, in the **project folder**, with `(.venv)` on:
+                    Now reproduce the incident: some bets get a wrong time in the app, then you load them, then you build. In the VS Code terminal, in the **project folder**, with `(.venv)` at the start of the line:
 
                     ```
                     python -m datashift.tools.app_activity --clock-bug
@@ -563,18 +597,61 @@ LEVEL = {
                     dbt build
                     ```
 
-                    *You should see:* `FAIL 25 settled_after_placed` and `SKIP relation main.fct_bets` (plus anything built from it). That **SKIP** is the good news: `fct_bets` still has yesterday's correct numbers. Then run the checks.
+                    *You should see:* `FAIL 25 settled_after_placed`, and further down `SKIP relation main.fct_bets`.
+
+                    **How to read it:** 25 bets are impossible, so the test fails, and dbt doesn't build anything on top of `stg_bets`. That **SKIP** is the good news: `fct_bets` still has yesterday's correct numbers. Then run the checks.
                  """),
                  "check": checks.incident_stopped, "costs_heart": False},
                 {"title": "Quarantine the bad rows",
                  "text": md("""
-                    Three changes in `dbt/`, then `dbt build`:
+                    You need three changes. All the files are in the `dbt` folder.
 
-                    1. **The quarantine.** Create `models/marts/bets_quarantine.sql`: every bet from `stg_bets` where `settled_at < placed_at`, with a column `reason` (for example `'settled before placed'`).
-                    2. **Only valid bets in the fact table.** In `models/marts/fct_bets.sql`, leave those bets out with `where settled_at is null or settled_at >= placed_at`. The `is null` part matters: open bets have an empty `settled_at`, and they must stay. Then point your `settled_after_placed` test at `ref('fct_bets')` instead of `ref('stg_bets')`: the promise is now that **fct_bets** is clean.
-                    3. **Keep it visible.** Create `tests/quarantine_is_empty.sql` with `{{ config(severity='warn') }}` and `select * from {{ ref('bets_quarantine') }}`. It warns on every build until the app team has corrected the bets.
+                    **1. The quarantine.** Create `models/marts/bets_quarantine.sql`. It takes the impossible bets from `stg_bets`: the ones where `settled_at < placed_at`. Keep all their columns, and add one more, `reason`, with the text `'settled before placed'`.
 
-                    *You should see:* `WARN 25 quarantine_is_empty`, and `ERROR=0`. The game checks that every bad bet is in the quarantine, that `fct_bets` has none of them, and that `fct_bets` + quarantine together still have every bet from `stg_bets`.
+                    **2. Only valid bets in the fact table.** Add this line at the end of `models/marts/fct_bets.sql`:
+
+                    ```sql
+                    where settled_at is null or settled_at >= placed_at
+                    ```
+
+                    The `is null` part matters. Open bets have an empty `settled_at`, and a comparison with an empty value is never true. Without that part, all the open bets would disappear.
+
+                    Your test from step 1 has a new job now: it guards the clean table. In `tests/settled_after_placed.sql`, change `ref('stg_bets')` to `ref('fct_bets')`.
+
+                    **3. Keep it visible.** Create `tests/quarantine_is_empty.sql`:
+
+                    ```sql
+                    {{ config(severity='warn') }}
+
+                    select * from {{ ref('bets_quarantine') }}
+                    ```
+
+                    It warns on every build until the app team has corrected the bets.
+
+                    **4. Build.** Save the files. In the VS Code terminal, you're still in the `dbt` folder:
+
+                    ```
+                    dbt build
+                    ```
+
+                    *You should see:* `WARN 25 quarantine_is_empty`, and `ERROR=0` in the last line.
+
+                    **5. Look before you check.** A failed check costs a trust point here. Go back to the project folder and open the warehouse:
+
+                    ```
+                    cd ..
+                    duckdb -readonly data/warehouse.duckdb
+                    ```
+
+                    Then count, at the DuckDB prompt:
+
+                    ```sql
+                    SELECT (SELECT count(*) FROM stg_bets) AS all_bets,
+                           (SELECT count(*) FROM fct_bets) AS good_bets,
+                           (SELECT count(*) FROM bets_quarantine) AS bad_bets;
+                    ```
+
+                    `good_bets` and `bad_bets` together must be exactly `all_bets`. If some are missing, your filter also threw away the open bets. Type `.quit`, then run the checks.
                  """),
                  "check": checks.incident_quarantined, "costs_heart": True},
                 {"title": "Post-incident review", "quiz": True,
@@ -608,7 +685,6 @@ LEVEL = {
             ],
             "hints": [
                 {"cost": 1, "text": "The quarantine model:\n\n```sql\nselect *, 'settled before placed' as reason\nfrom {{ ref('stg_bets') }}\nwhere settled_at < placed_at\n```"},
-                {"cost": 1, "text": "`fct_bets` + quarantine doesn't add up to `stg_bets`? A filter like `where settled_at >= placed_at` also drops **open** bets: a comparison with an empty (NULL) `settled_at` is never true. Even `where not (settled_at < placed_at)` drops them, because NOT of NULL is still NULL. Use `where settled_at is null or settled_at >= placed_at`."},
             ],
             "codex": {"title": "Circuit breakers and quarantines", "text": md("""
                 **Circuit breaker**: an error-level test upstream makes dbt skip everything downstream, so users keep the last good numbers.

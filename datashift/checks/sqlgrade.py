@@ -183,6 +183,23 @@ def grade(rel_path: str, reference: str, expected_cols: list[str], *, ordered: b
 WAREHOUSE = ROOT / "data" / "warehouse.duckdb"
 
 
+def _in_use(error: str) -> str:
+    """Say who has the warehouse open, in the player's words. DuckDB names the program on the error's last line."""
+    found = re.search(r"(?:already open|lock is held) in\s+(.+?) \(PID \d+\)", error)   # Windows, or Linux and Mac
+    program = re.split(r"[\\/]", found.group(1))[-1].lower() if found else ""
+    if program.startswith("dbeaver"):
+        who = "DBeaver has your warehouse open. Right-click the connection there → Disconnect"
+    elif program.startswith("duckdb"):
+        who = "Your DuckDB terminal has the warehouse open. Type .quit there"
+    elif program.startswith("python"):
+        who = "One of your Python scripts is still working with the warehouse. Wait until it's finished"
+    elif program.startswith(("dllhost", "com.docker", "vmmem")):   # how Windows sees a container that uses the file
+        who = "Airflow (in Docker) is working with your warehouse. Wait until its run is finished, or switch the DAG off"
+    else:
+        who = "The warehouse is open in another program (DBeaver, a DuckDB terminal or a script). Close it there"
+    return who + ", then run the checks again."
+
+
 def open_warehouse():
     """Open the player's DuckDB warehouse read-only. Raises RuntimeError with a friendly message."""
     import duckdb
@@ -193,8 +210,11 @@ def open_warehouse():
     except Exception as exc:  # noqa: BLE001
         msg = _first_line(exc)
         if "lock" in msg.lower() or "being used" in msg.lower():
-            raise RuntimeError("The warehouse file is open in another program (DBeaver, a DuckDB shell or your script). "
-                               "Close it there, then run the checks again.") from exc
+            raise RuntimeError(_in_use(str(exc))) from exc
+        if "version number" in msg.lower():   # each DuckDB can read old files, but no files from a newer DuckDB
+            raise RuntimeError("Your warehouse was written by a newer DuckDB than the one in this project's Python. In the "
+                               "project folder, with `(.venv)` at the start of the line, run "
+                               "`python -m pip install --upgrade duckdb`. Then start the game again.") from exc
         raise RuntimeError(f"Could not open data/warehouse.duckdb: {msg}") from exc
     con.execute("SET TimeZone = 'UTC'")
     con.execute(f"SET file_search_path = '{ROOT.as_posix()}'")

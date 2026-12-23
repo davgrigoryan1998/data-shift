@@ -1,6 +1,7 @@
 """Game rules: daily review and streaks, clarify steps, on-call alerts, mock interviews, portfolio, incident templates."""
 import datetime as dt
 import unittest
+import warnings
 
 from tests import helpers  # noqa: F401  (sets DATASHIFT_ROOT first)
 from datashift import game
@@ -165,6 +166,19 @@ class GameTest(unittest.TestCase):
                 self.assertGreaterEqual(sum(o["good"] for o in c["options"]), c["pick"], m["id"])
             if m["type"] in ("field", "sql") or m["type"] == "boss":
                 self.assertTrue("check" in m or "phases" in m, m["id"])
+
+    def test_the_code_has_no_syntax_warnings(self):
+        """A backslash in a guide's text must be doubled. Otherwise the player's first start prints a SyntaxWarning."""
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            for path in (helpers.REPO / "datashift").rglob("*.py"):
+                compile(path.read_text(encoding="utf-8"), str(path), "exec")
+
+    def test_guides_have_no_code_block_inside_a_list(self):
+        """The page would close the list there, and the next step would start at 1 again."""
+        for mid, m in game.MISSIONS.items():
+            for text in [m.get("body", "")] + [p.get("text", "") for p in m.get("phases", [])]:
+                self.assertNotRegex(text, r"(?m)^ +```", mid)
 
     def test_tasks_added_later_lock_nobody_out(self):
         status = lambda: {m["id"]: m["status"] for lvl in game.payload()["levels"] for m in lvl["missions"]}  # noqa: E731

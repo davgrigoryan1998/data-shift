@@ -46,11 +46,11 @@ LEVEL = {
 
                 ## Six undercurrents
 
-                These matter at *every* stage: **security, data management, DataOps, data architecture, orchestration and software engineering**. You'll meet all of them in Level 1.
+                Some things matter at *every* stage: **security, data management, DataOps, data architecture, orchestration and software engineering**. They're called undercurrents, because they run below all five stages, like a current under the water. You'll meet all of them in Level 1.
 
                 ## Two styles of work
 
-                The book describes two types. **Type A** (A for *abstraction*) data engineers use ready-made, managed tools and avoid building things they can buy. **Type B** (B for *build*) data engineers build their own systems when nothing on the market fits. Most teams mix both. Good engineers know when building is worth the cost.
+                These ideas come from *Fundamentals of Data Engineering*, a well-known book by Joe Reis and Matt Housley. It also describes two types of data engineers. **Type A** (A for *abstraction*) engineers use ready-made, managed tools and avoid building things they can buy. **Type B** (B for *build*) engineers build their own systems when nothing on the market fits. Most teams mix both. Good engineers know when building is worth the cost.
             """),
             "quiz": [
                 {"id": "q1", "q": "The revenue dashboard shows wrong totals because the data behind it has duplicate rows. Who usually owns fixing the pipeline that feeds it?",
@@ -103,35 +103,92 @@ LEVEL = {
                 ("lena", "Install what's missing, then press **Run checks**. The checks look at your real computer, so there's no way to fake it 😉"),
             ],
             "body": md("""
-                | Tool | What it's for | Status |
-                |---|---|---|
-                | Python 3.10+ | Your scripts, and this game | you have it |
-                | Git | Saves the history of everything you build | you have it |
-                | VS Code | Writing code | you have it |
-                | **Docker Desktop** | Runs Postgres (and later Airflow) in containers | install it |
-                | **DBeaver Community** | A desktop app for databases: browse tables and run SQL | install it |
+                You need five programs. You probably have some of them already, so look first, and install only what's missing.
 
-                ## Plan B: no Docker on this computer?
+                | Program | What you'll use it for |
+                |---|---|
+                | **Python** | Your scripts. You have it, because this game runs on it |
+                | **Git** | Saves the history of everything you build |
+                | **VS Code** | Writing code and running commands, in one window |
+                | **Docker Desktop** | Runs the company's database on your computer, and later Airflow |
+                | **DBeaver** | Shows you the database: you look at tables and write SQL there |
 
-                Docker on Windows needs **WSL 2**, and on some computers WSL won't install (old Windows builds, preview updates, company laptops). Don't let that stop you. Install **PostgreSQL for Windows** instead: it runs as a normal Windows service, and every task until Level 6 works with it. You can add Docker later.
+                ## Step 1. See what's missing
 
-                1. Download the installer from **postgresql.org/download/windows** (choose version 16 or newer).
+                Scroll down and press **Run checks**. The game looks for the programs on your computer.
+
+                *You should see* a green tick for every program you have, and a red cross for the others. Failed checks cost nothing here, so run them as often as you like. Then do only the steps you need.
+
+                ## Step 2. Git and VS Code
+
+                **Git:** on [git-scm.com](https://git-scm.com/install/windows), click *Git for Windows/x64 Setup*. The installer asks many questions. The default answers are fine.
+
+                **VS Code:** get it from [code.visualstudio.com](https://code.visualstudio.com/download). In the installer, on the page *Select Additional Tasks*, keep **Add to PATH** ticked. PATH is the list of folders where Windows looks for programs. Without it, neither your terminal nor the game can find VS Code.
+
+                ## Step 3. WSL 2, the ground that Docker stands on
+
+                Docker runs Linux programs, and your computer runs Windows. **WSL 2** is a small Linux inside Windows that makes it possible.
+
+                Right-click the Start button and choose **Terminal (Admin)**. On Windows 10, it's called *Windows PowerShell (Admin)*. Windows asks if you're sure: click **Yes**. Then run:
+
+                ```
+                wsl --install --no-distribution
+                ```
+
+                `--no-distribution` means: no extra Linux system like Ubuntu. Docker brings its own.
+
+                Now **restart Windows**, even if nobody asks you to. Then open a terminal again (a normal one is enough) and check:
+
+                ```
+                wsl --version
+                ```
+
+                *You should see* a list of versions, and in the first line something like `WSL version: 3.0.5.0`. Docker needs 2.1.5 or newer.
+
+                ## Step 4. Docker Desktop
+
+                Docker has two versions for Windows. To see which one is yours, open **Settings → System → About** in Windows, and look at *System type*:
+
+                | System type | Your version |
+                |---|---|
+                | x64-based processor: Intel or AMD, so most computers | **x86_64** |
+                | ARM-based processor: Snapdragon | **Arm** |
+
+                Download it from [docs.docker.com](https://docs.docker.com/desktop/setup/install/windows-install/), and keep the default options in the installer. If it asks which *backend* you want, choose **WSL 2**. Then open Docker Desktop from the Start menu. It shows its agreement (it's free for learning and personal use). You don't need an account, so you can skip the sign-in.
+
+                Wait until the bottom left corner says *Engine running*. Now let it prove that it works. Open a **new** terminal, because the old one doesn't know Docker yet:
+
+                ```
+                docker run --rm hello-world
+                ```
+
+                *You should see* a short text that starts with `Hello from Docker!`.
+
+                **How to read it:** Docker downloaded a tiny package (an **image**), started it as a **container**, showed its message, and deleted the container again (`--rm`). In task 1.2 you'll do the same with a whole database.
+
+                ## Step 5. DBeaver
+
+                Get **DBeaver Community** from [dbeaver.io/download](https://dbeaver.io/download/): the *EXE* for Windows, or the version in the Microsoft Store. Keep the default options.
+
+                ## Step 6. Run the checks
+
+                Press **Run checks** again. Is there still a red cross? The line under it says what to do. If a program showed you an error, paste it into **Help** in the sidebar.
+
+                ## Plan B: Docker doesn't work on this computer
+
+                On some computers WSL won't install: old Windows versions, preview updates, company laptops. Don't let that stop you. Install **PostgreSQL for Windows** instead of steps 3 and 4. It's the same database, without Docker, and every task until Level 6 works with it. You can add Docker later.
+
+                1. Download the installer from [postgresql.org/download/windows](https://www.postgresql.org/download/windows/) (version 16 or newer).
                 2. Keep the default components and port 5432. Choose a strong password for the `postgres` user and **write it down**.
                 3. You can skip *Stack Builder* at the end.
             """),
             "objectives": [
-                "Install **WSL 2**: open PowerShell *as administrator*, run `wsl --install`, then restart Windows.",
-                "Install **Docker Desktop** from docs.docker.com/desktop/setup/install/windows-install. Start it and wait until it says *Engine running*.",
-                "*Plan B, only if WSL or Docker won't work:* install **PostgreSQL for Windows** instead (see above).",
-                "Install **DBeaver Community** from dbeaver.io/download (keep the default options).",
-                "Press **Run checks**.",
+                "**Step 2:** Git and VS Code are installed, and the terminal finds them.",
+                "**Steps 3–4:** WSL 2 and Docker Desktop are installed, and Docker says *Engine running*. (Or Plan B: PostgreSQL for Windows is running.)",
+                "**Step 5:** DBeaver Community is installed.",
             ],
             "check": checks.laptop_setup,
-            "hints": [
-                {"cost": 1, "text": "Docker says WSL 2 is missing or too old: open PowerShell as administrator, run `wsl --update`, restart Windows, then start Docker Desktop again. `wsl --install` fails with an error like `0xc1900401`? That's Windows, not you. Use Plan B and come back to Docker later."},
-                {"cost": 1, "text": "Docker is installed but the engine isn't running: open Docker Desktop from the Start menu and wait until the status in the bottom-left corner turns green. The check talks to the engine, not to the app window."},
-                {"cost": 1, "text": "DBeaver is installed but not found: the check looks in the normal install folders. Reinstall with the default options, or add DBeaver's folder to your PATH."},
-            ],
+            "hints": [],
             "codex": {"title": "Your toolbox", "text": md("""
                 - **Docker**: runs software in containers that you can delete and rebuild in seconds. (No Docker yet? A normal PostgreSQL install works until Level 6.)
                 - **DBeaver**: a SQL client. Connect to databases, look at tables, run queries.

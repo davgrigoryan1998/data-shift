@@ -1,7 +1,13 @@
 """Shared test helpers: a fake source database in DuckDB, and patches that point the checks at it."""
 from __future__ import annotations
 
+import os
+import re
 import shutil
+import socket
+import subprocess
+import sys
+import time
 from pathlib import Path
 
 import duckdb
@@ -11,10 +17,21 @@ from datashift.paths import ROOT
 REPO = Path(__file__).resolve().parent.parent
 
 
+def remove(path: Path) -> None:
+    """Delete a file or folder in a temporary place. Git makes its files read-only, and Windows won't delete those."""
+    def writable(func, name, _exc):
+        os.chmod(name, 0o700)
+        func(name)
+    if path.is_dir():
+        shutil.rmtree(path, **{"onexc" if sys.version_info >= (3, 12) else "onerror": writable})
+    else:
+        path.unlink()
+
+
 def fresh_root(*dirs: str) -> Path:
     """Empty the temporary project folder (keeping nothing), copy the partner feed in, and create folders."""
     for p in ROOT.iterdir():
-        shutil.rmtree(p) if p.is_dir() else p.unlink()
+        remove(p)
     shutil.copytree(REPO / "inbox", ROOT / "inbox")
     for d in dirs:
         (ROOT / d).mkdir(parents=True, exist_ok=True)
@@ -87,3 +104,108 @@ def run_in_root(con, sql: str) -> None:
         con.execute(sql)
     finally:
         os.chdir(cwd)
+
+
+def blocks(mid: str, lang: str = "", phase: int = 0) -> list[str]:
+    """The code blocks of a task's guide (or of step 1, 2, 3… of an incident) in one language ("" = terminal commands),
+    without the indentation of a list."""
+    from datashift.content import MISSIONS
+    text = MISSIONS[mid]["phases"][phase - 1]["text"] if phase else MISSIONS[mid]["body"]
+    found = re.findall(r"^( *)```(\w*)\n(.*?)^ *```", text, re.S | re.M)
+    return [re.sub(f"^{pad}", "", code, flags=re.M) for pad, kind, code in found if kind == lang]
+
+
+GAMES = ["Champions League", "La Liga", "Roland Garros", "NBA Finals", "Lucky Sevens", "Viking Reels", "Blackjack Pro", "Serie A",
+         "US Open", "Euro Cup", "Pirate Bay", "Fruit Party", "Mega Wheel", "Speed Roulette", "Bundesliga", "Copa America"]
+MAKE_TRANSACTION = '''
+def make_transaction(transaction_id, players, now):
+    player = random.choice(players)
+    kind = random.choices(["deposit", "withdrawal", "bonus"], weights=[60, 30, 10])[0]
+    return (transaction_id, player[0], round(random.uniform(5, 500), 2), kind, player[5] + (now - player[5]) * random.random())
+'''
+
+
+def generator(task: str) -> str:
+    """generator/generate.py as the guides build it, after task 1.3, 1.5 or 1.B, with the player's own parts filled in."""
+    def put(code: str, old: str, new: str) -> str:
+        assert code.count(old) == 1, f"{old!r} is there {code.count(old)} times"
+        return code.replace(old, new)
+
+    *pieces, old_main = blocks("1.3", "python")
+    if task == "1.3":
+        return "\n\n".join([*pieces, old_main])
+    tables, games, make_bet, main = blocks("1.5", "python")
+    last = '    (4, "Royal Roulette", "roulette", 0.50),\n'
+    kinds = ["football", "tennis", "slots", "roulette"]
+    games = put(games, last, last + "".join(f'    ({i}, "{name}", "{kinds[i % 4]}", 0.50),\n' for i, name in enumerate(GAMES, 5)))
+    tail = old_main[old_main.index("if __name__"):]
+    code = "\n\n".join([*pieces, tables, games, make_bet, MAKE_TRANSACTION, main, tail])
+    if task == "1.5":
+        return code
+    options, seeds, clock = blocks("1.B", "python")
+    code = put(code, "def main():\n    now = datetime.now(timezone.utc)\n", "def main():\n" + options + seeds + clock)
+    code = put(code, "def make_players(n):\n    now = datetime.now(timezone.utc)\n", "def make_players(n, now):\n")
+    code = put(code, "make_players(1000)", "make_players(args.players, now)")
+    return "import argparse\n" + put(code, "100_001", "args.bets + 1")
+
+
+def failed(rep) -> list[tuple]:
+    return [(c["label"], c["detail"]) for c in rep.items if not c["ok"]]
+
+
+DBT_EXE = os.environ.get("DATASHIFT_DBT") or shutil.which("dbt")
+
+
+class DbtProject:
+    """For test classes that work in the temporary project's dbt folder with real dbt, like a player does."""
+
+    def write(self, rel: str, text: str) -> None:
+        p = ROOT / "dbt" / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text, encoding="utf-8")
+
+    def dbt(self, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run([DBT_EXE, *args, "--no-use-colors"], cwd=ROOT / "dbt", capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", timeout=300)
+
+    def build(self) -> subprocess.CompletedProcess:
+        out = self.dbt("build")
+        self.assertEqual(out.returncode, 0, out.stdout[-3000:])
+        return out
+
+    def passes(self, rep) -> None:
+        self.assertEqual(failed(rep), [])
+        self.assertTrue(rep.passed)
+
+    def ask(self, sql: str) -> list[tuple]:
+        """A query at the prompt of `duckdb -readonly data/warehouse.duckdb`."""
+        with duckdb.connect(str(ROOT / "data" / "warehouse.duckdb"), read_only=True) as con:
+            return con.execute(sql).fetchall()
+
+    def shows(self, sample: str, out: subprocess.CompletedProcess) -> None:
+        """dbt really prints the lines that the guide shows (apart from the order, the dots and the seconds)."""
+        printed = [re.sub(r"^[\d:]+ +", "", line).strip() for line in out.stdout.splitlines()]
+        for line in sample.strip().splitlines():
+            want = re.sub(r"^\d+ of \d+ ", "", line.strip()).split(" ...")[0].split("...")[0].split(" …")[0].strip()
+            self.assertTrue(any(want in got for got in printed), f"{want!r} isn't in dbt's output:\n" + "\n".join(printed[-30:]))
+
+
+def start_postgres(cls) -> None:
+    """A throwaway Postgres for one test class: its own name, a free port, no volume. Settings go to the test's .env."""
+    from datashift.checks import base
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    (ROOT / ".env").write_text(f"POSTGRES_USER=test\nPOSTGRES_PASSWORD=test-only\nPOSTGRES_DB=test\nPOSTGRES_PORT={port}\n")
+    name = f"datashift-test-{os.getpid()}-{cls.__name__.lower()}"
+    subprocess.run(["docker", "run", "-d", "--rm", "--name", name, "--env-file", str(ROOT / ".env"),
+                    "-p", f"127.0.0.1:{port}:5432", "-p", f"[::1]:{port}:5432", "postgres:16"],
+                   check=True, capture_output=True, timeout=300)
+    cls.addClassCleanup(subprocess.run, ["docker", "stop", name], capture_output=True, timeout=60)
+    for _ in range(60):
+        try:
+            base.connect().close()
+            return
+        except base.DatabaseError:
+            time.sleep(0.5)
+    raise RuntimeError("The test database didn't start")

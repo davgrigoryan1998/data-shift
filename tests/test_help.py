@@ -1,0 +1,125 @@
+"""The Help page: its entries are well formed, and the errors that players really see find their entry.
+
+The error texts below are copied from the real programs. The matching is the same as in helpHit() in app.js.
+"""
+import json
+import re
+import unittest
+
+from tests.helpers import REPO
+from datashift.content import MISSIONS
+
+# What the program printed -> the start of the entry's title (without the backticks) that must come up.
+REAL_ERRORS = {
+    "DISM failed. No operation was performed.\nFailed to enable Windows component 'VirtualMachinePlatform' (exit code 3247440897)\nError code: Wsl/WSL_E_INSTALL_COMPONENT_FAILED":
+        "wsl --install fails",
+    "WSL2 is unable to start since virtualization is not enabled on this machine.\nPlease ensure the \"Virtual Machine Platform\" optional component is enabled and virtualization is turned on in your computer's firmware settings.\nEnable \"Virtual Machine Platform\" by running: wsl.exe --install --no-distribution":
+        "WSL or Docker says that virtualization",
+    "failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine; check if the path is correct and if the daemon is running: open //./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified.":
+        "Docker says failed to connect",
+    "Error response from daemon: failed to set up container networking: driver failed programming external connectivity on endpoint data-shift-db-1 (d5292ac7805e): Bind for 0.0.0.0:5432 failed: port is already allocated":
+        "port is already allocated when I start the database",
+    "Error response from daemon: failed to set up container networking: driver failed programming external connectivity on endpoint data-shift-airflow-1 (d5292ac7805e): Bind for 127.0.0.1:8080 failed: port is already allocated":
+        "port is already allocated when I start Airflow",
+    "duckdb : The term 'duckdb' is not recognized as the name of a cmdlet, function, script file, or operable program.\nAt line:1 char:1":
+        "duckdb is not recognized",
+    "docker : The term 'docker' is not recognized as the name of a cmdlet, function, script file, or operable program.":
+        "docker, git or python is not recognized",
+    'connection failed: connection to server at "127.0.0.1", port 5432 failed: FATAL:  password authentication failed for user "playline"':
+        "password authentication failed",
+    "psycopg.errors.ConnectionTimeout: connection timeout expired\nMultiple connection attempts failed. All failures were:\n- host: 'localhost', port: 5432, hostaddr: '::1': connection timeout expired":
+        "My script does nothing for minutes",
+    "Traceback (most recent call last):\n  File \"C:\\x\\generator\\generate.py\", line 4, in <module>\n    from faker import Faker\nModuleNotFoundError: No module named 'faker'":
+        "No module named 'faker'",
+    "    dbname=os.environ[\"POSTGRES_DB\"],\n  File \"<frozen os>\", line 717, in __getitem__\nKeyError: 'POSTGRES_DB'":
+        "KeyError: 'POSTGRES_DB'",
+    'psycopg.errors.UniqueViolation: duplicate key value violates unique constraint "players_username_key"\nDETAIL:  Key (username)=(anna) already exists.':
+        "duplicate key value",
+    "psycopg.errors.DependentObjectsStillExist: cannot drop table players because other objects depend on it\nDETAIL:  constraint bets_player_id_fkey on table bets depends on table players":
+        "cannot drop table players",
+    'SQL Error [42P01]: ERROR: relation "players" does not exist\n  Position: 15':
+        'relation "players" does not exist',
+    'SQL Error [42703]: ERROR: column "Malta" does not exist\n  Position: 46':
+        'SQL says column "Malta"',
+    'Binder Error: Referenced column "Malta" not found in FROM clause!\nCandidate bindings: "country"\n\nLINE 1: ... where country = "Malta"':
+        'SQL says column "Malta"',
+    '_duckdb.IOException: IO Error: Cannot open file "C:\\x\\data\\warehouse.duckdb": The process cannot access the file because it is being used by another process.\n\nFile is already open in \nC:\\Windows\\System32\\dllhost.exe (PID 28788)':
+        "The process cannot access the file",
+    'IO Error: Could not set lock on file "/opt/project/data/warehouse.duckdb": Conflicting lock is held in /usr/python/bin/python3.13 (PID 231).':
+        "The process cannot access the file",
+    'Catalog Error: Table with name bets does not exist!\nDid you mean "pg_settings"?\n\nLINE 1: select * from bets':
+        "Table with name … does not exist, but my script",
+    'IO Error: Cannot open database "C:\\x\\dbt\\data\\warehouse.duckdb" in read-only mode: database does not exist':
+        "Cannot open database",
+    "_duckdb.IOException: IO Error: Trying to read a database file with storage version number 1004, but we can only read storage versions between 64 and 69.\nThe database file was created with a newer version of DuckDB.":
+        "Trying to read a database file",
+    "Trying to read a database file with version number 64, but we can only read version 51.":   # an older DuckDB's words
+        "Trying to read a database file",
+    'IO Error: No files found that match the pattern "data/lake/bets/*/*.parquet"':
+        "DuckDB says No files found",
+    "Error: Invalid value for '--profiles-dir': Path 'C:\\Users\\x\\.dbt' does not exist.":
+        "dbt says Path '….dbt' does not exist",
+    "Encountered an error:\nKeyError: 'dbt_duckdb://macros\\\\columns.sql'":
+        "dbt stops with KeyError",
+    '  Runtime Error in model stg_bets (models\\staging\\stg_bets.sql)\n  Parser Error: syntax error at or near ";"':
+        'dbt says syntax error at or near ";"',
+    '  Catalog Error: Table with name "rawdata.players" does not exist because schema "rawdata" does not exist.\n  \n  LINE 9: from "warehouse"."rawdata"."players"':
+        "dbt says Table with name … does not exist because schema",
+    "Compilation Error\n  Model 'model.playline.dim_games' (models\\marts\\dim_games.sql) depends on a node named 'stg_game' which was not found":
+        "dbt says depends on a node named",
+    "    while scanning a block scalar\n    found a tab character that violates indentation\n      in \"<unicode string>\", line 7, column 1":
+        "dbt or Docker complains about a YAML file",
+    "failed to parse C:\\x\\docker-compose.yml: yaml: line 11: did not find expected key":
+        "dbt or Docker complains about a YAML file",
+    "validating C:\\x\\docker-compose.yml:  additional properties 'airflow' not allowed":
+        "dbt or Docker complains about a YAML file",
+    "[WARNING]: Nothing to do. Try checking your model configs and model specification args":
+        "dbt source freshness says Nothing to do",
+    "  Could not compute freshness for source _loads: no 'loaded_at_field' provided and duckdb adapter does not support metadata-based freshness checks.":
+        "dbt source freshness says Nothing to do",
+    'IO Error: Cannot open file "/opt/project/data/warehouse.duckdb": Permission denied':
+        "A task's log says Permission denied",
+    'IO Error: Unable to connect to Postgres at "host=db port=5432 dbname=playline user=playline connect_timeout=5": could not translate host name "db" to address: Name or service not known':
+        "A task's log says could not translate host name",
+    "AirflowException: Bash command failed. The command returned a non-zero exit code 1.":
+        "The log of a red task says only Bash command failed",
+    'Unable to connect to Postgres at "host=localhost port=5432 dbname=playline": connection to server at "localhost" (127.0.0.1), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?':
+        "A task's log says connection refused",
+    "fatal: not a git repository (or any of the parent directories): .git":
+        "fatal: not a git repository",
+    "warning: in the working copy of 'README.md', LF will be replaced by CRLF the next time Git touches it":
+        "Git warns LF will be replaced",
+}
+
+
+def entries() -> list[tuple[str, dict]]:
+    text = (REPO / "datashift/web/help.js").read_text(encoding="utf-8")
+    groups = json.loads(text[text.index("window.HELP_FAQ = ") + len("window.HELP_FAQ = "):].strip().rstrip(";"))
+    return [(g["group"], x) for g in groups for x in g["items"]]
+
+
+class HelpTest(unittest.TestCase):
+    def test_entries_are_well_formed(self):
+        titles = [x["q"] for _, x in entries()]
+        self.assertEqual(len(titles), len(set(titles)))
+        for _, x in entries():
+            with self.subTest(x["q"]):
+                self.assertEqual(x["q"].count("`") % 2, 0)
+                self.assertEqual(x["a"].count("`") % 2, 0)
+                self.assertEqual(x["a"].count("**") % 2, 0)
+                for e in x.get("e", []):
+                    re.compile(e)
+                for task in re.findall(r"\btask (\d\.\w)", x["a"]):
+                    self.assertIn(task, MISSIONS)
+
+    def test_real_errors_find_their_answer(self):
+        for error, title in REAL_ERRORS.items():
+            with self.subTest(error[:90]):
+                text = re.sub(r"\s+", " ", error).strip()
+                found = [x["q"].replace("`", "") for _, x in entries() if any(re.search(e, text, re.I) for e in x.get("e", []))]
+                self.assertTrue(any(q.startswith(title) for q in found), f"found: {found}")
+                self.assertLessEqual(len(found), 2, found)
+
+
+if __name__ == "__main__":
+    unittest.main()

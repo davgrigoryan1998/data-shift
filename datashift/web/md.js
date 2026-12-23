@@ -7,14 +7,21 @@
     return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
 
+  // A word with a dash stays in one piece, so a line never ends with the first dash of `--full`. Long paths may break.
+  function code(c) {
+    return "<code>" + esc(c).replace(/\S*-\S*/g, (w) => (w.length > 28 ? w : '<span class="nb">' + w + "</span>")) + "</code>";
+  }
+
   function inline(s) {
     const codes = [];
     s = s.replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return "\u0000" + (codes.length - 1) + "\u0000"; });
     s = esc(s);
     s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
     s = s.replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>");
-    s = s.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
-    s = s.replace(/\u0000(\d+)\u0000/g, (_, i) => "<code>" + esc(codes[+i]) + "</code>");
+    // [text](address), or an address on its own, without the full stop or comma after it
+    s = s.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)|https?:\/\/(?:(?!&quot;)[^\s<>*)])*(?!&quot;)[^\s<>*).,;:!?]/g, (all, text, url) =>
+      '<a href="' + (url || all) + '" target="_blank" rel="noopener">' + (text || all) + "</a>");
+    s = s.replace(/\u0000(\d+)\u0000/g, (_, i) => code(codes[+i]));
     return s;
   }
 

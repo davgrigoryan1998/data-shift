@@ -8,7 +8,7 @@ import json
 import sys
 
 from ..paths import ROOT
-from .base import DatabaseError, conn_params, connect, find_native_postgres, nothing_listening, port_open, read_env, run
+from .base import DatabaseError, answers, conn_params, connect, find_native_postgres, port_open, read_env, run
 from .level0 import _find_dbeaver
 
 
@@ -105,7 +105,7 @@ def diagnose() -> dict:
     # ---- the port and the login
     p = conn_params()
     local = p["host"] in ("localhost", "127.0.0.1", "::1")
-    listening = not nothing_listening(p) if local else port_open(p["host"], p["port"], 0.6)
+    listening = answers(p) if local else port_open(p["host"], p["port"], 0.6)
     items.append(_item(f"Something answers on port {p['port']}", listening, "yes" if listening else "nothing is listening",
                        "Start the database (see above). If you use another port, set POSTGRES_PORT in .env and in "
                        "docker-compose.yml (for example \"5433:5432\")."))
@@ -128,7 +128,7 @@ def diagnose() -> dict:
     # ---- tools and project files
     found = _find_dbeaver()
     items.append(_item("DBeaver", bool(found), found or "Not found",
-                       "Install DBeaver Community from dbeaver.io/download (or the Microsoft Store)."))
+                       "Install DBeaver Community from [dbeaver.io/download](https://dbeaver.io/download/) (or the Microsoft Store)."))
     code, _ = run(["git", "-C", str(ROOT), "check-ignore", "-q", ".env"])
     items.append(_item("Git ignores `.env`", code == 0, "yes" if code == 0 else "no",
                        "Open .gitignore and make sure it has a line that says exactly `.env`."))
@@ -147,15 +147,16 @@ def diagnose() -> dict:
                            "http://localhost:8080, scheduler healthy" if healthy else
                            ("Nothing answers on port 8080" if not up else "Airflow answers, but isn't healthy yet"),
                            "Run `docker compose up -d --build`, wait a minute, then read `docker compose logs airflow` if it still fails."))
-    wh = ROOT / "data" / "warehouse.duckdb"
-    if wh.exists():
+    if (ROOT / "data" / "warehouse.duckdb").exists():
+        from .sqlgrade import open_warehouse   # it knows who has the file open, and says it in plain words
+        fix = ""
         try:
-            import duckdb
-            duckdb.connect(str(wh), read_only=True).close()
-            items.append(_item("The warehouse file can be opened", True, "data/warehouse.duckdb"))
-        except Exception as exc:  # noqa: BLE001
-            items.append(_item("The warehouse file can be opened", False, str(exc).splitlines()[0][:160],
-                               "Another program has it open (DBeaver, a DuckDB shell or your script). Close it there."))
+            open_warehouse().close()
+        except ImportError:
+            fix = "DuckDB is missing. With the project's Python active, run `python -m pip install -r requirements.txt`."
+        except RuntimeError as exc:
+            fix = str(exc)
+        items.append(_item("The warehouse file can be opened", not fix, "data/warehouse.duckdb", fix))
 
     problems = [i for i in items if i["ok"] is False]
     return {"items": items, "problems": len(problems),

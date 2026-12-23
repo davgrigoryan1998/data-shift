@@ -2,16 +2,15 @@
 from __future__ import annotations
 
 import os
-import shutil
 import sys
 from pathlib import Path
 
-from .base import Report, find_native_postgres, port_open, read_env, run
+from .base import Report, find_native_postgres, find_program, port_open, read_env, run
 
 
 def _find_dbeaver() -> str | None:
     for name in ("dbeaver", "dbeaver-ce"):
-        found = shutil.which(name)
+        found = find_program(name)
         if found:
             return found
     candidates: list[Path] = []
@@ -38,8 +37,7 @@ def _find_dbeaver() -> str | None:
     return None
 
 
-PLAN_B = ("If Docker can't run on this computer, install PostgreSQL for Windows instead "
-          "(postgresql.org/download/windows). See the task description.")
+PLAN_B = "If Docker can't run on this computer, use **Plan B** at the end of the description."
 
 
 def _docker() -> dict:
@@ -77,12 +75,12 @@ def _database_engine(rep: Report) -> None:
         return
 
     if d["state"] == "missing":
-        rep.fail("Docker installed", "Install Docker Desktop: docs.docker.com/desktop/setup/install/windows-install. " + PLAN_B)
+        rep.fail("Docker installed", "Install WSL 2, then Docker Desktop (steps 3 and 4). " + PLAN_B)
         return
     rep.check("Docker installed", True, d["version"])
     if d["state"] == "stopped":
         rep.fail("Docker engine running",
-                 "Docker is installed but the engine isn't answering. Start Docker Desktop and wait for 'Engine running'. " + PLAN_B)
+                 "Docker is installed but the engine isn't answering. Open Docker Desktop and wait until it says *Engine running*. " + PLAN_B)
     else:
         rep.fail("Docker Compose", "Docker Compose v2 comes with Docker Desktop. Update Docker Desktop.")
 
@@ -93,14 +91,14 @@ def laptop_setup(ctx) -> Report:
     rep.check("Python 3.10 or newer", v >= (3, 10), f"Found Python {v.major}.{v.minor}.{v.micro}")
 
     code, out = run(["git", "--version"])
-    rep.check("Git", code == 0, out if code == 0 else "Install Git from git-scm.com")
+    rep.check("Git", code == 0, out if code == 0 else "Install it from [git-scm.com](https://git-scm.com/install/windows) (step 2)")
 
     code, out = run(["code", "--version"])
     rep.check("VS Code", code == 0, f"version {out}" if code == 0 else
-              "Install VS Code, and tick 'Add to PATH' during setup")
+              "Install it from [code.visualstudio.com](https://code.visualstudio.com/download), and keep *Add to PATH* ticked (step 2)")
 
     _database_engine(rep)
 
     found = _find_dbeaver()
-    rep.check("DBeaver", bool(found), found or "Install DBeaver Community from dbeaver.io/download with the default options")
+    rep.check("DBeaver", bool(found), found or "Install DBeaver Community from [dbeaver.io/download](https://dbeaver.io/download/) with the default options (step 5)")
     return rep

@@ -5,6 +5,7 @@ import re
 import socket
 import time
 import unittest
+from unittest import mock
 
 from tests import helpers
 from datashift import game
@@ -95,6 +96,20 @@ class StoppedDatabaseTest(unittest.TestCase):
         self.assertLess(time.monotonic() - start, 4)
         self.assertIn("docker compose up -d", str(caught.exception))
         self.assertEqual(game.company_stats(), {"online": False})
+
+    def test_a_database_on_one_address_only_is_found_at_once(self):
+        """`127.0.0.1:5432:5432` in docker-compose.yml is a good idea, and it must not make every check wait."""
+        helpers.fresh_root()
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            s.listen()
+            port = s.getsockname()[1]
+            (ROOT / ".env").write_text(f"POSTGRES_USER=x\nPOSTGRES_PASSWORD=x\nPOSTGRES_DB=x\nPOSTGRES_PORT={port}\n")
+            start = time.monotonic()
+            with mock.patch("psycopg.connect") as connect:
+                base.connect()
+        self.assertLess(time.monotonic() - start, 2)
+        self.assertEqual((connect.call_args.kwargs["host"], connect.call_args.kwargs["hostaddr"]), ("localhost", "127.0.0.1"))
 
     def test_the_guide_sets_a_connection_timeout(self):
         blocks = re.findall(r"```python\n(.*?)```", MISSIONS["1.3"]["body"], re.S)

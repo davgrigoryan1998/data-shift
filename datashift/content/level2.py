@@ -120,37 +120,140 @@ LEVEL = {
                 ("lena", "Let's write that export. Give Priya the same bets in two formats, CSV and Parquet, and then we compare them."),
             ],
             "body": md("""
-                You'll use two real tools that come with this game (they're in `requirements.txt`):
+                You'll write a script that copies all your bets out of Postgres into two files: a CSV and a Parquet file. The data is the same, only the format is different.
 
-                - **DuckDB**: a small analytics database that runs inside Python. No server, no setup. It can read straight from Postgres and write Parquet with one SQL statement.
-                - **pyarrow**: the standard Python library for Parquet and Arrow tables.
+                This is where you meet **DuckDB**, a small analytics database that runs inside Python. No server, no setup. It can read straight from Postgres and write files with one SQL statement. The game already installed it, and you'll use it in almost every task from now on. So this guide goes step by step.
 
-                Use either one, or both. If you run your scripts with your own virtual environment, install them there: `python -m pip install duckdb pyarrow`
+                ## What you're building
 
-                **The CSV rules**
+                | file | rules |
+                |---|---|
+                | `data/lake/raw/bets.csv` | a header with the nine bet columns, times **with a time zone** (like `2026-11-03T18:42:10+00`), and an empty value for NULL |
+                | `data/lake/raw/bets.parquet` | the same nine columns with **real types**: whole numbers for ids, decimal(10,2) for money, times with a time zone |
 
-                - A header row with the nine bet columns, commas between values, UTF-8.
-                - Timestamps in ISO 8601 **with a time zone**, for example `2026-11-03T18:42:10+00:00`.
-                - NULL is an empty value (so only open bets have an empty `settled_at`).
+                ## Step 1. Connect DuckDB to your database
 
-                **The Parquet rules**
+                In VS Code, create the folder `pipelines` next to `generator` and, inside it, the file `export_bets.py`. Start with this:
 
-                - The same nine columns, with real types: integers for ids, **decimal(10,2)** for money (never float), and **timestamps with a time zone** (UTC).
+                ```python
+                import os
 
-                ## Steps
+                import duckdb                   # a small analytics database that runs inside Python
+                from dotenv import load_dotenv  # reads your .env file
 
-                1. Create `pipelines/export_bets.py`. Load `.env` and open a DuckDB connection, the same way your generator opens Postgres. Set the time zone to UTC.
-                2. Attach your Postgres database to DuckDB (hint 1 shows how), and check that `SELECT count(*)` finds all your bets.
-                3. Write the CSV with `COPY … TO 'data/lake/raw/bets.csv'`. Open it in VS Code: is there a header? Do the times end with `+00` or `+00:00`?
-                4. Write the Parquet file with `COPY … TO 'data/lake/raw/bets.parquet' (FORMAT parquet)`, and print its schema (see the criteria below).
-                5. Compare the sizes. In the VS Code terminal, in the project folder, run `Get-ChildItem data\\lake\\raw`. The `Length` column is the size in bytes. Then answer the questions in the **Questions** card, just above **Run checks**.
+                load_dotenv()
+
+
+                def connect(path=":memory:"):
+                    os.environ["PGPASSWORD"] = os.environ["POSTGRES_PASSWORD"]
+                    con = duckdb.connect(path)                       # ":memory:" = no file, DuckDB is only a tool here
+                    con.execute("SET TimeZone = 'UTC'")
+                    con.execute("INSTALL postgres; LOAD postgres;")  # the add-on that reads Postgres (downloaded once)
+                    address = (f"host=localhost port={os.getenv('POSTGRES_PORT', '5432')} "
+                               f"dbname={os.environ['POSTGRES_DB']} user={os.environ['POSTGRES_USER']} connect_timeout=5")
+                    con.execute(f"ATTACH '{address}' AS pg (TYPE postgres, READ_ONLY)")
+                    return con
+                ```
+
+                Three things to notice:
+
+                - **`ATTACH … AS pg`** plugs your Postgres into DuckDB. From now on, `pg.public.bets` is your real `bets` table. `READ_ONLY` means this script can't change Sam's database, even by mistake.
+                - **`PGPASSWORD`** is where Postgres tools look for a password. Why not put it in `address`? When DuckDB can't connect, it prints the whole address in the error message. A password in there would end up on your screen and in log files.
+                - **`SET TimeZone = 'UTC'`**: without it, DuckDB writes times in your laptop's time zone.
+
+                ## Step 2. Check that it finds your bets
+
+                Add this at the end of the file:
+
+                ```python
+                def main():
+                    con = connect()
+                    bets = con.execute("SELECT count(*) FROM pg.public.bets").fetchone()[0]
+                    print(f"Found {bets:,} bets in Postgres")
+
+
+                if __name__ == "__main__":
+                    main()
+                ```
+
+                Run it in the VS Code terminal, in the project folder, with `(.venv)` at the start of the line:
+
+                ```
+                python pipelines/export_bets.py
+                ```
+
+                *You should see:* `Found 100,000 bets in Postgres`, or however many you made in task 1.5. The first run takes a little longer, because DuckDB downloads its Postgres add-on.
+
+                *Do you see `Connection refused`?* The database is stopped. Open Docker Desktop, run `docker compose up -d` in the terminal and try again.
+
+                ## Step 3. Write the two files
+
+                In DuckDB, `COPY (a query) TO 'a file' (options)` runs the query and saves the result. Add these lines at the end of `main()`, inside the function:
+
+                ```python
+                    os.makedirs("data/lake/raw", exist_ok=True)      # creates the folders if they don't exist
+                    con.execute('''
+                        COPY (SELECT * FROM pg.public.bets ORDER BY bet_id)
+                        TO 'data/lake/raw/bets.csv' (HEADER, TIMESTAMPFORMAT '%Y-%m-%dT%H:%M:%S%z')
+                    ''')
+                    con.execute('''
+                        COPY (SELECT * FROM pg.public.bets ORDER BY bet_id)
+                        TO 'data/lake/raw/bets.parquet' (FORMAT parquet)
+                    ''')
+                    print("Wrote data/lake/raw/bets.csv and bets.parquet")
+                ```
+
+                The CSV needs a `TIMESTAMPFORMAT`, because a CSV is only text and somebody has to decide what a time looks like. `%z` at the end adds the time zone. Parquet doesn't need any of this: it has a real type for times.
+
+                Run the script again, with the same command as in step 2.
+
+                ## Step 4. Look inside both files
+
+                **The CSV:** open `data/lake/raw/bets.csv` in VS Code. The first lines should look like this (your values are different):
+
+                ```
+                bet_id,player_id,game_id,stake,payout,status,placed_at,settled_at,updated_at
+                1,417,3,4.50,0.00,lost,2026-03-14T19:22:05+00,2026-03-14T21:02:05+00,2026-03-14T21:02:05+00
+                ```
+
+                `+00` at the end of a time means UTC. An open bet has nothing between the two commas of `settled_at`: that's how a CSV says NULL.
+
+                **The Parquet file:** it isn't text, so VS Code can't show it. Print its schema (the column names and types) in the terminal instead:
+
+                ```
+                python -c "import pyarrow.parquet as pq; print(pq.read_schema('data/lake/raw/bets.parquet'))"
+                ```
+
+                *You should see* one line per column, like these:
+
+                ```
+                bet_id: int32
+                stake: decimal128(10, 2)
+                placed_at: timestamp[us, tz=UTC]
+                ```
+
+                Read them as: a whole number, money with exactly 2 decimals, and a time that knows it's in UTC.
+
+                ## Step 5. Compare the sizes
+
+                In the same terminal:
+
+                ```
+                Get-ChildItem data\\lake\\raw
+                ```
+
+                The `Length` column is the size of each file in bytes. Divide the bigger number by the smaller one, then answer the three questions in the **Questions** card, just above **Run checks**.
+
+                ## Step 6. Run the checks
+
+                Press **Run checks**. The game reads both files and compares them with your database.
+
+                **Good to know:** `data/` is in `.gitignore`, so Git doesn't save these files. Only the code that makes them belongs in Git.
             """),
             "objectives": [
-                "Write `pipelines/export_bets.py`. It reads **all bets** from Postgres (settings from `.env`, as always) and writes `data/lake/raw/bets.csv` and `data/lake/raw/bets.parquet`. The script creates the folders if they don't exist.",
-                "Open the CSV in VS Code and look at the first lines. Does it follow the rules?",
-                "Look at the Parquet schema: `python -c \"import pyarrow.parquet as pq; print(pq.read_schema('data/lake/raw/bets.parquet'))\"`",
-                "Answer the questions in the game: how much smaller is your Parquet file, and why?",
-                "`data/` is in `.gitignore`. Data files don't belong in Git, only the code that makes them.",
+                "**Steps 1–3:** `pipelines/export_bets.py` reads **all bets** from Postgres (settings from `.env`, no password in the code) and writes `bets.csv` and `bets.parquet` in `data/lake/raw/`.",
+                "**Step 4:** the CSV has a header and times with a time zone. The Parquet file has real types.",
+                "**Step 5:** you've compared the sizes and answered the questions.",
             ],
             "check": checks.export_files,
             "questions": [
@@ -176,11 +279,6 @@ LEVEL = {
                  "explain": "Parquet stores the schema with the data: decimal(10,2), timestamp with time zone. A CSV is only text, and every tool that reads it guesses the types again, sometimes wrongly (think of dates like 03/04).",
                  "nudge": "You printed the Parquet schema in step 4. Does a CSV have anything like that?"},
             ],
-            "hints": [
-                {"cost": 1, "text": "DuckDB can read your Postgres tables directly:\n\n```python\nimport os\nimport duckdb\nfrom dotenv import load_dotenv\n\nload_dotenv()\ncon = duckdb.connect()\ncon.execute(\"SET TimeZone = 'UTC'\")\ncon.execute(\"INSTALL postgres; LOAD postgres;\")\ndsn = (f\"host=localhost port={os.getenv('POSTGRES_PORT', '5432')} dbname={os.environ['POSTGRES_DB']} \"\n       f\"user={os.environ['POSTGRES_USER']} password={os.environ['POSTGRES_PASSWORD']}\")\ncon.execute(f\"ATTACH '{dsn}' AS pg (TYPE postgres, READ_ONLY)\")\nprint(con.sql(\"SELECT count(*) FROM pg.public.bets\"))\n```"},
-                {"cost": 1, "text": "DuckDB writes files with `COPY`:\n\n```sql\nCOPY (SELECT * FROM pg.public.bets ORDER BY bet_id)\n  TO 'data/lake/raw/bets.parquet' (FORMAT parquet);\nCOPY (SELECT * FROM pg.public.bets ORDER BY bet_id)\n  TO 'data/lake/raw/bets.csv' (HEADER, TIMESTAMPFORMAT '%Y-%m-%dT%H:%M:%S%z');\n```\n\nSet `TimeZone` to UTC first, or the times are written in your laptop's time zone."},
-                {"cost": 2, "text": "With psycopg + pyarrow instead, give pyarrow the types yourself:\n\n```python\nimport pyarrow as pa, pyarrow.parquet as pq\nschema = pa.schema([\n    (\"bet_id\", pa.int64()), (\"player_id\", pa.int64()), (\"game_id\", pa.int64()),\n    (\"stake\", pa.decimal128(10, 2)), (\"payout\", pa.decimal128(10, 2)), (\"status\", pa.string()),\n    (\"placed_at\", pa.timestamp(\"us\", tz=\"UTC\")), (\"settled_at\", pa.timestamp(\"us\", tz=\"UTC\")),\n    (\"updated_at\", pa.timestamp(\"us\", tz=\"UTC\")),\n])\ntable = pa.Table.from_pylist([dict(zip(schema.names, r)) for r in rows], schema=schema)\npq.write_table(table, \"data/lake/raw/bets.parquet\")\n```\n\nFor the CSV, Python's `csv` module and `value.isoformat()` do the job."},
-            ],
             "codex": {"title": "Exporting data safely", "text": md("""
                 Read from the source **once** and give people files, so their questions never slow down the app.
 
@@ -203,7 +301,7 @@ LEVEL = {
                 ("lena", "Then let's partition. One folder per month. And think ahead: in a year, this table will be ten times bigger."),
             ],
             "body": md("""
-                Write the bets again, this time as a partitioned dataset:
+                You'll write the same bets again, but this time split into one folder per month:
 
                 ```
                 data/lake/bets/
@@ -212,37 +310,134 @@ LEVEL = {
                 └── …
                 ```
 
-                **Rules**
+                A question about November then opens one small file, not the whole year.
 
-                - Folder names are Hive-style: `placed_month=YYYY-MM`, the month of `placed_at` **in UTC**.
+                **The rules**
+
+                - A folder is called `placed_month=YYYY-MM`: the month of `placed_at`, **in UTC**.
                 - Every bet is in exactly one folder, and it's the right one.
                 - One file (or a few) per month, not thousands.
-                - The columns inside the files stay the same as in task 2.2. Most tools leave the partition column out of the files, because the folder name already holds it. That's fine.
 
-                **Two good ways to do it**
+                ## Step 1. Install DuckDB's own terminal
 
-                - DuckDB: `COPY (…) TO 'data/lake/bets' (FORMAT parquet, PARTITION_BY (placed_month))`
-                - pyarrow: `pq.write_to_dataset(table, 'data/lake/bets', partition_cols=['placed_month'])`
+                Until now DuckDB ran inside your Python script. It also has a small terminal app, where you type SQL and see the answer at once. It's the easiest way to look into your files, and you'll use it in many tasks.
 
-                ## Steps
+                In the VS Code terminal, run:
 
-                1. Read the bets from your raw Parquet file (faster than Postgres, and it doesn't touch the app).
-                2. Add a column `placed_month` with the UTC month of `placed_at`, as text like `2026-10`.
-                3. Write the data partitioned by that column into `data/lake/bets`.
-                4. Open the folder in VS Code: one `placed_month=…` folder per month, each with a Parquet file inside?
-                5. Try the `EXPLAIN ANALYZE` from the criteria below, with and without the `WHERE`.
+                ```
+                winget install DuckDB.cli --source winget
+                ```
+
+                `winget` is the app installer that comes with Windows. *You should see* a line that says the package was successfully installed. Now **close VS Code completely and open it again**: a terminal only finds programs that were installed before it started.
+
+                Then, in the terminal, in the project folder:
+
+                ```
+                duckdb
+                ```
+
+                *You should see* a new prompt that ends with `D`. You're inside DuckDB now: it understands SQL, not PowerShell. End every query with `;` and press Enter. To leave, type `.quit`.
+
+                ## Step 2. Find the month of each bet
+
+                At the DuckDB prompt, run this. It reads your Parquet file from task 2.2, so it doesn't touch the app's database:
+
+                ```sql
+                SET TimeZone = 'UTC';
+                SELECT bet_id, placed_at, strftime(placed_at, '%Y-%m') AS placed_month
+                FROM read_parquet('data/lake/raw/bets.parquet')
+                LIMIT 5;
+                ```
+
+                `strftime` turns a time into text, and `'%Y-%m'` means year and month. *You should see* five bets with a month like `2026-03` next to each time.
+
+                *Do you see `No files found`?* DuckDB looks for `data/…` in the folder where you started it. Type `.quit`, go to the project folder and start `duckdb` again.
+
+                **Why `SET TimeZone`?** A bet at 00:30 on 1 November in Tallinn was placed at 22:30 on 31 October in UTC. Without this line, DuckDB uses your laptop's time zone, and bets on the edge of a month go into the wrong folder.
+
+                ## Step 3. Write the script
+
+                Create `pipelines/partition_bets.py`. One part is missing, and it's yours:
+
+                ```python
+                import duckdb
+
+                con = duckdb.connect()
+                con.execute("SET TimeZone = 'UTC'")
+                con.execute('''
+                    COPY (
+                        -- your query goes here
+                    )
+                    TO 'data/lake/bets' (FORMAT parquet, PARTITION_BY (placed_month), OVERWRITE)
+                ''')
+                print("Wrote data/lake/bets")
+                ```
+
+                Your query is almost the one from step 2, with two differences: the lake needs **every column** of the bet (plus `placed_month`), and **every bet**, not five.
+
+                What the options do:
+
+                - `PARTITION_BY (placed_month)` makes one folder for each value of that column.
+                - `OVERWRITE` deletes what's in `data/lake/bets` first. Without it, the second run stops with `Directory "data/lake/bets" is not empty!`
+
+                ## Step 4. Run it and look at the folders
+
+                In the VS Code terminal, in the project folder, with `(.venv)` at the start of the line (type `.quit` first if you're still inside DuckDB):
+
+                ```
+                python pipelines/partition_bets.py
+                ```
+
+                Then open `data/lake/bets` in VS Code's file list. *You should see* one `placed_month=…` folder for each month of your data, with a Parquet file in each one.
+
+                ## Step 5. See what you've won
+
+                Does DuckDB really open only one file? Ask it. `EXPLAIN ANALYZE` runs a query and then shows **how** it ran. Start `duckdb` again and count all bets:
+
+                ```sql
+                EXPLAIN ANALYZE
+                SELECT count(*)
+                FROM read_parquet('data/lake/bets/*/*.parquet', hive_partitioning = true);
+                ```
+
+                In the last box, find `Total Files Read`. It's the number of your month folders. Now the same question for one month only:
+
+                ```sql
+                EXPLAIN ANALYZE
+                SELECT count(*)
+                FROM read_parquet('data/lake/bets/*/*.parquet', hive_partitioning = true)
+                WHERE placed_month = '2026-10';
+                ```
+
+                Look at the same line again. This is **partition pruning**: DuckDB read the folder names, saw that only one can match, and never opened the others.
+
+                ## Step 6. Answer and check
+
+                Answer the two questions in the **Questions** card, then press **Run checks**. The game compares every month in your lake with the database.
             """),
             "objectives": [
-                "Write `pipelines/partition_bets.py`. It reads the bets (from Postgres, or from your `data/lake/raw/bets.parquet`) and writes the partitioned lake to `data/lake/bets/`.",
-                "Run it, and look at the folders in Explorer or VS Code.",
-                "See pruning with your own eyes. In DuckDB, run `EXPLAIN ANALYZE SELECT count(*) FROM read_parquet('data/lake/bets/*/*.parquet', hive_partitioning = true) WHERE placed_month = '2026-10';` and the same query without `WHERE`. How many files does each one read?",
-                "Press **Run checks**. The game compares every month in your lake with the database.",
+                "**Steps 2–4:** `pipelines/partition_bets.py` writes all bets to `data/lake/bets/`, with one `placed_month=YYYY-MM` folder per month (in UTC).",
+                "**Step 4:** running it twice works, and doesn't count any bet twice.",
+                "**Step 5:** you've compared how many files DuckDB reads with and without the `WHERE`, and answered the questions.",
             ],
             "check": checks.partitioned,
+            "questions": [
+                {"id": "pruned", "kind": "number", "unit": "files",
+                 "q": "In step 5, how many files did DuckDB read for **one month** (the query with the `WHERE`)?",
+                 "answer": 1, "placeholder": "a whole number",
+                 "explain": "Only the file of that month. The folder name already says which month is inside, so DuckDB can skip the rest without opening them. With ten years of bets it would still read just one.",
+                 "nudge": "Run the second query of step 5, and look for `Total Files Read` in the last box."},
+                {"id": "edge", "q": "A player in Tallinn (UTC+2) places a bet at **00:30 on 1 November 2026**, local time. In which folder does it belong?",
+                 "options": ["`placed_month=2026-11`, because it was November for the player",
+                             "`placed_month=2026-10`, because it was still 22:30 on 31 October in UTC",
+                             "In both folders",
+                             "In neither: bets near midnight are left out"],
+                 "answer": 1,
+                 "explain": "The lake uses UTC, one clock for everybody. If every laptop used its own time zone, the same bet would land in a different month depending on who runs the script.",
+                 "nudge": "Tallinn is two hours ahead of UTC. What time was it in UTC?"},
+            ],
             "hints": [
-                {"cost": 1, "text": "Bets on the edge of a month are in the wrong folder? Your month was calculated in your laptop's time zone. A bet at 00:30 on 1 November in Tallinn is still October in UTC. In DuckDB, run `SET TimeZone = 'UTC'` first. In Python, convert with `.astimezone(timezone.utc)`."},
-                {"cost": 1, "text": "DuckDB complains that the folder already exists? Look up the `OVERWRITE` and `OVERWRITE_OR_IGNORE` options of `COPY`. Think carefully about what each one does with the files from the last run. You'll need that soon…"},
-                {"cost": 2, "text": "A full DuckDB version:\n\n```sql\nSET TimeZone = 'UTC';\nCOPY (\n  SELECT *, strftime(placed_at, '%Y-%m') AS placed_month\n  FROM read_parquet('data/lake/raw/bets.parquet')\n) TO 'data/lake/bets' (FORMAT parquet, PARTITION_BY (placed_month), OVERWRITE);\n```"},
+                {"cost": 1, "text": "The query for step 3: take the one from step 2, write `*` where it says `bet_id, placed_at` (that means every column), and delete the `LIMIT` line. There's no `;` inside the brackets of `COPY ( … )`."},
             ],
             "codex": {"title": "Data lakes and partitions", "text": md("""
                 A **data lake** is a collection of files (usually Parquet) in object storage, queried in place.
@@ -295,31 +490,64 @@ LEVEL = {
                 | settled_bets | the number of settled bets |
                 | margin_pct | 100 × ggr ÷ the stakes of settled bets, rounded to 2 decimals |
 
-                Sorted by month, oldest first. The game runs your file in DuckDB from the project folder, answers the same question from Postgres, and compares. **The lake must agree with the source.**
+                Sorted by month, oldest first.
 
-                **Three ways to run DuckDB**
+                ## Step 1. Count what's in the lake
 
-                - **DuckDB CLI**: install it with `winget install DuckDB.cli`, open a terminal in the project folder, type `duckdb`, then `.read sql/2.4_lake_monthly.sql`
-                - **DBeaver**: New connection → DuckDB → path `:memory:`. Relative paths start from DBeaver's own folder, so run `SET file_search_path = 'C:/path/to/data-shift';` first (with your real path).
-                - **Python**: `python -c "import duckdb; print(duckdb.sql(open('sql/2.4_lake_monthly.sql').read()))"`
+                In the VS Code terminal, in the project folder, start `duckdb` (you installed it in task 2.3). Then run:
 
-                ## Steps
+                ```sql
+                SELECT count(*) AS bets
+                FROM read_parquet('data/lake/bets/*/*.parquet', hive_partitioning = true);
+                ```
 
-                1. Start small: `SELECT count(*) FROM read_parquet('data/lake/bets/*/*.parquet', hive_partitioning = true)`. Does it match your number of bets?
-                2. Add the settled-bets filter and `GROUP BY placed_month`, with `count(*)` first.
-                3. Add GGR, then the margin, then the rounding and the column names.
-                4. Save it in the file and run the checks.
+                The two `*` mean "every folder" and "every file in it". *You should see* the same number of bets as in your database. If not, run `pipelines/partition_bets.py` again first.
+
+                ## Step 2. One row per month
+
+                ```sql
+                SELECT placed_month, count(*) AS bets
+                FROM read_parquet('data/lake/bets/*/*.parquet', hive_partitioning = true)
+                GROUP BY placed_month
+                ORDER BY placed_month;
+                ```
+
+                *You should see* one row for each month folder. Look at `placed_month`: this column isn't inside the files. `hive_partitioning = true` makes it from the folder names.
+
+                ## Step 3. Turn it into Maya's report
+
+                Create the file `sql/2.4_lake_monthly.sql` in VS Code and paste the query from step 2. Then change it, one small step at a time:
+
+                1. Keep only settled bets, with a `WHERE` on `status`. Now `count(*)` is `settled_bets`.
+                2. Add `ggr`. It's the same calculation as in task 1.7.
+                3. Add `margin_pct`: how many percent of the stakes did Playline keep?
+                4. Round both to 2 decimals, and give the four columns the names from the table above.
+
+                After each change, save the file and run it at the DuckDB prompt:
+
+                ```
+                .read sql/2.4_lake_monthly.sql
+                ```
+
+                `.read` runs a file, as if you had typed what's in it. Press the **↑** key to get the last line back.
+
+                Does the result make sense? `margin_pct` should be between 0 and 100, and similar from month to month. If one month is very different, look for the reason before you send it to Maya.
+
+                ## Step 4. Run the checks
+
+                Press **Run checks**. The game runs your file, answers the same question from Postgres, and compares them. **The lake must agree with the source.**
+
+                **Do you prefer DBeaver?** It can run DuckDB too: New connection → DuckDB → path `:memory:`. DBeaver starts in its own folder, so first run `SET file_search_path = 'C:/path/to/data-shift';` with your real path.
             """),
             "objectives": [
-                "Read the lake with `read_parquet('data/lake/bets/*/*.parquet', hive_partitioning = true)`.",
-                "Save your query in `sql/2.4_lake_monthly.sql`, then press **Run checks**.",
-                "Bonus: time the same question on Postgres (in DBeaver) and on the lake (in DuckDB). Which one is faster on your laptop?",
+                "**Steps 1–2:** you've counted the bets in the lake, and there are as many as in your database.",
+                "**Step 3:** `sql/2.4_lake_monthly.sql` has one row per month with `month`, `ggr`, `settled_bets` and `margin_pct`. It reads the lake, not Postgres.",
+                "Bonus: type `.timer on` at the DuckDB prompt and run your file again. How long does it take on your laptop?",
             ],
             "sql": {"file": "sql/2.4_lake_monthly.sql", "columns": ["month", "ggr", "settled_bets", "margin_pct"]},
             "check": checks.lake_monthly,
             "hints": [
-                {"cost": 1, "text": "With `hive_partitioning = true`, the folder name becomes a column for free: you can select and group by `placed_month` directly."},
-                {"cost": 1, "text": "Filter first, then aggregate: `WHERE status IN ('won', 'lost')`. And `margin_pct = round(100 * sum(stake - payout) / sum(stake), 2)`."},
+                {"cost": 1, "text": "The margin is GGR divided by the stakes of the same settled bets, in percent: `round(100 * sum(stake - payout) / sum(stake), 2)`."},
             ],
             "codex": {"title": "Querying files with DuckDB", "text": md("""
                 `SELECT … FROM read_parquet('data/lake/bets/*/*.parquet', hive_partitioning = true)` queries files like a table. The partition folders become columns.
@@ -441,14 +669,45 @@ LEVEL = {
 
                 **Tools**: Python's `json` module (read the file line by line) plus pyarrow. Or DuckDB, which reads JSON Lines directly: `read_json('inbox/spinforge_rounds_2026-11-29.jsonl', union_by_name = true)` puts the fields from every version into one table.
 
-                ## Steps
+                ## Step 1. Look
 
-                1. **Look.** Open the file in VS Code and read the first lines. Then search for `"schema_version":2` and compare a line of each version, field by field.
-                2. **Count.** In DuckDB, read the file and answer: how many rows per `schema_version`? How many `round_id`s appear more than once? How many rows have `"test": true`?
-                3. **Answer the questions** in the **Questions** card (just above **Run checks**), before you write any cleaning code. They ask exactly what you just counted.
-                4. **Map both versions to one shape.** For each column of the clean table, decide where it comes from in version 1 and in version 2, and in which unit.
-                5. **Clean:** remove test rounds, keep one row per `round_id`, convert times to UTC and cents to euros.
-                6. **Write** `data/lake/provider_rounds.parquet`, then count its rows again. Do they match what you expected from step 2?
+                Open the file in VS Code and read the first lines. Then search for `"schema_version":2` and compare a line of each version, field by field.
+
+                ## Step 2. Count
+
+                In the VS Code terminal, in the project folder, start `duckdb` (from task 2.3). This counts the lines of each version:
+
+                ```sql
+                SELECT schema_version, count(*) AS lines
+                FROM read_json('inbox/spinforge_rounds_2026-11-29.jsonl', union_by_name = true)
+                GROUP BY schema_version;
+                ```
+
+                *You should see* two rows, one for each version. Now write two more queries yourself. How many `round_id`s appear more than once? How many lines have `"test": true`? (In SQL: `WHERE test`.)
+
+                Then answer the questions in the **Questions** card, just above **Run checks**. They ask exactly what you just counted, so do it before you write any cleaning code.
+
+                ## Step 3. Map both versions to one shape
+
+                For each column of the clean table, decide where it comes from in version 1 and in version 2, and in which unit.
+
+                ## Step 4. Clean
+
+                Write `pipelines/clean_feed.py`. It removes test rounds, keeps one row per `round_id`, converts times to UTC and cents to euros, and writes `data/lake/provider_rounds.parquet`. Run it in the VS Code terminal, in the project folder, with `(.venv)` at the start of the line:
+
+                ```
+                python pipelines/clean_feed.py
+                ```
+
+                ## Step 5. Compare with your target
+
+                Count the rows of the new file in `duckdb`:
+
+                ```sql
+                SELECT count(*) FROM read_parquet('data/lake/provider_rounds.parquet');
+                ```
+
+                Is it the number you answered in the last question? If not, look for the reason before you press **Run checks**.
             """),
             "objectives": [
                 "Explore first: open the file in VS Code (or DuckDB). How many formats are there? What changes between them, and when? Answer the questions in the game.",
@@ -591,10 +850,10 @@ LEVEL = {
             """),
             "phases": [
                 {"title": "Make the lake match the database",
-                 "text": "If your partition script ever ran twice, your lake may already count some bets twice. Change `pipelines/partition_bets.py` so it **replaces** a month's old files instead of adding new ones. Run it, then run the checks. The game compares every month with the database and remembers your files.",
+                 "text": "If your partition script ever ran twice, your lake may already count some bets twice. Make sure that `pipelines/partition_bets.py` **replaces** a month's old files and never adds to them. (If you used `OVERWRITE` in task 2.3, it already does.) Run it in the VS Code terminal, with `(.venv)` at the start of the line: `python pipelines/partition_bets.py`. Then run the checks. The game compares every month with the database and remembers your files.",
                  "check": checks.incident_match, "costs_heart": False},
                 {"title": "Run it twice",
-                 "text": "Run `pipelines/partition_bets.py` **again**, exactly like a nightly job would, then run the checks. Every bet must still be counted once.",
+                 "text": "Run `python pipelines/partition_bets.py` **again** in the same terminal, exactly like a nightly job would, then run the checks. Every bet must still be counted once.",
                  "check": checks.incident_rerun, "costs_heart": True},
                 {"title": "Backfill one month",
                  "text": md("""
@@ -608,11 +867,13 @@ LEVEL = {
                       AND bet_id % 25 = 0;
                     ```
 
-                    Now the lake is out of date for that month. Give your script a `--month` option, and rebuild **only** that month:
+                    Now two things are out of date for that month: your lake, and `data/lake/raw/bets.parquet`, which your script reads. So first export again, in the VS Code terminal: `python pipelines/export_bets.py`
+
+                    Then give `pipelines/partition_bets.py` a `--month` option (with `argparse`), and rebuild **only** that month:
 
                     `python pipelines/partition_bets.py --month {{month}}`
 
-                    Every other month's files must stay exactly as they are.
+                    Every other month's files must stay exactly as they are. Be careful with `OVERWRITE`: it empties the **whole** folder you write to.
                  """),
                  "check": checks.incident_backfill, "costs_heart": True},
                 {"title": "Post-incident review", "quiz": True,

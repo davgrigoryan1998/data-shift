@@ -1,5 +1,8 @@
 """Level 3 checks against a reference ingestion pipeline, with switches for the classic mistakes."""
 import json
+import struct
+import subprocess
+import sys
 import time
 import unittest
 
@@ -10,6 +13,51 @@ from datashift.checks import level3, sqlgrade
 from datashift.paths import ROOT
 
 WH = ROOT / "data" / "warehouse.duckdb"
+
+
+class WarehouseInUseTest(unittest.TestCase):
+    """DuckDB lets only one program write. When the checks can't open the file, they say who has it."""
+
+    def test_a_script_that_is_still_running(self):
+        helpers.fresh_root("data")
+        code = "import duckdb, sys; con = duckdb.connect(sys.argv[1]); print('open', flush=True); sys.stdin.read()"
+        with subprocess.Popen([sys.executable, "-c", code, str(WH)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                              text=True) as script:
+            self.assertEqual(script.stdout.readline().strip(), "open")
+            with self.assertRaisesRegex(RuntimeError, "One of your Python scripts is still working"):
+                sqlgrade.open_warehouse()
+            script.communicate()                     # its input ends, and so does the script
+        sqlgrade.open_warehouse().close()            # now the same call works
+
+    def test_every_program_that_the_game_uses(self):
+        windows = 'IO Error: Cannot open file "w.duckdb": It is being used by another process.\n\nFile is already open in \n%s (PID 4321)'
+        linux = 'IO Error: Could not set lock on file "w.duckdb": Conflicting lock is held in %s (PID 4321). See also https://duckdb.org'
+        for error, program, words in [
+            (windows, r"C:\Program Files\DBeaver\dbeaver.exe", "Disconnect"),
+            (windows, r"C:\Users\you\AppData\Local\Microsoft\WinGet\Links\duckdb.exe", ".quit"),
+            (windows, r"C:\Windows\System32\dllhost.exe", "Airflow"),
+            (windows, r"C:\Tools\something.exe", "another program"),
+            (linux, "/usr/bin/python3.13", "Python scripts"),
+        ]:
+            with self.subTest(program):
+                self.assertIn(words, sqlgrade._in_use(error % program))
+        self.assertIn("another program", sqlgrade._in_use("Cannot open file: it is being used by another process."))
+
+    def test_a_warehouse_from_a_newer_duckdb(self):
+        """Airflow's container has its own DuckDB, and it can be newer. Here only the number in the file's header is newer."""
+        helpers.fresh_root("data")
+        duckdb.connect(str(WH)).close()
+        raw = bytearray(WH.read_bytes())
+        self.assertEqual(raw[8:12], b"DUCK")
+        checksum, before = struct.unpack_from("<QQ", raw)
+        struct.pack_into("<I", raw, 12, struct.unpack_from("<I", raw, 12)[0] + 5)
+        after = struct.unpack_from("<Q", raw, 8)[0]
+        for part in (before, after):   # take the old value out of the header's checksum, and put the new one in
+            checksum ^= part * 0xBF58476D1CE4E5B9 % 2**64
+        struct.pack_into("<Q", raw, 0, checksum)
+        WH.write_bytes(raw)
+        with self.assertRaisesRegex(RuntimeError, "newer DuckDB .* pip install --upgrade duckdb"):
+            sqlgrade.open_warehouse()
 
 
 class Level3Test(unittest.TestCase):

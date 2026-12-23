@@ -1,0 +1,337 @@
+"""Levels 2 to 4 on a real Postgres, and what Levels 6 and 7 add to the load script: every script and query in the
+guides, run the way a player would run them, on the data that the Level 1 generator makes.
+
+What the guides leave to the player is filled in here, once with the classic mistake and once right.
+It starts throwaway Postgres containers, so it only runs when you ask for it: set DATASHIFT_DOCKER=1.
+The two classes don't need each other: run them side by side to save time.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import unittest
+
+import duckdb
+
+from tests import helpers
+from tests.helpers import REPO, blocks, failed
+from tests.test_level4 import COHORTS, MART
+from tests.test_level7 import VOLUME
+from datashift.checks import base, level2, level3, level4, level7
+from datashift.content import MISSIONS
+from datashift.paths import ROOT
+
+LAKE = "read_parquet('data/lake/bets/*/*.parquet', hive_partitioning = true)"
+UPSERT = '''    con.execute("BEGIN")
+    con.execute("DELETE FROM raw.bets WHERE bet_id IN (SELECT bet_id FROM changes)")
+    con.execute("INSERT INTO raw.bets SELECT * FROM changes")
+    con.execute("COMMIT")
+'''
+RECONCILE = '''
+import json, os
+def counts(table):
+    return {s: [n, float(p)] for s, n, p in con.execute(f"SELECT status, count(*), sum(payout) FROM {table} GROUP BY status").fetchall()}
+con = connect(WAREHOUSE)
+app, wh = counts("pg.public.bets"), counts("raw.bets")
+diffs = {s: [app.get(s), wh.get(s)] for s in app.keys() | wh.keys() if app.get(s) != wh.get(s)}
+os.makedirs("data/state", exist_ok=True)
+json.dump({"ok": not diffs, "differences": diffs}, open("data/state/reconcile.json", "w"))
+'''
+
+
+def run(*args: str, ok: bool = True, **env: str) -> str:
+    p = subprocess.run([sys.executable, *args], cwd=ROOT, capture_output=True, text=True, timeout=120,
+                       env={**os.environ, "PYTHONPATH": str(REPO), "PYTHONIOENCODING": "utf-8", **env})
+    if (p.returncode == 0) != ok:
+        raise AssertionError(f"{args} ended with {p.returncode}\n{p.stdout[-800:]}\n{p.stderr[-1500:]}")
+    return p.stdout + p.stderr
+
+
+def script(name: str, code: str) -> str:
+    (ROOT / "pipelines" / name).write_text(code, encoding="utf-8")
+    return f"pipelines/{name}"
+
+
+def shell(sql: str, file: str = ":memory:") -> list[tuple]:
+    """What the DuckDB terminal does in the project folder: `duckdb`, or `duckdb -readonly <file>`."""
+    here = os.getcwd()
+    os.chdir(ROOT)
+    con = duckdb.connect(file, read_only=file != ":memory:")
+    try:
+        con.execute("SET TimeZone = 'UTC'")
+        return con.execute(sql).fetchall()
+    finally:
+        con.close()
+        os.chdir(here)
+
+
+def warehouse(sql: str) -> list[tuple]:
+    return shell(sql, "data/warehouse.duckdb")
+
+
+def app(sql: str) -> list[tuple]:
+    with base.connect() as conn:
+        return conn.execute(sql).fetchall()
+
+
+class Guides(unittest.TestCase):
+    """A fresh project folder and a real Postgres, filled by the generator from Level 1 (as incident 1.B leaves it)."""
+
+    @classmethod
+    def setUpClass(cls):
+        helpers.fresh_root("generator", "pipelines", "sql")
+        helpers.start_postgres(cls)
+        (ROOT / "generator/generate.py").write_text(helpers.generator("1.B"), encoding="utf-8")
+        run("generator/generate.py", "--seed", "42", "--players", "5000", "--bets", "100000")
+
+    def passes(self, rep) -> None:
+        self.assertEqual(failed(rep), [])
+        self.assertTrue(rep.passed)
+
+
+@unittest.skipUnless(os.environ.get("DATASHIFT_DOCKER") == "1", "set DATASHIFT_DOCKER=1 to run it (it needs Docker)")
+class LakeTest(Guides):
+    def test_level_2(self):
+        # 2.2: the guide's three pieces, put where it says.
+        top, main, copies = blocks("2.2", "python")
+        export = top + main.replace('\n\n\nif __name__', "\n" + copies.rstrip() + '\n\n\nif __name__')
+        self.assertIn("Found 100,000 bets in Postgres", run(script("export_bets.py", export)))
+        self.passes(level2.export_files({}))
+        line = (ROOT / "data/lake/raw/bets.csv").read_text().splitlines()
+        self.assertEqual(line[0], blocks("2.2")[1].splitlines()[0])  # the header the guide shows
+        self.assertRegex(line[1], r"^1,\d+,\d+,[\d.]+,[\d.]+,\w+,\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00,")
+        schema = run("-c", re.search(r'python -c "(.*)"', "\n".join(blocks("2.2"))).group(1))
+        for shown in blocks("2.2")[3].strip().splitlines():
+            self.assertIn(shown, schema)
+        # A failed connection must not print the password.
+        out = run("pipelines/export_bets.py", ok=False, POSTGRES_PASSWORD="wrong-pw-42")
+        self.assertIn("password authentication failed", out)
+        self.assertNotIn("wrong-pw-42", out)
+
+        # 2.3: the query of step 2, then the script with the player's part filled in.
+        look, everything, one_month = blocks("2.3", "sql")
+        self.assertEqual(len(shell(look)), 5)
+        template = blocks("2.3", "python")[0]
+        query = ("SELECT *, strftime(placed_at, '%Y-%m') AS placed_month\n"
+                 "        FROM read_parquet('data/lake/raw/bets.parquet')")
+        self.assertIn("-- your query goes here", template)
+        good = template.replace("-- your query goes here", query)
+        with self.assertRaisesRegex(AssertionError, "is not empty!"):
+            for _ in range(2):
+                run(script("partition_bets.py", good.replace(", OVERWRITE", "")))
+        for _ in range(2):
+            run(script("partition_bets.py", good))
+        self.passes(level2.partitioned({}))
+        months = len(list((ROOT / "data/lake/bets").iterdir()))
+        self.assertIn(f"Total Files Read: {months}", shell(everything)[0][1])
+        self.assertIn("Total Files Read: 1 ", shell(one_month)[0][1])
+
+        # 2.4
+        count, per_month = blocks("2.4", "sql")
+        self.assertEqual(shell(count), [(100000,)])
+        self.assertEqual(len(shell(per_month)), months)
+        (ROOT / "sql/2.4_lake_monthly.sql").write_text(
+            "SELECT placed_month AS month, round(sum(stake - payout), 2) AS ggr, count(*) AS settled_bets, "
+            f"round(100 * sum(stake - payout) / sum(stake), 2) AS margin_pct FROM {LAKE} "
+            "WHERE status IN ('won', 'lost') GROUP BY placed_month ORDER BY placed_month;")
+        self.passes(level2.lake_monthly({}))
+
+        # 2.6: count the versions, clean the feed, and compare with the number the game asks for.
+        versions, rows = blocks("2.6", "sql")
+        self.assertEqual(len(shell(versions)), 2)
+        solution = re.search(r"```sql\n(.*?)```", MISSIONS["2.6"]["hints"][-1]["text"], re.S).group(1)
+        solution = re.sub("… AS stake,.*", "CAST(coalesce(CAST(bet.amount AS DECIMAL(10,2)), bet_cents / 100) AS DECIMAL(10,2)) AS stake,", solution)
+        solution = re.sub("… AS win,.*", "CAST(coalesce(CAST(win.amount AS DECIMAL(10,2)), win_cents / 100, 0) AS DECIMAL(10,2)) AS win,", solution)
+        run(script("clean_feed.py", f"import duckdb\nduckdb.execute('''{solution}''')\n"))
+        self.assertEqual(shell(rows), [(level2.feed_real_rounds(),)])
+        self.passes(level2.clean_feed({}))
+
+        # 2.B: run it, run it again, then Sam's fix and one month.
+        run("pipelines/partition_bets.py")
+        first = level2.incident_match({})
+        self.passes(first)
+        run("pipelines/partition_bets.py")
+        second = level2.incident_rerun({"mark": first.extra["mark"]})
+        self.passes(second)
+        mark = second.extra["mark"]
+        text = MISSIONS["2.B"]["phases"][2]["text"]
+        for key in ("month", "start", "end"):
+            text = text.replace("{{" + key + "}}", str(mark[key]))
+        import psycopg
+        with psycopg.connect(**base.conn_params()) as conn:
+            conn.execute(re.search(r"```sql\n(.*?)```", text, re.S).group(1))
+        one = good.replace("import duckdb\n", "import sys\nimport duckdb\nmonth = sys.argv[2]\n", 1).replace("con.execute('''", "con.execute(f'''")
+        one = one.replace("bets.parquet')", "bets.parquet')\n WHERE strftime(placed_at, '%Y-%m') = '{month}'").replace("*, strftime(placed_at, '%Y-%m') AS placed_month", "*")
+        one = one.replace("'data/lake/bets' (FORMAT parquet, PARTITION_BY (placed_month), OVERWRITE)", "'data/lake/bets/placed_month={month}/data_0.parquet' (FORMAT parquet)")
+        script("partition_bets.py", one)
+        run("pipelines/partition_bets.py", "--month", mark["month"])
+        self.assertFalse(level2.incident_backfill({"mark": mark}).passed)  # the export is still the old one
+        for command in re.findall(r"`python (pipelines/[^`]+)`", text):    # the guide's commands, in its order
+            run(*command.split())
+        self.passes(level2.incident_backfill({"mark": mark}))
+
+
+@unittest.skipUnless(os.environ.get("DATASHIFT_DOCKER") == "1", "set DATASHIFT_DOCKER=1 to run it (it needs Docker)")
+class WarehouseTest(Guides):
+    """In this order: Level 4 works on the warehouse that Level 3 made."""
+
+    def test_level_3(self):
+        # 3.2: the guide's five pieces, one below the other.
+        full = "\n\n".join(b.strip("\n") + "\n" for b in blocks("3.2", "python"))
+        script("ingest_bets.py", full)
+        for _ in range(2):
+            self.assertRegex(run("pipelines/ingest_bets.py", "--full"), r"Full load [\d-]+: 100,000 bets")
+        log, count = blocks("3.2", "sql")
+        self.assertEqual([r[:2] for r in warehouse(log)], [("full", 100000)] * 2)
+        self.assertEqual(warehouse(count), [(100000,)])
+        self.passes(level3.full_load({}))
+
+        # 3.3: the activity, then the new mode. First without the delete, like many first tries.
+        said = run("-m", "datashift.tools.app_activity")
+        shown = re.search(r"`(Playline app activity done\..*?) …`", MISSIONS["3.3"]["body"]).group(1)
+        self.assertIn(shown, said)
+        function, _transaction, option = blocks("3.3", "python")
+        self.assertIn("    # your upsert goes here\n", function)
+
+        def with_upsert(upsert: str) -> str:
+            code = full.replace("\n\ndef log_run", "\n\n" + function.replace("    # your upsert goes here\n", upsert) + "\n\ndef log_run")
+            code = code.replace("    args = parser", option + "    args = parser")
+            return code.replace("    else:\n", '''    elif args.incremental:
+        rows = incremental_load(con, batch_id)
+        log_run(con, batch_id, "incremental", rows)
+        print(f"Incremental load {batch_id}: {rows:,} bets")
+    else:
+''')
+        script("ingest_bets.py", with_upsert('    con.execute("INSERT INTO raw.bets SELECT * FROM changes")\n'))
+        run("pipelines/ingest_bets.py", "--incremental")
+        batches, twice = blocks("3.3", "sql")
+        self.assertEqual(len(warehouse(twice)), 400)  # the guide's own query finds the mistake
+        self.assertFalse(level3.incremental({}).passed)
+
+        script("ingest_bets.py", with_upsert(UPSERT))
+        run("pipelines/ingest_bets.py", "--full")
+        for _ in range(2):
+            run("-m", "datashift.tools.app_activity")
+            self.assertRegex(run("pipelines/ingest_bets.py", "--incremental"), r": 700 bets")
+        self.assertEqual(warehouse(twice), [])
+        self.assertGreaterEqual(len(warehouse(batches)), 2)
+        self.passes(level3.incremental({}))
+
+        # 3.4
+        zone, newest = blocks("3.4", "sql")
+        self.assertEqual(zone.strip(), "SET TimeZone = 'UTC';")
+        self.assertEqual(len(warehouse(newest)), 5)
+        (ROOT / "sql/3.4_daily.sql").write_text("""
+            WITH first AS (SELECT date_trunc('day', max(settled_at)) - INTERVAL 13 DAY AS since FROM raw.bets WHERE status IN ('won', 'lost'))
+            SELECT strftime(settled_at, '%Y-%m-%d') AS day, count(*) AS settled_bets, round(sum(stake - payout), 2) AS ggr
+            FROM raw.bets WHERE status IN ('won', 'lost') AND settled_at >= (SELECT since FROM first) GROUP BY day ORDER BY day;""")
+        self.passes(level3.daily_numbers({}))
+
+        # 3.B: the backdated settlements, the report that catches them, and the pipeline that no longer misses them.
+        run("-m", "datashift.tools.app_activity", "--backdated")
+        run("pipelines/ingest_bets.py", "--incremental")
+        first = level3.incident_confirm({})
+        self.passes(first)
+        script("reconcile.py", "\n\n".join(blocks("3.2", "python")[:1]) + RECONCILE)
+        run("pipelines/reconcile.py")
+        self.assertFalse(json.loads((ROOT / "data/state/reconcile.json").read_text())["ok"])
+        second = level3.incident_reconcile({"mark": first.extra["mark"]})
+        self.passes(second)
+        script("ingest_bets.py", with_upsert(UPSERT).replace(
+            "WHERE updated_at > ?", "WHERE updated_at > ? OR bet_id IN (SELECT bet_id FROM raw.bets WHERE status = 'open')"))
+        run("pipelines/ingest_bets.py", "--incremental")
+        run("pipelines/reconcile.py")
+        self.passes(level3.incident_repair({"mark": second.extra["mark"]}))
+
+    def test_level_4(self):
+        # 4.2: connect() from 3.2, and one statement per table.
+        connect = blocks("3.2", "python")[0]
+        code = connect + '''
+con = connect(WAREHOUSE)
+con.execute("CREATE SCHEMA IF NOT EXISTS raw")
+for table in ("players", "games"):
+    con.execute(f"CREATE OR REPLACE TABLE raw.{table} AS SELECT * FROM pg.public.{table}")
+'''
+        script("ingest_dims.py", code)
+        for _ in range(2):
+            run("pipelines/ingest_dims.py")
+        self.passes(level4.dims_loaded({}))
+        self.assertEqual(len(warehouse(blocks("4.2", "sql")[0])), 8)
+
+        # 4.3: one row per day, the window around it, and the last 30 days.
+        zone, daily, window = blocks("4.3", "sql")
+        self.assertEqual(zone.strip(), "SET TimeZone = 'UTC';")
+        self.assertEqual(len(warehouse(daily)), 5)
+        per_day = daily[:daily.index("ORDER BY")]
+        rolling = f"""WITH daily AS ({per_day}),
+            averages AS (SELECT day, ggr, {window} AS a FROM daily)
+            SELECT strftime(day, '%Y-%m-%d') AS day, round(ggr, 2) AS ggr, round(a, 2) AS ggr_7d_avg
+            FROM averages WHERE day > (SELECT max(day) FROM daily) - 30 ORDER BY day"""
+        (ROOT / "sql/4.3_rolling.sql").write_text(rolling)
+        self.passes(level4.rolling_ggr({}))
+        too_early = rolling.replace("AS a FROM daily)", "AS a FROM daily WHERE day > (SELECT max(day) FROM daily) - 30)")
+        (ROOT / "sql/4.3_rolling.sql").write_text(too_early)
+        self.assertFalse(level4.rolling_ggr({}).passed)
+        first, last = (list(zip(warehouse(rolling), warehouse(too_early)))[i] for i in (0, -1))
+        self.assertNotEqual(*first)   # what the hint says: only the first days are wrong
+        self.assertEqual(*last)
+
+        # 4.4: the guide's first version, and the table that Daniel wants.
+        _zone, cohorts, activity, back = blocks("4.4", "sql")
+        sizes = warehouse(cohorts)
+        self.assertEqual(sum(n for _, n in sizes), 5000)
+        active = warehouse(activity)   # "the months in which player 1 placed bets, then player 2", each month once
+        self.assertEqual((active[0][0], active, len(set(active))), (1, sorted(active), 10))
+        counts = {month: (players, again) for month, players, again in warehouse(back)}
+        self.assertEqual({m: n for m, (n, _) in counts.items()}, dict(sizes))
+        (ROOT / "sql/4.4_cohorts.sql").write_text(COHORTS)
+        self.passes(level4.cohorts({}))
+        for cohort, players, month_1, _m2, _m3 in warehouse(COHORTS):
+            n, again = next(v for m, v in counts.items() if f"{m:%Y-%m}" == cohort)
+            self.assertEqual((players, float(month_1)), (n, round(100 * again / n, 2)))
+
+        # 7.3
+        (ROOT / "sql/7.3_volume.sql").write_text(VOLUME)
+        self.passes(level7.volume({}))
+
+        # 4.B
+        script("build_marts.py", f'import duckdb\ncon = duckdb.connect("data/warehouse.duckdb")\ncon.execute("SET TimeZone = \'UTC\'")\ncon.execute("""{MART}""")\n')
+        run("pipelines/build_marts.py")
+        first = level4.mart_built({})
+        self.passes(first)
+        mark = first.extra["mark"]
+        dashboard = rolling.replace(per_day, "SELECT day, ggr FROM marts.daily_ggr")
+        for sql, table in ((rolling, "warehouse.raw.bets"), (dashboard, "warehouse.marts.daily_ggr")):
+            tables = re.findall(r"Table:\s+(\S+)", warehouse("EXPLAIN " + sql)[0][1])
+            self.assertEqual(set(tables), {table})   # the guide says to look for this line
+        (ROOT / "sql/4.B_dashboard.sql").write_text(dashboard)
+        self.passes(level4.dashboard_on_mart({"mark": mark}))
+        for command in blocks("4.B", phase=3)[0].splitlines():
+            run(*command.split()[1:])
+        self.passes(level4.mart_fresh({"mark": mark}))
+
+        # 6.2: the same script finds the database through POSTGRES_HOST.
+        line = next(b for b in blocks("6.2", "python") if "address" in b).strip()
+        old = 'address = (f"host=localhost port={os.getenv(\'POSTGRES_PORT\', \'5432\')} "'
+        self.assertIn(old, code)
+        script("ingest_dims.py", code.replace(old, line))
+        run("pipelines/ingest_dims.py")
+        out = run("pipelines/ingest_dims.py", ok=False, POSTGRES_HOST="no-such-host.invalid")
+        self.assertIn('could not translate host name "no-such-host.invalid"', out)   # what 6.4 shows in the log
+
+        # 6.3: the load takes the id of an Airflow run, and still makes its own without one.
+        load = (ROOT / "pipelines/ingest_bets.py").read_text(encoding="utf-8")
+        option, batch = blocks("6.3", "python")[:2]
+        old = next(line for line in load.splitlines(True) if line.startswith("    batch_id = "))
+        load = load.replace("    args = parser", option + "    args = parser").replace(old, batch)
+        script("ingest_bets.py", load)
+        command = next(b for b in blocks("6.3") if "--batch-id" in b).split()[1:]
+        self.assertIn(command[-1], run(*command))
+        newest = blocks("6.3", "sql")[0]
+        self.assertEqual(warehouse(newest)[0][:2], (command[-1], "incremental"))
+        self.assertRegex(run("pipelines/ingest_bets.py", "--incremental"), r"load \d{8}-\d{6}:")
+
+
+if __name__ == "__main__":
+    unittest.main()

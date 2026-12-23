@@ -107,36 +107,171 @@ LEVEL = {
                 ("lena", "First run: copy everything, and write down what you did. A pipeline that doesn't log its runs is a pipeline nobody can debug."),
             ],
             "body": md("""
-                Build an ingestion script that copies the `bets` table from Postgres into a **DuckDB warehouse**: one file, `data/warehouse.duckdb`.
+                You'll write a script that copies the `bets` table from Postgres into a **DuckDB warehouse**: one file, `data/warehouse.duckdb`. It also writes down what it did, so you can see later what every run loaded.
 
-                **In the warehouse**
+                ## What you're building
 
-                - A schema `raw`, with a table `raw.bets`: the nine bet columns, plus two **metadata columns**:
-                  - `_loaded_at`: when this row was loaded (UTC)
-                  - `_batch_id`: which run loaded it (any id: a number, a timestamp, a UUID)
-                - A **load log**, `raw._loads`, with one row per run:
+                **`raw.bets`**: the nine bet columns, plus two **metadata columns** (data about the data):
 
                 | column | meaning |
                 |---|---|
-                | batch_id | the run's id (the same as `_batch_id` in the rows it loaded) |
+                | _loaded_at | when this row was loaded |
+                | _batch_id | which run loaded it |
+
+                **`raw._loads`**: the load log, with one row per run:
+
+                | column | meaning |
+                |---|---|
+                | batch_id | the run's id, the same as `_batch_id` in the rows it loaded |
                 | mode | `full` or `incremental` |
                 | rows_loaded | how many rows this run loaded |
-                | watermark | the newest `updated_at` among the rows loaded so far |
-                | loaded_at | when the run finished (UTC) |
+                | watermark | the newest `updated_at` in the warehouse after this run |
+                | loaded_at | when the run finished |
 
-                Call it with `python pipelines/ingest_bets.py --full`. Running it twice must give the same `raw.bets` (replace the table's contents, don't add to them).
+                `raw` is a **schema**: a folder for tables. It says that this data is exactly as it came from the source.
 
-                ## Plan
+                ## Step 1. Connect to both databases
 
-                Connect to both databases → create `raw` and `raw._loads` → copy the bets with the two extra columns → log the run with its watermark → run it twice and count the rows.
+                Create `pipelines/ingest_bets.py`. The `connect()` function is the one from task 2.2, with one new line that creates the `data` folder. This time you'll call it with a file name, so DuckDB keeps your tables in that file.
 
-                **Good to know:** DuckDB allows one writer at a time. If DBeaver has the file open, your script can't write to it, and the game's checks can't read it. Close the connection in DBeaver before running.
+                ```python
+                import argparse
+                import os
+                from datetime import datetime, timezone
+
+                import duckdb
+                from dotenv import load_dotenv
+
+                load_dotenv()
+                WAREHOUSE = "data/warehouse.duckdb"
+
+
+                def connect(path):
+                    os.makedirs("data", exist_ok=True)
+                    os.environ["PGPASSWORD"] = os.environ["POSTGRES_PASSWORD"]
+                    con = duckdb.connect(path)                       # creates the file if it doesn't exist
+                    con.execute("SET TimeZone = 'UTC'")
+                    con.execute("INSTALL postgres; LOAD postgres;")
+                    address = (f"host=localhost port={os.getenv('POSTGRES_PORT', '5432')} "
+                               f"dbname={os.environ['POSTGRES_DB']} user={os.environ['POSTGRES_USER']} connect_timeout=5")
+                    con.execute(f"ATTACH '{address}' AS pg (TYPE postgres, READ_ONLY)")
+                    return con
+                ```
+
+                Now one connection sees both sides: `raw.bets` is a table in your warehouse, and `pg.public.bets` is the table in the app.
+
+                ## Step 2. Prepare the schema and the log
+
+                ```python
+                def prepare(con):
+                    con.execute("CREATE SCHEMA IF NOT EXISTS raw")
+                    con.execute('''
+                        CREATE TABLE IF NOT EXISTS raw._loads (
+                            batch_id    VARCHAR,
+                            mode        VARCHAR,
+                            rows_loaded BIGINT,
+                            watermark   TIMESTAMPTZ,
+                            loaded_at   TIMESTAMPTZ
+                        )
+                    ''')
+                ```
+
+                `IF NOT EXISTS` matters here: the log must **survive** every run. You add to it, you never replace it.
+
+                ## Step 3. Copy the bets
+
+                ```python
+                def full_load(con, batch_id):
+                    con.execute('''
+                        CREATE OR REPLACE TABLE raw.bets AS
+                        SELECT *, now() AS _loaded_at, ? AS _batch_id
+                        FROM pg.public.bets
+                    ''', [batch_id])
+                    return con.execute("SELECT count(*) FROM raw.bets").fetchone()[0]
+                ```
+
+                `CREATE OR REPLACE TABLE … AS SELECT …` builds the table from the result of a query, and throws the old table away. So a second run can't create duplicates. The `?` is a placeholder, like `%s` in psycopg: DuckDB puts `batch_id` there.
+
+                ## Step 4. Write the run in the log
+
+                ```python
+                def log_run(con, batch_id, mode, rows):
+                    con.execute('''
+                        INSERT INTO raw._loads
+                        SELECT ?, ?, ?, max(updated_at), now()
+                        FROM raw.bets
+                    ''', [batch_id, mode, rows])
+                ```
+
+                `max(updated_at)` is the **watermark**: the newest change you have. It comes from the data, not from the clock. You'll need it in the next task.
+
+                ## Step 5. Put it together
+
+                ```python
+                def main():
+                    parser = argparse.ArgumentParser()
+                    parser.add_argument("--full", action="store_true", help="copy every bet again")
+                    args = parser.parse_args()
+
+                    batch_id = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")   # for example 20261130-081502
+                    con = connect(WAREHOUSE)
+                    prepare(con)
+                    if args.full:
+                        rows = full_load(con, batch_id)
+                        log_run(con, batch_id, "full", rows)
+                        print(f"Full load {batch_id}: {rows:,} bets")
+                    else:
+                        print("Nothing to do. Choose a mode: --full")
+                    con.close()
+
+
+                if __name__ == "__main__":
+                    main()
+                ```
+
+                `argparse` reads the options you type after the script's name. You'll add a second mode in task 3.3.
+
+                ## Step 6. Run it, twice
+
+                In the VS Code terminal, in the project folder, with `(.venv)` at the start of the line:
+
+                ```
+                python pipelines/ingest_bets.py --full
+                ```
+
+                *You should see* something like `Full load 20261130-081502: 100,000 bets`. Run it a second time: the number of bets must be the same.
+
+                ## Step 7. Look at your warehouse
+
+                In the same terminal, open the file with DuckDB's own terminal (from task 2.3):
+
+                ```
+                duckdb -readonly data/warehouse.duckdb
+                ```
+
+                `-readonly` means you can look, but not change anything. Now ask for the log:
+
+                ```sql
+                SELECT mode, rows_loaded, watermark FROM raw._loads ORDER BY loaded_at;
+                ```
+
+                *You should see* one row for each time you ran the script, all with `mode` = `full`. Then count the bets, and compare with the number your script printed:
+
+                ```sql
+                SELECT count(*) FROM raw.bets;
+                ```
+
+                **Type `.quit` when you're done.** Only one program at a time can write to a DuckDB file. If your DuckDB terminal or DBeaver still has it open, your script stops with an error that says the file is used by another process.
+
+                ## Step 8. Answer and check
+
+                Answer the questions in the **Questions** card, then press **Run checks**. The game compares your warehouse with the app.
             """),
             "objectives": [
-                "Write `pipelines/ingest_bets.py` with a `--full` mode. It reads bets from Postgres (settings from `.env`) and writes `raw.bets` in `data/warehouse.duckdb`, with `_loaded_at` and `_batch_id`.",
-                "Log every run in `raw._loads`, including the watermark: the largest `updated_at` you loaded.",
-                "Run it, then open the warehouse in DBeaver (New connection → DuckDB → the file) and look around. Close the connection afterwards.",
-                "Answer the questions in the game, just above **Run checks**: what a full load costs as the data grows, and what the watermark is for.",
+                "**Steps 1–5:** `pipelines/ingest_bets.py --full` copies all bets into `raw.bets`, with `_loaded_at` and `_batch_id`, and logs the run in `raw._loads`.",
+                "**Step 6:** running it twice gives the same `raw.bets`, and two rows in the log.",
+                "**Step 7:** you've looked at the warehouse, and closed it with `.quit`.",
+                "**Step 8:** you've answered the questions.",
             ],
             "check": checks.full_load,
             "questions": [
@@ -165,11 +300,6 @@ LEVEL = {
                  "explain": "The newest `updated_at` you've loaded is a bookmark. Next run: `WHERE updated_at > watermark`, and you only read what changed. You'll build exactly that in task 3.3.",
                  "nudge": "It's the newest `updated_at` you loaded. What could the *next* run do with that time?"},
             ],
-            "hints": [
-                {"cost": 1, "text": "DuckDB can read Postgres directly (you did this in Level 2). Attach both databases in one session:\n\n```python\ncon = duckdb.connect(\"data/warehouse.duckdb\")\ncon.execute(\"SET TimeZone = 'UTC'\")\ncon.execute(\"INSTALL postgres; LOAD postgres;\")\ncon.execute(f\"ATTACH '{dsn}' AS pg (TYPE postgres, READ_ONLY)\")\ncon.execute(\"CREATE SCHEMA IF NOT EXISTS raw\")\n```"},
-                {"cost": 1, "text": "The load log is a normal table. Create it once with `CREATE TABLE IF NOT EXISTS raw._loads (batch_id VARCHAR, mode VARCHAR, rows_loaded BIGINT, watermark TIMESTAMPTZ, loaded_at TIMESTAMPTZ)`, then `INSERT` one row at the end of every run."},
-                {"cost": 2, "text": "A full load in one statement:\n\n```sql\nCREATE OR REPLACE TABLE raw.bets AS\nSELECT *, now() AS _loaded_at, ? AS _batch_id\nFROM pg.public.bets;\n```\n\nThen the watermark is `SELECT max(updated_at) FROM raw.bets`."},
-            ],
             "codex": {"title": "Raw layer and load metadata", "text": md("""
                 The **raw** layer holds data as it arrived from the source, plus **metadata**: when each row was loaded (`_loaded_at`) and by which run (`_batch_id`).
 
@@ -191,35 +321,117 @@ LEVEL = {
                 ("sam", "Sure. I wrote a little tool that does what the app does to your database. Run it whenever you want an hour of Playline traffic."),
             ],
             "body": md("""
-                Add an **incremental mode** to your pipeline.
+                You'll teach `pipelines/ingest_bets.py` a second mode, `--incremental`. It loads only the bets that changed since the last run, which is a few hundred rows, not all of them.
 
-                **1. Make the app do some work.** In your terminal, in the project folder:
+                ## Step 1. Make the app do some work
+
+                There's nothing new to load yet, so ask Sam's tool for an hour of traffic. In the VS Code terminal, in the project folder, with `(.venv)` at the start of the line:
 
                 ```
                 python -m datashift.tools.app_activity
                 ```
 
-                It settles a few hundred open bets (they become `won` or `lost`, with a new `updated_at`) and places a few hundred new ones. Run it as often as you like. It's the only thing in this game that writes to your database, and only when *you* run it.
+                *You should see:* `Playline app activity done. 400 open bets were settled and 300 new bets were placed …`
 
-                **2. Load only what changed.** `python pipelines/ingest_bets.py --incremental` should:
+                That's two kinds of change: old bets that are different now (`open` became `won` or `lost`), and bets that didn't exist before. In both cases, `updated_at` is new. Run this as often as you like. It's the only thing in this game that writes to your database, and only when *you* run it.
 
-                - read the last watermark from `raw._loads`;
-                - read only bets with `updated_at` after it;
-                - **upsert** them into `raw.bets`: settled bets replace their old *open* version, new bets are added;
-                - give the changed rows the new `_batch_id`, and leave every other row alone;
-                - log the run with `mode = 'incremental'` and the new watermark.
+                ## Step 2. Read only what changed
+
+                Add this function to `pipelines/ingest_bets.py`, below `full_load`. One part is missing, and it's yours (step 3):
+
+                ```python
+                def incremental_load(con, batch_id):
+                    watermark = con.execute(
+                        "SELECT watermark FROM raw._loads ORDER BY loaded_at DESC LIMIT 1"
+                    ).fetchone()[0]
+
+                    con.execute('''
+                        CREATE OR REPLACE TEMP TABLE changes AS
+                        SELECT *, now() AS _loaded_at, ? AS _batch_id
+                        FROM pg.public.bets
+                        WHERE updated_at > ?
+                    ''', [batch_id, watermark])
+
+                    # your upsert goes here
+
+                    return con.execute("SELECT count(*) FROM changes").fetchone()[0]
+                ```
+
+                It works in two moves:
+
+                1. Take the watermark of the **latest** run from the log. It says: "I have everything up to this moment."
+                2. Copy the bets that changed after that moment into `changes`. It's a `TEMP` table: it disappears when the script ends.
+
+                ## Step 3. Put the changes into raw.bets
+
+                This is the important part. Look at a tiny example:
+
+                | in `raw.bets` now | in `changes` | what `raw.bets` must have after |
+                |---|---|---|
+                | 101 open | 101 **won** | 101 **won** |
+                | 102 lost | | 102 lost |
+                | | 103 open | 103 open |
+
+                If you only `INSERT` the changes, bet 101 is there twice: once open, once won. So you need an **upsert**: *update* the bets you already have, *insert* the new ones. The simplest way takes two statements:
+
+                1. `DELETE` from `raw.bets` every bet whose `bet_id` is also in `changes`.
+                2. `INSERT` everything from `changes` into `raw.bets`.
+
+                Put them between `BEGIN` and `COMMIT`, so they're one transaction:
+
+                ```python
+                    con.execute("BEGIN")
+                    # 1. delete
+                    # 2. insert
+                    con.execute("COMMIT")
+                ```
+
+                If the script crashes between the two, DuckDB undoes the delete. Without the transaction, those bets would be gone.
+
+                ## Step 4. Add the option
+
+                In `main()`, add a second option below the first one:
+
+                ```python
+                    parser.add_argument("--incremental", action="store_true", help="load only what changed")
+                ```
+
+                And a second branch, between `if args.full:` and `else:`. It looks like the first one, but it calls `incremental_load` and writes `"incremental"` in the log.
+
+                ## Step 5. Run it and look
+
+                ```
+                python pipelines/ingest_bets.py --incremental
+                ```
+
+                *You should see* a small number: 700 bets, if you ran the activity once (400 settled + 300 new). Now look at the batches with `duckdb -readonly data/warehouse.duckdb`:
+
+                ```sql
+                SELECT _batch_id, count(*) AS bets FROM raw.bets GROUP BY _batch_id ORDER BY _batch_id;
+                ```
+
+                *You should see* one big old batch and one small new one. The old rows kept their old `_batch_id`, because this run never touched them. And no bet may be there twice, so this must return **nothing**:
+
+                ```sql
+                SELECT bet_id FROM raw.bets GROUP BY bet_id HAVING count(*) > 1;
+                ```
+
+                Type `.quit` when you're done.
+
+                ## Step 6. Do it again, then check
+
+                Run the activity and the incremental load one more time, in this order. Then press **Run checks**. The game compares every status and every sum in your warehouse with the app.
             """),
             "objectives": [
-                "Run `python -m datashift.tools.app_activity` once, so the app has new activity.",
-                "Add `--incremental` to `pipelines/ingest_bets.py`, and run it.",
-                "Check in DuckDB: `SELECT _batch_id, count(*) FROM raw.bets GROUP BY 1`. One big old batch, one small new one?",
-                "Run the activity and the incremental load a few more times. The warehouse must match the app every time.",
+                "**Step 1:** the app has new activity.",
+                "**Steps 2–4:** `pipelines/ingest_bets.py --incremental` reads only bets with a new `updated_at`, upserts them, and logs the run with `mode = 'incremental'`.",
+                "**Step 5:** one big old batch, one small new one, and no bet twice.",
+                "**Step 6:** the warehouse matches the app, even after a second round.",
             ],
             "check": checks.incremental,
             "hints": [
-                {"cost": 1, "text": "Read the watermark of the **latest** run: `SELECT watermark FROM raw._loads ORDER BY loaded_at DESC LIMIT 1`. (Not `max(watermark)`: one bad run would then poison every run after it, even after a full reload.) Then pull only what changed: `SELECT * FROM pg.public.bets WHERE updated_at > ?`"},
-                {"cost": 1, "text": "Duplicates in raw.bets? An insert adds a second row for a bet that already exists. Delete the old versions first, then insert, inside one transaction:\n\n```sql\nBEGIN;\nDELETE FROM raw.bets WHERE bet_id IN (SELECT bet_id FROM changes);\nINSERT INTO raw.bets SELECT * FROM changes;\nCOMMIT;\n```"},
-                {"cost": 2, "text": "Or use a real upsert. DuckDB supports `MERGE`:\n\n```sql\nMERGE INTO raw.bets AS t\nUSING changes AS s ON t.bet_id = s.bet_id\nWHEN MATCHED THEN UPDATE SET status = s.status, payout = s.payout, settled_at = s.settled_at,\n     updated_at = s.updated_at, _loaded_at = s._loaded_at, _batch_id = s._batch_id\nWHEN NOT MATCHED THEN INSERT *;\n```\n\n`INSERT OR REPLACE` also works, if raw.bets has a primary key on bet_id."},
+                {"cost": 1, "text": "The delete, in SQL: `DELETE FROM raw.bets WHERE bet_id IN (SELECT bet_id FROM changes)`. The insert has the same shape as `INSERT INTO … SELECT …` in `log_run`, and it takes every column (`*`)."},
+                {"cost": 2, "text": "There's also one statement that does both, `MERGE`. Many warehouses have it, so it's good to know:\n\n```sql\nMERGE INTO raw.bets AS t\nUSING changes AS s ON t.bet_id = s.bet_id\nWHEN MATCHED THEN UPDATE SET status = s.status, payout = s.payout, settled_at = s.settled_at,\n     updated_at = s.updated_at, _loaded_at = s._loaded_at, _batch_id = s._batch_id\nWHEN NOT MATCHED THEN INSERT *;\n```"},
             ],
             "codex": {"title": "Watermarks and upserts", "text": md("""
                 Incremental run: read the watermark → read rows with `updated_at > watermark` → **upsert** by key → log the run with the **new watermark taken from the data**.
@@ -270,17 +482,62 @@ LEVEL = {
 
                 Only the last 14 days: from 13 days before the newest settlement day, up to and including that day. Oldest first.
 
-                The game runs your file in DuckDB **on your warehouse**, answers the same question from Postgres, and compares. If they differ, maybe your query is wrong. Or maybe your warehouse is stale: run your incremental load first.
+                ## Step 1. Open the warehouse
+
+                In the VS Code terminal, in the project folder:
+
+                ```
+                duckdb -readonly data/warehouse.duckdb
+                ```
+
+                Then tell DuckDB to use UTC. Do this every time you open it, or your days start at midnight on *your* clock:
+
+                ```sql
+                SET TimeZone = 'UTC';
+                ```
+
+                ## Step 2. One row per day
+
+                ```sql
+                SELECT strftime(settled_at, '%Y-%m-%d') AS day, count(*) AS settled_bets
+                FROM raw.bets
+                WHERE status IN ('won', 'lost')
+                GROUP BY day
+                ORDER BY day DESC
+                LIMIT 5;
+                ```
+
+                *You should see* the five newest days. The first row is the newest settlement day: your 14 days end there.
+
+                ## Step 3. Write the report
+
+                Create `sql/3.4_daily.sql` in VS Code. Start from the query above, then:
+
+                1. Add `ggr`, rounded to 2 decimals.
+                2. Find the first of the 14 days. This gives you the start of the newest settlement day: `SELECT date_trunc('day', max(settled_at)) FROM raw.bets WHERE status IN ('won', 'lost')`. DuckDB can subtract days from it, with `- INTERVAL 13 DAY`. Put it in a `WITH` step, or directly in your `WHERE`.
+                3. Keep only bets settled on or after that day. Sort from old to new, and remove the `LIMIT`.
+
+                Save the file and run it at the DuckDB prompt:
+
+                ```
+                .read sql/3.4_daily.sql
+                ```
+
+                *You should see* 14 rows, oldest first.
+
+                ## Step 4. Close it and run the checks
+
+                Type `.quit`, then press **Run checks**. The game runs your file on your warehouse, answers the same question from Postgres, and compares. If they differ, maybe your query is wrong. Or maybe your warehouse is old: run `python pipelines/ingest_bets.py --incremental` first.
             """),
             "objectives": [
-                "Write and test the query on your warehouse (DuckDB CLI: `duckdb data/warehouse.duckdb`, or DBeaver).",
-                "Save it in `sql/3.4_daily.sql`, close other connections to the warehouse, then press **Run checks**.",
+                "**Steps 1–2:** you've looked at the newest days in your warehouse.",
+                "**Step 3:** `sql/3.4_daily.sql` returns the last 14 days with `day`, `settled_bets` and `ggr`, oldest first.",
+                "**Step 4:** you've closed the warehouse, and the numbers match the app.",
             ],
             "sql": {"file": "sql/3.4_daily.sql", "columns": ["day", "settled_bets", "ggr"]},
             "check": checks.daily_numbers,
             "hints": [
-                {"cost": 1, "text": "The UTC day of a timestamp in DuckDB: `strftime(settled_at, '%Y-%m-%d')`. The game sets `TimeZone = 'UTC'` before running your file. Do the same at the top of your file when you test."},
-                {"cost": 1, "text": "Find the first day in a CTE: `SELECT date_trunc('day', max(settled_at)) - INTERVAL 13 DAY AS since FROM raw.bets WHERE status IN ('won', 'lost')`."},
+                {"cost": 1, "text": "The first day as a `WITH` step: `WITH first AS (SELECT date_trunc('day', max(settled_at)) - INTERVAL 13 DAY AS since FROM raw.bets WHERE status IN ('won', 'lost'))`. Then use it in the main query: `WHERE … AND settled_at >= (SELECT since FROM first)`."},
             ],
             "codex": {"title": "Event time vs. processing time", "text": md("""
                 A bet has many times: **placed_at**, **settled_at**, **updated_at**, **_loaded_at**. Reports must say which one they use.
@@ -377,10 +634,10 @@ LEVEL = {
             """),
             "phases": [
                 {"title": "Reproduce the bug",
-                 "text": "Imitate last night's settlement run: `python -m datashift.tools.app_activity --backdated`. Then run your normal incremental load, and run the checks. The game compares every bet in the app with your warehouse.",
+                 "text": "Imitate last night's settlement run. In the VS Code terminal, in the project folder, with `(.venv)` at the start of the line, run `python -m datashift.tools.app_activity --backdated`. Then run your normal incremental load, `python pipelines/ingest_bets.py --incremental`, and run the checks. The game compares every bet in the app with your warehouse.",
                  "check": checks.incident_confirm, "costs_heart": False},
                 {"title": "Catch it automatically",
-                 "text": "Write `pipelines/reconcile.py`. It compares the app and the warehouse (at least: counts per status, and the sum of payouts) and writes `data/state/reconcile.json` with `\"ok\": true` or `false` and the differences it found. Run it now, while the warehouse is still wrong. It must say `false`.",
+                 "text": "Write `pipelines/reconcile.py`. It compares the app and the warehouse (at least: counts per status, and the sum of payouts) and writes `data/state/reconcile.json` with `\"ok\": true` or `false` and the differences it found. Run it now, while the warehouse is still wrong: `python pipelines/reconcile.py`. Then open the report in VS Code. It must say `false`.",
                  "check": checks.incident_reconcile, "costs_heart": True},
                 {"title": "Fix the pipeline",
                  "text": "Change the incremental mode: besides `updated_at > watermark`, also re-read every bet that is **still open in the warehouse**, and upsert it. Run your incremental load (not a full reload!), then run `reconcile.py` again. Everything must match, and the report must say `\"ok\": true`.",

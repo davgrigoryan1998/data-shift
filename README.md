@@ -57,6 +57,8 @@ Every finished task unlocks a few **review cards**: short new questions about it
 
 Open **Help** in the sidebar and press **Check my setup**. The setup doctor checks Python, Git, Docker, your container, `.env`, the database port and login, and DBeaver, and explains each problem with its fix. Below it are answers to the most frequent problems.
 
+Do you have an error message? Paste it into the box on the same page. The game knows more than 40 frequent problems, from Docker to Airflow, and shows you the answer to yours.
+
 ## More ways to practise
 
 - **❓ Clarify the request.** Some colleagues ask for vague things ("our biggest players", "the usual numbers"). Before the task starts, you choose which questions to ask. Good questions make the task clear; useless ones cost a star.
@@ -69,7 +71,7 @@ Open **Help** in the sidebar and press **Check my setup**. The setup doctor chec
 | Level | Name | Topic | Status |
 |---|---|---|---|
 | 0 | Onboarding | What a data engineer does, your tools | playable |
-| 1 | The First Database | Source systems, Postgres, SQL from zero (`SELECT` to `LEFT JOIN`) | playable |
+| 1 | The First Database | Source systems, Postgres, SQL from zero (`SELECT` to `LEFT JOIN`), Git (commits and branches) | playable |
 | 2 | Storage and File Formats | CSV, JSON, Parquet, partitions, DuckDB, idempotency | playable |
 | 3 | Moving Data | Full and incremental loads into a DuckDB warehouse, watermarks, upserts, reconciliation, CDC | playable |
 | 4 | The Data Warehouse | How warehouses work and charge, window frames, cohort retention, marts | playable |
@@ -111,4 +113,4 @@ Run the test suite from the project folder:
 python -m unittest discover -s tests -t . -v
 ```
 
-The tests run in a temporary folder (`DATASHIFT_ROOT`), so your files and progress are never touched. Checks that need Postgres use an in-memory DuckDB stand-in. Level 1 can also be tested on a real Postgres: with `DATASHIFT_DOCKER=1`, a test starts a throwaway container and follows the guides of tasks 1.3 to 1.7 in it. The Level 5 and Level 7 tests run real dbt: install `dbt-duckdb` (or point `DATASHIFT_DBT` at a dbt executable), otherwise they're skipped.
+The tests run in a temporary folder (`DATASHIFT_ROOT`), so your files and progress are never touched. Checks that need Postgres use an in-memory DuckDB stand-in. The guides of Levels 1 to 4 can also be tested on a real Postgres: with `DATASHIFT_DOCKER=1`, `tests.test_level1` and `tests.test_guides` start throwaway containers and run every script and query the way a player would. Task 1.G is tested on throwaway Git repositories with their own settings. The Level 5 and Level 7 tests run real dbt: install `dbt-duckdb` (or point `DATASHIFT_DBT` at a dbt executable), otherwise they're skipped.

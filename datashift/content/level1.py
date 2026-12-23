@@ -1,5 +1,6 @@
 from ..checks import level1 as checks
 from ._md import md
+from .level1_git import GIT_TASK
 from .level1_sql import WARMUP
 
 OLD_QUERY = """```sql
@@ -22,7 +23,7 @@ LEVEL = {
     "topic": "Source systems, Postgres and SQL",
     "book": "Fundamentals of Data Engineering, Ch. 1, 2 and 5",
     "stage": "Playline grows: 25 people · 5,000 players",
-    "blurb": "Every number at Playline starts in the app's database. Build your own copy of it with realistic data, learn how apps store data, learn SQL step by step, and fix your first broken report.",
+    "blurb": "Every number at Playline starts in the app's database. Build your own copy of it with realistic data, learn how apps store data, learn SQL step by step, save your work with Git, and fix your first broken report.",
     "missions": [
         # ------------------------------------------------------------------ 1.1
         {
@@ -201,6 +202,8 @@ LEVEL = {
 
                 *You should see:* a line with `db` and the status `running` (or `Up`). To read what Postgres is doing, run `docker compose logs db`. Near the end, it should say *database system is ready to accept connections*.
 
+                **For the next days:** when you restart your computer, the database goes off. Start Docker Desktop, wait until it says *Engine running*, and type `docker compose up -d` again. Your data is still there, because it's in the volume.
+
                 ## Step 5. Check that Git ignores `.env`
 
                 **Why:** your password is in `.env`. If that file gets into Git, the password can end up on GitHub. `git status` lists the new and changed files that Git can see, so `.env` must **not** be in that list.
@@ -221,7 +224,7 @@ LEVEL = {
 
                 How to read it:
 
-                - **Untracked files** are new files that Git hasn't saved yet. `docker-compose.yml` belongs there: it has no password in it. You don't need to do anything with it now.
+                - **Untracked files** are new files that Git hasn't saved yet. `docker-compose.yml` belongs there: it has no password in it. Leave it there for now. You'll save it in task 1.G, when you have more work to save.
                 - **`.env` isn't in the list:** that's the result you want. Git is ignoring it.
                 - **`.env` is in the list:** don't commit anything. Open `.gitignore` in VS Code and make sure it has a line that says exactly `.env`. Save it, and run `git status` again.
 
@@ -336,6 +339,8 @@ LEVEL = {
                 *You should see:* `(.venv)` at the start of the terminal line. Do this every time you open a new terminal.
 
                 If PowerShell says *running scripts is disabled*, run this once, then try again: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
+
+                **Is your database still on?** In the same terminal, type `docker compose ps`. *You should see* a line with `db`, like in task 1.2. An empty list or an error means that it's off, for example because you restarted your computer. Then start Docker Desktop, wait until it says *Engine running*, and type `docker compose up -d`.
 
                 ## Step 2. Create the file and connect
 
@@ -570,7 +575,7 @@ LEVEL = {
             "body": md("""
                 Add three tables to your generator: **games**, **bets** and **transactions**. The new idea here is the **foreign key**: a rule that makes it impossible to save a bet for a player or a game that doesn't exist.
 
-                You'll extend `generator/generate.py` from task 1.3. This guide gives you the table design and the tricky parts. Putting them together is up to you.
+                You'll extend `generator/generate.py` from task 1.3, so open it in VS Code. In steps 1 to 4 you add code **above** the line `def main():`. In step 5 you replace `main()` itself.
 
                 ## What you're building
 
@@ -593,7 +598,7 @@ LEVEL = {
                 | stake | numeric(10,2) | the money bet, at least the game's min_stake |
                 | payout | numeric(10,2) | won: more than the stake. Lost, open and cancelled: 0 |
                 | status | text | `won`, `lost`, `open` or `cancelled`. 60–95% are won or lost |
-                | placed_at | timestamptz | when the bet was placed |
+                | placed_at | timestamptz | when the bet was placed: never before the player signed up |
                 | settled_at | timestamptz | when the result was known. **Empty (NULL) only for open bets** |
                 | updated_at | timestamptz | the last change: never before placed_at or settled_at |
 
@@ -605,14 +610,15 @@ LEVEL = {
                 | player_id | integer | foreign key → players |
                 | amount | numeric(10,2) | more than 0 |
                 | type | text | `deposit`, `withdrawal` or `bonus` |
-                | created_at | timestamptz | when it happened |
+                | created_at | timestamptz | when it happened: never before the player signed up |
 
-                ## Step 1. Create the tables, in the right order
+                ## Step 1. Describe the tables
 
-                A bet points to a player and a game, so `players` and `games` must exist **before** `bets`. Add this after your `players` table in `CREATE_PLAYERS` (or in a new string you run right after it):
+                Like `CREATE_PLAYERS`, but with three tables:
 
-                ```sql
-                DROP TABLE IF EXISTS transactions, bets, games CASCADE;
+                ```python
+                CREATE_TABLES = '''
+                DROP TABLE IF EXISTS transactions, bets, games CASCADE;   -- start from zero on every run
 
                 CREATE TABLE games (
                     game_id   integer PRIMARY KEY,
@@ -640,75 +646,130 @@ LEVEL = {
                     type           text NOT NULL CHECK (type IN ('deposit', 'withdrawal', 'bonus')),
                     created_at     timestamptz NOT NULL
                 );
+                '''
                 ```
 
-                `REFERENCES players (player_id)` is the foreign key. `CHECK (...)` is a rule the database checks on every insert. Money is `numeric`, never `float`: floats can't store 0.10 exactly, and over 100,000 bets the cents go missing.
+                - `REFERENCES players (player_id)` is the foreign key. A bet points to a player and a game, so those two tables must exist **before** `bets`.
+                - `CHECK (...)` is a rule the database checks on every insert.
+                - Money is `numeric`, never `float`: floats can't store 0.10 exactly, and over 100,000 bets the cents go missing.
 
                 ## Step 2. Make the games
 
-                Write a list of at least 20 games, in Python. Some ideas: *Premier League, La Liga, Champions League, Wimbledon, Roland Garros, NBA, Dragon Gold, Lucky Sevens, Viking Reels, Royal Roulette, Blackjack Pro…* Give each one a category and a `min_stake`, for example 1.00 for sports and 0.10 for slots. Then insert them with `executemany`, as you did with players.
-
-                ## Step 3. Decide each bet's result first, then the money
-
-                This is the tricky part. For each bet:
-
-                1. Pick a player and a game. Make some games more popular: `random.choices(games, weights=...)`.
-                2. Pick a stake: mostly small, a few big ones. `max(min_stake, round(random.lognormvariate(1.0, 0.9), 2))` does exactly that.
-                3. Pick when it was placed: a random moment in the last 365 days.
-                4. Pick the status: about 8% `open`, 2% `cancelled`, the rest settled.
-                5. For settled bets, pick **odds** between 1.2 and 5.0. The bet wins with probability `0.95 / odds`. If it wins, `payout = stake × odds`, otherwise 0.
-
-                That `0.95` is the house's edge: players get back about 95% of what they stake, so Playline keeps about 5%. That share is the **margin**, and it must be between 2% and 20%.
-
-                A function you can start from:
+                Here are the first four. **Your turn:** add at least 16 more games, and continue the numbers: 5, 6, 7… Some ideas: *Champions League, La Liga, Roland Garros, NBA, Lucky Sevens, Viking Reels, Blackjack Pro.*
 
                 ```python
-                def make_bet(bet_id, player_ids, games, now):
-                    game_id, name, category, min_stake = random.choices(games, weights=GAME_WEIGHTS)[0]
+                GAMES = [
+                    # game_id, name, category, min_stake
+                    (1, "Premier League", "football", 1.00),
+                    (2, "Dragon Gold", "slots", 0.10),
+                    (3, "Wimbledon", "tennis", 1.00),
+                    (4, "Royal Roulette", "roulette", 0.50),
+                ]
+                GAME_WEIGHTS = [1 + 30 // game[0] for game in GAMES]   # the first games are the most popular
+                ```
+
+                `game[0]` is the first value of a game: its number. `//` divides and drops the rest. So game 1 gets the weight 31, game 2 gets 16, and game 20 gets only 2.
+
+                ## Step 3. Make a bet
+
+                This is the tricky part. The order matters: **decide the result first, then the money**. Read the comments from top to bottom:
+
+                ```python
+                def make_bet(bet_id, players, now):
+                    player = random.choice(players)
+                    player_id, registered = player[0], player[5]       # the 1st and the 6th value of a player
+                    game_id, name, category, min_stake = random.choices(GAMES, weights=GAME_WEIGHTS)[0]
+
+                    # Mostly small stakes, a few big ones, and never less than the game allows.
                     stake = max(min_stake, round(random.lognormvariate(1.0, 0.9), 2))
-                    placed = now - timedelta(days=random.uniform(0, 365))
-                    r = random.random()
-                    if r < 0.08:                                   # still waiting for the result
-                        return (bet_id, random.choice(player_ids), game_id, stake, 0, "open", placed, None, placed)
+
+                    # A moment between the sign-up and now. The ** 2 makes early moments more likely:
+                    # players bet a lot when they're new, and less later.
+                    placed = registered + (now - registered) * random.random() ** 2
+
+                    r = random.random()                                 # a random number between 0 and 1
+                    if r < 0.08:                                        # 8%: still waiting for the result
+                        return (bet_id, player_id, game_id, stake, 0, "open", placed, None, placed)
+
                     settled = min(now, placed + timedelta(hours=random.uniform(1, 72)))
-                    if r < 0.10:                                   # cancelled: the stake goes back
-                        return (bet_id, random.choice(player_ids), game_id, stake, 0, "cancelled", placed, settled, settled)
+                    if r < 0.10:                                        # 2%: cancelled, the stake goes back
+                        return (bet_id, player_id, game_id, stake, 0, "cancelled", placed, settled, settled)
+
+                    # All the others are won or lost. High odds pay more, but they win less often.
                     odds = random.uniform(1.2, 5.0)
-                    won = random.random() < 0.95 / odds
-                    payout = round(stake * odds, 2) if won else 0
-                    status = "won" if won else "lost"
-                    return (bet_id, random.choice(player_ids), game_id, stake, payout, status, placed, settled, settled)
+                    if random.random() < 0.95 / odds:
+                        return (bet_id, player_id, game_id, stake, round(stake * odds, 2), "won", placed, settled, settled)
+                    return (bet_id, player_id, game_id, stake, 0, "lost", placed, settled, settled)
                 ```
 
-                `GAME_WEIGHTS` is a list with one number per game: bigger number, more popular game.
+                - **Each `return` gives one row.** Its values are in the same order as the columns of `bets`.
+                - **`0.95 / odds` is how a betting company earns money.** With odds of 2, a fair game would win 50% of the time. Here it wins 47.5%. So players get back about 95% of what they stake, and Playline keeps about 5%. That share is called the **margin**.
+                - **A foreign key can't see time.** It checks that the player exists, not that they had already signed up when they placed the bet. That rule is your job, and it's why `placed` starts from `registered`.
 
-                ## Step 4. Load 100,000 bets fast with COPY
+                ## Step 4. Make a transaction
 
-                `executemany` sends rows in small groups, which is slow for 100,000 bets. `COPY` streams them all at once, and it's the fastest way to load data into Postgres:
+                **Your turn.** Write the function `make_transaction(transaction_id, players, now)`. It uses the same ideas as `make_bet`, but it's much shorter. It returns one row with five values, in this order:
+
+                | value | how to get it |
+                |---|---|
+                | transaction_id | you get it from outside, like `bet_id` |
+                | player_id | pick a random player, like in `make_bet` |
+                | amount | `round(random.uniform(5, 500), 2)` |
+                | type | `random.choices(["deposit", "withdrawal", "bonus"], weights=[60, 30, 10])[0]` |
+                | created_at | a moment between the sign-up and now, all equally likely: the same line as `placed`, but without the `** 2` |
+
+                ## Step 5. Put it together
+
+                Replace your whole `main()` with this one. Keep the last two lines of the file (`if __name__ == "__main__":` and `main()`) as they are.
 
                 ```python
-                with cur.copy("COPY bets FROM STDIN") as copy:
-                    for row in bets:
-                        copy.write_row(row)
+                def main():
+                    now = datetime.now(timezone.utc)
+                    players = make_players(1000)
+                    bets = [make_bet(i, players, now) for i in range(1, 100_001)]     # ids 1 to 100,000
+                    transactions = [make_transaction(i, players, now) for i in range(1, 2001)]
+
+                    with connect() as conn:          # all or nothing: if one step fails, nothing is saved
+                        with conn.cursor() as cur:
+                            cur.execute(CREATE_PLAYERS)
+                            cur.execute(CREATE_TABLES)
+                            cur.executemany("INSERT INTO players VALUES (%s, %s, %s, %s, %s, %s, %s)", players)
+                            cur.executemany("INSERT INTO games VALUES (%s, %s, %s, %s)", GAMES)
+                            with cur.copy("COPY bets FROM STDIN") as copy:
+                                for bet in bets:
+                                    copy.write_row(bet)
+                            cur.executemany("INSERT INTO transactions VALUES (%s, %s, %s, %s, %s)", transactions)
+                    print(f"Inserted {len(players)} players, {len(GAMES)} games, {len(bets)} bets, {len(transactions)} transactions")
                 ```
 
-                The values in each row must be in the same order as the columns in `CREATE TABLE bets`.
+                - **Why this order?** Players and games go in first. If you save the bets before them, the foreign keys refuse every bet.
+                - **Why `COPY` for the bets?** `executemany` sends rows in small groups, which is slow for 100,000 of them. `COPY` streams them all at once: it's the fastest way to load data into Postgres.
 
-                ## Step 5. Transactions
+                ## Step 6. Run it
 
-                Make 2,000 transactions the same way: a random player, an amount (`round(random.uniform(5, 500), 2)`), a type (`random.choices(["deposit", "withdrawal", "bonus"], weights=[60, 30, 10])[0]`) and a time in the last year.
+                In the VS Code terminal, in the project folder, with `(.venv)` at the start of the line:
 
-                ## Step 6. Run it and explore
+                ```
+                python generator/generate.py
+                ```
 
-                In the VS Code terminal, in the project folder, with `(.venv)` at the start of the line, run `python generator/generate.py`. It takes a few seconds now. Then open an SQL editor in DBeaver and run these two queries. Don't worry if you can't read them yet: the next three tasks teach you SQL.
+                *You should see,* after a few seconds: `Inserted 1000 players, 20 games, 100000 bets, 2000 transactions` (with your own number of games). An error? Read its last line, fix it and run it again. Nothing was saved, so nothing can be half done.
+
+                ## Step 7. Look at the business
+
+                Open an SQL editor in DBeaver and run these two queries. Don't worry if you can't read them yet: SQL starts in the next task. How much does the house keep?
 
                 ```sql
-                -- How much does the house keep? It should be around 5%.
                 SELECT round(100 * (sum(stake) - sum(payout)) / sum(stake), 2) AS margin_pct
                 FROM bets
                 WHERE status IN ('won', 'lost');
+                ```
 
-                -- Which games are the most popular?
+                *You should see:* a number near 5. It's different on every run, because luck is part of the business. Between 2 and 20 is fine.
+
+                And which games are the most popular?
+
+                ```sql
                 SELECT g.name, count(*) AS bets
                 FROM bets b
                 JOIN games g ON g.game_id = b.game_id
@@ -716,20 +777,31 @@ LEVEL = {
                 ORDER BY bets DESC;
                 ```
 
-                *You should see:* a margin between 2 and 20, and a few games with many more bets than the others.
+                *You should see:* your game number 1 at the top, with many more bets than the games at the bottom.
 
-                ## Step 7. Run the checks
+                ## Step 8. Try to break it
 
-                Press **Run checks**. If a rule fails, the message tells you how many rows break it.
+                Maya will look for bets from players who don't exist. So try to save one, in the same SQL editor:
+
+                ```sql
+                INSERT INTO bets VALUES (999999, 999999, 1, 5.00, 0, 'open', now(), NULL, now());
+                ```
+
+                *You should see* an error: `insert or update on table "bets" violates foreign key constraint "bets_player_id_fkey"`, and then `Key (player_id)=(999999) is not present in table "players"`. That's good news: the database refused the bet, and nothing was saved. Now nobody can make this mistake, not even you.
+
+                ## Step 9. Run the checks
+
+                Press **Run checks**. If a rule is broken, the message tells you by how many rows.
 
                 Something doesn't work? Open **Help** in the sidebar: the setup doctor checks your computer, and the frequent problems explain the most common errors.
             """),
             "objectives": [
                 "**Step 1:** `games`, `bets` and `transactions` exist, with primary keys, foreign keys and money as `numeric`.",
-                "**Steps 2–3:** at least 20 games in 3+ categories, and 100,000+ bets over 300+ days with all four statuses.",
-                "**Step 3:** the rules hold: stakes ≥ min_stake, sensible payouts, `settled_at` only empty for open bets, margin 2–20%.",
-                "**Step 5:** at least 1,000 transactions.",
-                "**Step 6:** you've checked the margin and the most popular games in DBeaver.",
+                "**Step 2:** at least 20 games in 3 or more categories.",
+                "**Step 3:** 100,000 bets or more, over at least 300 days, with all four statuses. Stakes, payouts and `settled_at` follow the rules, and the margin is 2–20%.",
+                "**Step 4:** at least 1,000 transactions.",
+                "**Steps 3–4:** nothing happens before the player signed up.",
+                "**Step 8:** you've seen the database refuse a bet from a player who doesn't exist.",
             ],
             "check": checks.bets_and_payments,
             "hints": [],
@@ -740,9 +812,10 @@ LEVEL = {
 
                 **Margin** = (stakes − payouts) ÷ stakes on settled bets. The share the house keeps.
             """)},
-            "debrief": [("maya", "A year of bets, every one connected to a real player, and a believable margin. Good. Now I have a question for you…")],
+            "debrief": [("maya", "I looked for bets from players who don't exist, and for bets placed before the sign-up. Nothing! And the margin is believable. Good. Now I have a question for you…")],
         },
         *WARMUP,  # 1.S1 to 1.S3: SQL from zero
+        GIT_TASK,  # 1.G: the first commit, and a branch
         # ------------------------------------------------------------------ 1.6
         {
             "id": "1.6",
@@ -945,26 +1018,112 @@ LEVEL = {
 
                 Only the top three players per country. Any row order is fine.
 
-                ## How to approach it
+                ## Step 1. Meet the window function
 
-                Build the query in three layers, with a `WITH` block (a CTE) for each one, and run it after every layer:
+                `GROUP BY` squeezes many rows into one. But Daniel needs both: each player on their own row, **and** numbers about the whole country (a rank, a share). A **window function** can do that. It keeps every row, and adds a number that it calculates from a group of rows.
 
-                1. **Turnover per player.** Join players to their settled bets and `GROUP BY` the player. Check: one row per player, with their total stake.
-                2. **Rank and share, inside each country.** Add a rank with `ROW_NUMBER() OVER (PARTITION BY country ORDER BY turnover DESC, player_id)`, and the country's total with `SUM(turnover) OVER (PARTITION BY country)`. `PARTITION BY` means "do this separately for each country".
-                3. **Keep the top three.** In the last `SELECT`, filter `WHERE rank_in_country <= 3`, round the numbers, and name the columns exactly as above.
+                Try it with games first. In your SQL editor in DBeaver:
 
-                Why layers? A window function can't be used in the `WHERE` of the same query. Each layer gives the next one a finished table to work with.
+                ```sql
+                WITH per_game AS (
+                    SELECT g.category, g.name, count(*) AS bets
+                    FROM bets b
+                    JOIN games g ON g.game_id = b.game_id
+                    GROUP BY g.category, g.name
+                )
+                SELECT category, name, bets,
+                       ROW_NUMBER() OVER (PARTITION BY category ORDER BY bets DESC, name) AS place,
+                       SUM(bets) OVER (PARTITION BY category) AS category_bets
+                FROM per_game
+                ORDER BY category, place;
+                ```
+
+                *You should see* something like this, with your own games and numbers:
+
+                | category | name | bets | place | category_bets |
+                |---|---|---|---|---|
+                | football | Premier League | 20,410 | 1 | 29,650 |
+                | football | La Liga | 5,280 | 2 | 29,650 |
+                | football | NBA Finals | 3,960 | 3 | 29,650 |
+                | slots | Dragon Gold | 10,520 | 1 | 18,300 |
+                | slots | Viking Reels | 7,780 | 2 | 18,300 |
+
+                **How to read it:**
+
+                - Every game still has its own row.
+                - `OVER` means "calculate this over a group of rows". `PARTITION BY category` says which group: the games of the same category.
+                - `ROW_NUMBER()` counts 1, 2, 3… in the order you give it, and starts again from 1 in the next category.
+                - `SUM(bets) OVER (…)` is the total of the whole category. It's the same on every row of that category.
+
+                ## Step 2. Turnover per player
+
+                Now Daniel's list, in the same three layers: first add up, then rank, then keep the top. Start with one row per player:
+
+                1. Join `players` to `bets`, and keep only settled bets (`won` or `lost`).
+                2. `GROUP BY` the player's country, id and username.
+                3. The sum of their stakes is the `turnover`.
+
+                *You should see* one row per player.
+
+                ## Step 3. Rank and share
+
+                Put your query from step 2 into a `WITH` block, as in the example. In the next `SELECT`, keep the player's columns and add two new ones:
+
+                - the **rank** in the country: the highest turnover first, and for the same turnover the lower `player_id` first
+                - the **share**: 100 × the player's turnover ÷ the total turnover of their country
+
+                *You should see* one row per player again. Check one country: its ranks start at 1, and all its shares together make 100.
+
+                ## Step 4. Keep the top three
+
+                Now put step 3 into a `WITH` block too. Two blocks look like this, with a comma between them and only one `WITH`:
+
+                ```sql
+                WITH totals AS (
+                    -- your query from step 2
+                ),
+                ranked AS (
+                    -- your query from step 3, reading FROM totals
+                )
+                SELECT …
+                FROM ranked
+                WHERE …
+                ```
+
+                In the last `SELECT`, keep only the ranks 1 to 3, round the numbers, and name the columns exactly as in the table at the top.
+
+                **Why a third layer?** `WHERE` runs *before* window functions, so inside step 3 it can't see the rank yet. In the next layer, the rank is a normal column.
+
+                *You should see* three rows for each country.
+
+                ## Step 5. Save it and run the checks
+
+                Save your query in VS Code as `sql/1.8_top_players.sql`. Answer the questions below, then press **Run checks**.
             """),
             "objectives": [
-                "Build the query step by step in **DBeaver**: first turnover per player, then the rank, then the share.",
-                "Save it in `sql/1.8_top_players.sql`, then press **Run checks**.",
+                "**Step 1:** you've run the example, and you can say what `place` and `category_bets` mean.",
+                "**Steps 2–4:** `sql/1.8_top_players.sql` returns the top three players of every country, with their turnover, share and rank.",
+                "**Step 5:** you've answered the questions in the game.",
             ],
             "sql": {"file": "sql/1.8_top_players.sql", "columns": ["country", "player_id", "username", "turnover", "share_pct", "rank_in_country"]},
             "check": checks.top_players,
+            "questions": [
+                {"id": "top_share", "kind": "number", "unit": "%", "placeholder": "e.g. 4.25",
+                 "q": "Daniel said: \"2% is normal, 20% from one person worries me.\" What's the **highest** `share_pct` in your result?",
+                 "answer_fn": checks.highest_share, "tolerance": 0.011,
+                 "explain": "Now look at the country. In a small market, a few players make most of the turnover, so losing one of them hurts. And for Daniel, a high share is the first place to look for somebody who bets more than they can afford.",
+                 "nudge": "Add `ORDER BY share_pct DESC` to your finished query. The answer is in the first row."},
+                {"id": "filter_first", "q": "A colleague keeps the top three players first, and calculates the shares in the next step. What's wrong with their result?",
+                 "options": ["Nothing, the order doesn't matter",
+                             "The shares are too high: the three players of each country add up to 100%",
+                             "The shares are too low",
+                             "The ranks are wrong"],
+                 "answer": 1,
+                 "explain": "A window function only sees the rows that are still there. After the filter, the \"country\" is just three people. So calculate first, and filter last.",
+                 "nudge": "After the filter, which rows does `SUM(turnover) OVER (PARTITION BY country)` still add up?"},
+            ],
             "hints": [
-                {"cost": 1, "text": "`ROW_NUMBER() OVER (PARTITION BY country ORDER BY turnover DESC, player_id)` gives each row exactly one rank, and uses player_id to break ties."},
-                {"cost": 1, "text": "Window functions run *after* GROUP BY in the same query. Sum per player in one CTE, then use the window functions in the next one."},
-                {"cost": 1, "text": "Calculate the share with `SUM(turnover) OVER (PARTITION BY country)` **before** you keep only the top three. If you filter first, the total only includes three players."},
+                {"cost": 1, "text": "A window function gives you a normal number, so you can calculate with it: `100 * turnover / SUM(turnover) OVER (PARTITION BY country)`. And `ORDER BY` inside `OVER` can have two columns, separated by a comma, like in the example."},
             ],
             "codex": {"title": "Window functions", "text": md("""
                 `fn() OVER (PARTITION BY … ORDER BY …)` calculates across related rows **without collapsing them**: ranks, running totals, shares.
@@ -990,29 +1149,100 @@ LEVEL = {
                 ("lena", "I'll take the incident with you. We need the generator to be **deterministic**: same seed, same data, every single time."),
             ],
             "body": md("""
-                A generator that gives **exactly** the same data every time you run it is very useful. Tests can be repeated, bugs can be reproduced, and benchmarks are fair. Your generator must become **deterministic**.
+                A generator that gives **exactly** the same data every time is very useful: tests can be repeated, bugs can be reproduced, and benchmarks are fair. Such a program is called **deterministic**. Yours isn't, yet.
 
-                Give `generator/generate.py` command-line options, for example:
+                ## Why does the data change?
 
-                `python generator/generate.py --seed 42 --players 5000 --bets 100000`
+                The code is the same on every run, so something **outside the code** must be different. In your generator, it's three things:
 
-                Common reasons why the data still changes:
-                - `random` **and** Faker both need a seed: `random.seed(seed)` and `Faker.seed(seed)`.
-                - Anything based on **`now()`** or `datetime.now()` changes every run. Use a fixed date instead (for example an `--as-of 2026-11-30` option).
-                - **Identity/serial columns** keep counting after `TRUNCATE`. Use `TRUNCATE … RESTART IDENTITY`, or set the ids yourself.
-                - Looping over a Python **set** can give a different order between runs.
+                | what | why it changes | the fix |
+                |---|---|---|
+                | `random` | every run starts from another random point | `random.seed(42)`: the same start gives the same numbers, in the same order |
+                | Faker | it has random numbers of its own | `Faker.seed(42)` |
+                | `datetime.now()` | the clock never stops | one fixed date for the whole script |
 
-                **Team trust: 3 points.** A failed check in steps 2 and 3, or a wrong answer in the review, costs one point. The points you keep become your score.
+                The number 42 is called the **seed**. Any number works, as long as it's the same one.
+
+                ## Step 1. Give your script options
+
+                QA wants to choose the seed and the size without changing your code. Python's `argparse` reads such options from the command line. In `generator/generate.py`, add `import argparse` at the top. Then put this at the start of `main()`:
+
+                ```python
+                    parser = argparse.ArgumentParser()
+                    parser.add_argument("--seed", type=int, default=42)
+                    parser.add_argument("--players", type=int, default=5000)
+                    parser.add_argument("--bets", type=int, default=100_000)
+                    parser.add_argument("--as-of", default="2026-11-30")      # the day your data ends
+                    args = parser.parse_args()
+                ```
+
+                Now `args.players` is the number that comes after `--players`, or 5000 if nobody gives one. Use the options below: `args.players` instead of `1000`, and `args.bets + 1` instead of `100_001`.
+
+                ## Step 2. Fix the random numbers
+
+                Directly under `args = parser.parse_args()`, before anything random happens:
+
+                ```python
+                    random.seed(args.seed)
+                    Faker.seed(args.seed)
+                ```
+
+                ## Step 3. Stop the clock
+
+                Replace the line `now = datetime.now(timezone.utc)` in `main()` with a fixed moment:
+
+                ```python
+                    now = datetime.fromisoformat(args.as_of).replace(tzinfo=timezone.utc)
+                ```
+
+                It turns the text `2026-11-30` into a date. (In Python, the dash in `--as-of` becomes an underscore: `args.as_of`.)
+
+                Is that the only place that looks at the clock? Press **Ctrl+F** in VS Code and search for `now(`. **Your turn:** make every place you find use the same fixed `now`. `make_bet` shows you how: it gets `now` from outside.
+
+                ## Step 4. Test it yourself
+
+                Don't let the incident channel find out for you. In the VS Code terminal, in the project folder, with `(.venv)` at the start of the line:
+
+                ```
+                python generator/generate.py --seed 42 --players 5000 --bets 100000
+                ```
+
+                Then run this in DBeaver, and write down the four values:
+
+                ```sql
+                SELECT count(*) AS bets,
+                       sum(stake) AS stakes,
+                       (SELECT string_agg(username, ', ' ORDER BY player_id) FROM players WHERE player_id <= 3) AS first_players,
+                       max(placed_at) AS last_bet
+                FROM bets;
+                ```
+
+                Run the generator **again**, and then the query. All four values must be exactly the same. If not, find the first one in this list that changed:
+
+                | what changed | what to look for |
+                |---|---|
+                | `stakes` | `random.seed` is missing |
+                | `first_players` | `Faker.seed` is missing, or it comes after `make_players` |
+                | only `last_bet` | one more place still reads the real clock, or `random.seed` comes after `make_players` |
+
+                ## More things that can change
+
+                You don't have these two problems, but you'll meet them at work:
+
+                - **Automatic ids** (`serial` or `identity` columns) keep counting after you empty a table with `TRUNCATE`. Your script sets the ids itself, so you're safe.
+                - **A Python `set`** can have a different order on every run. Loop over a list, or over `sorted(...)`.
+
+                **Team trust: 3 points.** A failed check in steps 2 and 3 of the incident, or a wrong answer in the review, costs one point. The points you keep become your score.
             """),
             "phases": [
                 {"title": "Take a snapshot",
-                 "text": "Run your generator with `--seed 42 --players 5000 --bets 100000` (or more). Then press **Run checks**, and the game saves a fingerprint of your data.",
+                 "text": "Work through steps 1 to 4 above. When two runs give you the same four values, press **Run checks**: the game saves a fingerprint of your data. This step costs no trust, so try it as often as you like.",
                  "check": checks.snapshot, "costs_heart": False},
                 {"title": "Run it again",
-                 "text": "Run **exactly the same command** again, then run the checks. Every table must be identical, down to each id, name and timestamp.",
+                 "text": "In the VS Code terminal, run **exactly the same command** again: `python generator/generate.py --seed 42 --players 5000 --bets 100000`. Then run the checks. Every table must be identical, down to each id, name and timestamp.",
                  "check": checks.same_seed, "costs_heart": True},
                 {"title": "Try a different seed",
-                 "text": "Now run it with `--seed 7`. A different seed must give different data. Then run the checks.",
+                 "text": "Now change only the seed: `python generator/generate.py --seed 7 --players 5000 --bets 100000`. Then run the checks. Different data proves that your script really uses the option.",
                  "check": checks.new_seed, "costs_heart": True},
                 {"title": "Post-incident review", "quiz": True,
                  "text": "The bug is fixed. Every incident ends with a short review: what happened, and what did we learn?"},
@@ -1033,10 +1263,6 @@ LEVEL = {
                  "answer": 1,
                  "explain": "When the input is fixed, any change in the output was caused by your code. That's how you know a fix really worked.",
                  "nudge": "Think about testing."},
-            ],
-            "hints": [
-                {"cost": 1, "text": "Set the seeds at the very top of the script, before you generate anything: `random.seed(args.seed)` and `Faker.seed(args.seed)`. A `Faker()` object created before that is fine, because `Faker.seed` is global."},
-                {"cost": 2, "text": "Same row count but different data in step 2? Search your code for `datetime.now()`, `date.today()` and `now()` (also in SQL `DEFAULT`s). Replace them with an `as_of` date, and calculate every timestamp as `as_of - timedelta(...)`."},
             ],
             "codex": {"title": "Determinism", "text": md("""
                 **Deterministic**: the same input always gives the same output. Fix every input: random seeds, the clock (pass an *as-of* date), id sequences, the order of loops.

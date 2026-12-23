@@ -80,7 +80,7 @@ def _check_dag(rep: Report, need_retries: bool = False, need_callback: bool = Fa
     missing = [t for t in TASKS if t not in f["tasks"]]
     rep.check("Tasks ingest_bets, ingest_dims, dbt_build and reconcile", not missing,
               "" if not missing else f"Missing task_ids: {', '.join(missing)}")
-    rep.check("Dependencies between the tasks", f["deps"], "" if f["deps"] else "Connect them, e.g. [ingest_bets, ingest_dims] >> dbt_build >> reconcile")
+    rep.check("Dependencies between the tasks", f["deps"], "" if f["deps"] else "Connect them: ingest_bets >> ingest_dims >> dbt_build >> reconcile")
     rep.check("The run id goes to your load script (`{{ run_id }}`)", f["run_id"],
               "" if f["run_id"] else "Pass --batch-id '{{ run_id }}' to ingest_bets.py, so each load is tied to its Airflow run")
     if need_retries:
@@ -89,7 +89,7 @@ def _check_dag(rep: Report, need_retries: bool = False, need_callback: bool = Fa
                   "In default_args: \"retries\": 2, \"retry_delay\": timedelta(minutes=1)")
     if need_callback:
         rep.check("A failure callback (`on_failure_callback`)", f["callback"],
-                  "" if f["callback"] else "Add on_failure_callback=alert to default_args (see the task)")
+                  "" if f["callback"] else "Add \"on_failure_callback\": alert to default_args (see the task)")
     return f
 
 
@@ -201,7 +201,9 @@ def dag_ran(ctx) -> Report:
               "raw._loads has no batch_id like 'manual__…'. Pass --batch-id '{{ run_id }}' and use it as the batch id.")
     if tied:
         loaded = _utc(tied[-1]["loaded_at"])
-        rr = ROOT / "dbt" / "target" / "run_results.json"
+        rr = ROOT / "dbt" / "target" / "airflow" / "run_results.json"   # the folder that the guide gives to Airflow's dbt
+        if not rr.exists():
+            rr = ROOT / "dbt" / "target" / "run_results.json"   # without --target-path, it shares the player's folder
         try:
             res = json.loads(rr.read_text(encoding="utf-8"))
             gen = _utc(res["metadata"]["generated_at"])
@@ -295,7 +297,8 @@ def incident_recovered(ctx) -> Report:
     tasks = runs().get(mark["run_id"], {})
     rep.check("The failed run has logs for all four tasks now", set(TASKS) <= set(tasks),
               "all four ran" if set(TASKS) <= set(tasks) else
-              "Start the database, then clear the failed task in the Airflow UI (Clear → downstream too), so the same run continues")
+              "Start the database. Then click the red square in Airflow, the round arrow ↻ at the top right (Clear Task Instance), "
+              "and Confirm, so the same run continues")
     loads = _airflow_loads(rep)
     if loads is None:
         return rep

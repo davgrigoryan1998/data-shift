@@ -42,7 +42,9 @@
         btn.textContent = ok ? "Copied ✓" : "Selected: press Ctrl+C";
         setTimeout(() => { btn.textContent = "Copy"; }, 1800);
       });
-      pre.append(btn);
+      const box = h("div", { class: "code-box" });   // the button stays in its corner while the code scrolls
+      pre.replaceWith(box);
+      box.append(pre, btn);
     });
     return el;
   };
@@ -76,7 +78,7 @@
     reports: {}, wrong: {}, nudges: {},
     place: {}, locked: {}, flash: {}, explains: {}, selected: {},
     typing: {}, busy: false,
-    qTried: {}, qMsg: {}, qTicks: {}, qNum: {},
+    qTried: {}, qMsg: {}, qTicks: {}, qNum: {}, again: {},
   };
   const seenKey = (id) => "pl-seen-" + id;
   const isSeen = (id) => localStorage.getItem(seenKey(id)) === "1";
@@ -327,8 +329,12 @@
         hint ? h("span", { class: "kpi-hint" }, hint) : null);
     };
     const c = CO || {};
+    const built = (findMission("1.2") || { m: {} }).m.status === "done";   // before that, there is no database yet
     const body = !CO ? h("p", { class: "muted small" }, "Connecting to your database…")
-      : !c.online ? h("p", { class: "company-off" }, ICON("plug"), "Your database is offline, so the dashboard is empty. Start Docker Desktop (or your PostgreSQL service) to bring Playline to life.")
+      : !c.online && !built ? h("p", { class: "company-off" }, ICON("chart"), "This will be Playline's live dashboard. It's empty, because the data team has no database yet. You'll build it in task 1.2.")
+      : !c.online ? h("div", { class: "company-off" }, ICON("plug"), h("div", null,
+        md("**Your database is off.** After a restart of your computer, that's normal, and your data is safe. Start **Docker Desktop** and wait until it says *Engine running*. Then type this in the VS Code terminal, in the project folder:\n\n```\ndocker compose up -d\n```\n\n*PostgreSQL without Docker (Plan B)?* Start its service in the Windows app **Services**."),
+        h("button", { type: "button", class: "btn", onclick: () => { CO = null; coFetched = 0; $("#company").replaceWith(companyEl()); loadCompany(); } }, "Look again")))
       : h("div", { class: "kpis" },
         tile("users", "Players", c.players, n0, c.players == null ? "Task 1.3 creates them" : null),
         tile("ticket", "Bets", c.bets, n0, c.bets == null ? "Task 1.5 creates them" : null),
@@ -339,43 +345,61 @@
         h("span", { class: "company-logo", html: '<svg aria-hidden="true"><use href="#pl-logo"/></svg>' }),
         h("div", null, h("p", { class: "company-name" }, h("span", { class: "wordmark" }, "Play", h("span", null, "line")), h("span", { class: "stage-pill" }, STAGES[levelsDone] || "Startup")),
           h("p", { class: "muted small" }, (G.levels.find((l) => l.unlocked && !l.done) || G.levels[0]).stage || "")),
-        h("span", { class: "live" + (c.online ? " on" : "") }, !CO ? "Connecting…" : c.online ? "Live from your database" : "Offline")),
+        h("span", { class: "live" + (c.online ? " on" : "") }, !CO ? "Connecting…" : c.online ? "Live from your database" : built ? "Offline" : "Not built yet")),
       body);
   }
 
   const TYPE_ICON = { lore: "lesson", field: "wrench", sql: "search", puzzle: "puzzle", boss: "siren" };
 
-  // A level as a path of task nodes, like a map through one floor of the office.
+  // A level as a path of task nodes, like a map through one floor of the office. When the tasks don't fit side by
+  // side, the path turns around and comes back on the next row, so a long level stays readable in a small window.
   function levelMap(l) {
     const ms = l.missions;
-    const n = ms.length;
-    const pts = ms.map((m, i) => ({ x: n > 1 ? 6 + i * (88 / (n - 1)) : 50, y: 38 + 24 * Math.sin(i * 1.15 + 0.4) }));
-    const curve = (upto) => pts.slice(0, upto + 1).map((p, i) => {
-      if (i === 0) return "M" + p.x * 10 + " " + p.y * 2;
-      const a = pts[i - 1];
-      const mx = (a.x + p.x) * 5;
-      return "C" + mx + " " + a.y * 2 + " " + mx + " " + p.y * 2 + " " + p.x * 10 + " " + p.y * 2;
-    }).join(" ");
     const lastDone = ms.reduce((acc, m, i) => (m.status === "done" ? i : acc), -1);
     const openIdx = ms.findIndex((m) => m.status === "open");
     const reach = openIdx >= 0 ? openIdx : lastDone;
-    const svg = '<svg viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true">' +
-      '<path class="trail" d="' + curve(n - 1) + '"/>' +
-      (reach > 0 ? '<path class="trail done" d="' + curve(reach) + '"/>' : "") + "</svg>";
-    const map = h("div", { class: "map", html: svg });
-    ms.forEach((m, i) => {
-      const p = pts[i];
+    const nodes = ms.map((m) => {
       const inner = [
         h("span", { class: "node-dot" }, m.status === "done" ? ICON("check") : m.status === "locked" ? ICON("lock") : ICON(TYPE_ICON[m.type])),
         h("span", { class: "node-label" }, h("span", { class: "node-id" }, m.id), h("span", { class: "node-title" }, m.title)),
         m.status === "done" ? h("span", { class: "node-stars" }, "★".repeat(m.stars) + "☆".repeat(3 - m.stars)) : null,
         m.status === "open" ? h("span", { class: "you" }, "You") : null,
       ];
-      const attrs = { class: "node s-" + m.status + " t-" + m.type + (m.type === "boss" ? " boss" : ""), style: "left:" + p.x + "%;top:" + p.y + "%",
+      const attrs = { class: "node s-" + m.status + " t-" + m.type + (m.type === "boss" ? " boss" : ""),
         title: m.title + " · " + TYPES[m.type].label + " · +" + m.xp + " XP" };
-      map.append(m.status === "locked" ? h("span", attrs, inner) : h("a", { ...attrs, href: "#/task/" + m.id }, inner));
+      return m.status === "locked" ? h("span", attrs, inner) : h("a", { ...attrs, href: "#/task/" + m.id }, inner);
     });
-    return h("div", { class: "map-wrap" }, map);
+    const trail = h("div", { class: "map-trail", "aria-hidden": "true" });
+    const map = h("div", { class: "map" }, trail, nodes);
+
+    const NODE = 122, ROW = 164, PAD = 14, TURN = 92;   // pixels: a task with its title, a row, the edges, how wide a turn is
+    const place = (width) => {
+      const inside = width - 2 * PAD;
+      const rows = Math.ceil(ms.length / Math.max(1, Math.floor(inside / NODE)));
+      const cols = Math.ceil(ms.length / rows);
+      const wave = rows > 1 ? 10 : 60;
+      const pts = ms.map((m, i) => {
+        const row = Math.floor(i / cols);
+        const col = row % 2 ? cols - 1 - (i % cols) : i % cols;   // every second row runs from right to left
+        return { row, x: PAD + (col + 0.5) * inside / cols, y: row * ROW + wave * Math.sin(i * 1.15 + 0.4) };
+      });
+      const up = Math.min(...pts.map((p) => p.y)) - 34;   // the highest task sits just under the level's title
+      pts.forEach((p) => { p.y -= up; });
+      const curve = (upto) => pts.slice(0, upto + 1).map((p, i) => {
+        if (i === 0) return "M" + p.x + " " + p.y;
+        const from = pts[i - 1];
+        const mid = (from.x + p.x) / 2;
+        const turn = from.row === p.row ? 0 : from.row % 2 ? -TURN : TURN;   // a turn goes around the titles
+        return "C" + (turn ? from.x + turn : mid) + " " + from.y + " " + (turn ? p.x + turn : mid) + " " + p.y + " " + p.x + " " + p.y;
+      }).join(" ");
+      map.style.height = Math.max(...pts.map((p) => p.y)) + 96 + "px";
+      nodes.forEach((el, i) => { el.style.left = pts[i].x + "px"; el.style.top = pts[i].y + "px"; });
+      trail.innerHTML = '<svg><path class="trail" d="' + curve(ms.length - 1) + '"/>' +
+        (reach > 0 ? '<path class="trail done" d="' + curve(reach) + '"/>' : "") + "</svg>";
+    };
+    const ruler = h("div");   // has a width but no height, so drawing the map doesn't trigger a new measurement
+    new ResizeObserver(([e]) => place(e.contentRect.width)).observe(ruler);
+    return h("div", { class: "map-wrap" }, ruler, map);
   }
 
   function todayCard(href, icon, eyebrow, title, due, btn) {
@@ -598,6 +622,8 @@
     if (rep && !rep.passed && rep.checks.some((c) => !c.ok && /database|docker|\.env|postgres|connect/i.test(c.label))) {
       p.append(h("p", { class: "doctor-link" }, ICON("stethoscope"), " Problems with Docker, .env or the database? ",
         h("a", { href: "#/help", onclick: () => { doc.result = null; setTimeout(runDoctor, 50); } }, "Run the setup doctor →")));
+    } else if (rep && !rep.passed) {
+      p.append(h("p", { class: "doctor-link" }, ICON("help"), h("span", {}, "Did a command show an error? ", h("a", { href: "#/help" }, "Look it up in Help →"))));
     }
     return p;
   }
@@ -803,8 +829,16 @@
     const list = h("ol", { class: "steps" });
     b.phases.forEach((p, i) => {
       const state = i < b.phase ? "done" : i === b.phase ? "current" : "future";
-      const li = h("li", { class: "step " + state },
-        h("p", { class: "step-title" }, h("span", { class: "step-num" }, state === "done" ? "✓" : String(i + 1)), p.title));
+      const num = h("span", { class: "step-num" }, state === "done" ? "✓" : String(i + 1));
+      if (state === "done") {   // a finished step stays readable: the next one often builds on it
+        const key = m.id + ":" + i;
+        list.append(h("li", { class: "step done" },
+          h("details", { open: ui.again[key], ontoggle: (e) => { ui.again[key] = e.target.open; } },
+            h("summary", { class: "step-title" }, num, p.title, h("span", { class: "again muted small" }, "Read again")),
+            md(p.text, "step-text"), p.quiz ? quizEl(m) : null)));
+        return;
+      }
+      const li = h("li", { class: "step " + state }, h("p", { class: "step-title" }, num, p.title));
       if (state === "current") {
         li.append(md(p.text, "step-text"));
         if (p.quiz) li.append(quizEl(m));
@@ -1176,12 +1210,49 @@
     render();
   }
 
+  // Does this entry answer the text? 2: it knows the pasted error. 1: it has all the typed words. 0: no.
+  let helpQuery = "";
+  function helpHit(entry, text) {
+    if (!text) return 1;
+    if ((entry.e || []).some((e) => new RegExp(e, "i").test(text))) return 2;
+    const all = (entry.q + " " + entry.a).toLowerCase();
+    return text.toLowerCase().split(" ").every((w) => all.includes(w)) ? 1 : 0;
+  }
+
+  function faqCard() {
+    const none = h("p", { class: "muted", hidden: true }, "Nothing here matches. Try the last lines of the error, or only one or two words of it.");
+    const groups = (window.HELP_FAQ || []).map((g) => {
+      const items = g.items.map((f) => ({ f, el: h("details", null, h("summary", null, mdInline(f.q)), md(f.a)) }));
+      return { items, el: h("section", { class: "faq-group" }, h("h3", { class: "eyebrow" }, g.group), h("div", { class: "faq" }, items.map((x) => x.el))) };
+    });
+    // Filter in place, so typing doesn't re-render the page or lose focus.
+    const filter = () => {
+      const text = helpQuery.replace(/\s+/g, " ").trim();
+      const hits = groups.map((g) => g.items.map((x) => helpHit(x.f, text)));
+      const best = Math.max(...hits.flat());   // an error we know: show only its answers, already open
+      groups.forEach((g, i) => {
+        g.items.forEach((x, k) => {
+          const show = best > 0 && hits[i][k] === best;
+          x.el.hidden = !show;
+          if (best === 2) x.el.open = show;
+        });
+        g.el.hidden = g.items.every((x) => x.el.hidden);
+      });
+      none.hidden = best > 0;
+    };
+    const search = h("textarea", { class: "wiki-search help-search", rows: 2, placeholder: "Paste the whole error message here, or type a word like airflow",
+      "aria-label": "Search the frequent problems", oninput: (e) => { helpQuery = e.target.value; filter(); } });
+    search.value = helpQuery;
+    filter();
+    return h("section", { class: "card" }, h("h2", { class: "card-title" }, "Frequent problems"), search, none, groups.map((g) => g.el));
+  }
+
   function viewHelp() {
     const v = h("div", { class: "view" });
     v.append(h("header", { class: "page-head" },
       h("p", { class: "eyebrow" }, "Help"),
       h("h1", null, "Stuck? Let's find out why"),
-      h("p", { class: "lede" }, "Most problems in the first levels come from the setup: Docker, the .env file or the database login. The setup doctor checks all of it on your computer, and tells you what to fix first. It only reads, like every check.")));
+      h("p", { class: "lede" }, "Do you have an error message? Paste it below, and see if we know it. In the first levels, most problems come from the setup: Docker, the .env file or the database login. The setup doctor checks all of that on your computer, and tells you what to fix first. It only reads, like every check.")));
     const card = h("section", { class: "card doctor" },
       h("div", { class: "doctor-head" },
         h("span", { class: "today-icon" }, ICON("stethoscope")),
@@ -1199,9 +1270,7 @@
             it.fix ? h("span", { class: "doctor-fix" }, h("strong", null, "Fix: "), mdInline(it.fix)) : null)))));
     }
     v.append(card);
-    v.append(h("section", { class: "card" }, h("h2", { class: "card-title" }, "Frequent problems"),
-      h("div", { class: "faq" }, (window.HELP_FAQ || []).map((f) =>
-        h("details", null, h("summary", null, mdInline(f.q)), md(f.a))))));
+    v.append(faqCard());
     v.append(h("section", { class: "card" }, h("h2", { class: "card-title" }, "New here?"),
       h("p", { class: "muted small" }, "A one-minute tour of how Data Shift works."),
       h("div", { class: "row-actions" }, h("button", { class: "btn", type: "button", onclick: () => showWelcome(0) }, "Show the welcome tour"))));

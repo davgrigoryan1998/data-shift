@@ -1,17 +1,16 @@
-"""Level 1: the SQL warm-up on the stand-in database, and the guides of 1.3 to 1.7 followed on a real Postgres.
+"""Level 1: the SQL warm-up on the stand-in database, and the guides of 1.3 to 1.B followed on a real Postgres.
 
 The second part starts a throwaway Postgres container, so it only runs when you ask for it: set DATASHIFT_DOCKER=1.
 Your own database is never touched: the container has its own name, a free port and no volume.
 """
 import os
 import re
-import socket
 import subprocess
 import sys
-import time
 import unittest
 
 from tests import helpers
+from tests.helpers import blocks, failed
 from datashift.checks import base, level1, sqlgrade
 from datashift.content import MISSIONS, level1 as content
 from datashift.paths import ROOT
@@ -23,14 +22,6 @@ SELECT p.player_id, p.username, count(d.transaction_id) AS deposits, round(coale
 FROM players p LEFT JOIN d ON d.player_id = p.player_id
 GROUP BY p.player_id, p.username;"""
 WARMUP = ("1.S1", "1.S2", "1.S3")
-
-
-def blocks(mid: str, lang: str) -> list[str]:
-    return re.findall(rf"```{lang}\n(.*?)```", MISSIONS[mid]["body"], re.S)
-
-
-def failed(rep) -> list[tuple]:
-    return [(c["label"], c["detail"]) for c in rep.items if not c["ok"]]
 
 
 def save_query(mid: str, sql: str) -> None:
@@ -103,28 +94,14 @@ class RealPostgresTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         helpers.fresh_root("sql", "generator")
-        with socket.socket() as s:
-            s.bind(("127.0.0.1", 0))
-            port = s.getsockname()[1]
-        (ROOT / ".env").write_text(f"POSTGRES_USER=test\nPOSTGRES_PASSWORD=test-only\nPOSTGRES_DB=test\nPOSTGRES_PORT={port}\n")
-        cls.name = f"datashift-test-{os.getpid()}"
-        subprocess.run(["docker", "run", "-d", "--rm", "--name", cls.name, "--env-file", str(ROOT / ".env"),
-                        "-p", f"127.0.0.1:{port}:5432", "-p", f"[::1]:{port}:5432", "postgres:16"],
-                       check=True, capture_output=True, timeout=300)
-        cls.addClassCleanup(subprocess.run, ["docker", "stop", cls.name], capture_output=True, timeout=60)
-        for _ in range(60):
-            try:
-                base.connect().close()
-                return
-            except base.DatabaseError:
-                time.sleep(0.5)
-        raise RuntimeError("The test database didn't start")
+        helpers.start_postgres(cls)
 
-    def generate(self, code: str) -> None:
+    def generate(self, code: str, *options: str, times: int = 2) -> str:
         (ROOT / "generator" / "generate.py").write_text(code, encoding="utf-8")
-        for _ in range(2):  # the guide says: run it twice
-            p = subprocess.run([sys.executable, "generator/generate.py"], cwd=ROOT, capture_output=True, text=True, timeout=120)
+        for _ in range(times):  # the guides say: run it twice
+            p = subprocess.run([sys.executable, "generator/generate.py", *options], cwd=ROOT, capture_output=True, text=True, timeout=120)
             self.assertEqual(p.returncode, 0, p.stderr[-1500:])
+        return p.stdout
 
     def ask(self, sql: str) -> list[tuple]:
         with base.connect() as conn:
@@ -132,32 +109,30 @@ class RealPostgresTest(unittest.TestCase):
 
     def test_follow_the_guides(self):
         # 1.3: the pasted code, exactly as it is.
-        players = blocks("1.3", "python")
-        self.generate("\n\n".join(players))
+        self.generate(helpers.generator("1.3"))
         self.assertEqual(failed(level1.first_players({})), [])
 
-        # 1.5: the guide's code, plus the parts it leaves to the player.
-        make_bet, copy = blocks("1.5", "python")
-        self.generate("\n\n".join(players[:-1]) + f"\n\nTABLES = '''{blocks('1.5', 'sql')[0]}'''\n" + '''
-GAMES = [(i, f"Game {i}", ["football", "tennis", "slots", "roulette"][i % 4], [1.0, 1.0, 0.1, 0.5][i % 4]) for i in range(1, 25)]
-GAME_WEIGHTS = [30 // i + 1 for i in range(1, 25)]
-''' + make_bet + '''
-now = datetime.now(timezone.utc)
-players = make_players(1000)
-ids = [p[0] for p in players]
-bets = [make_bet(i, ids, GAMES, now) for i in range(1, 100_001)]
-kinds = random.choices(["deposit", "withdrawal", "bonus"], weights=[60, 30, 10], k=2000)
-payments = [(i, random.choice(ids), round(random.uniform(5, 500), 2), kind, now - timedelta(days=random.uniform(0, 365)))
-            for i, kind in enumerate(kinds, 1)]
-with connect() as conn, conn.cursor() as cur:
-    cur.execute(CREATE_PLAYERS)
-    cur.execute(TABLES)
-    cur.executemany("INSERT INTO players VALUES (%s, %s, %s, %s, %s, %s, %s)", players)
-    cur.executemany("INSERT INTO games VALUES (%s, %s, %s, %s)", GAMES)
-''' + "".join(f"    {line}\n" for line in copy.strip().splitlines()) + '''
-    cur.executemany("INSERT INTO transactions VALUES (%s, %s, %s, %s, %s)", payments)
-''')
+        # 1.5: a bet can't be older than the player's account. The guide got this wrong once: the checks must notice.
+        code = helpers.generator("1.5")
+        start = "placed = registered + (now - registered) * random.random() ** 2"
+        self.assertIn(start, code)
+        self.generate(code.replace(start, "placed = now - timedelta(days=random.uniform(0, 365))"), times=1)
+        self.assertEqual([label for label, _ in failed(level1.bets_and_payments({}))], ["No bet is placed before its player signed up"])
+        said = self.generate(code)
+        self.assertEqual(said.strip(), "Inserted 1000 players, 20 games, 100000 bets, 2000 transactions")
+        self.assertIn(said.strip(), MISSIONS["1.5"]["body"])
         self.assertEqual(failed(level1.bets_and_payments({})), [])
+        margin, popular, wrong_bet = blocks("1.5", "sql")
+        self.assertTrue(2 < self.ask(margin)[0][0] < 9, self.ask(margin))
+        by_game = self.ask(popular)
+        self.assertEqual(by_game[0][0], "Premier League")
+        self.assertGreater(by_game[0][1], 5 * by_game[-1][1])
+        import psycopg
+        with self.assertRaises(psycopg.errors.ForeignKeyViolation) as refused, psycopg.connect(**base.conn_params()) as conn:
+            conn.execute(wrong_bet)
+        for shown in re.findall(r"`(insert or update .*?|Key \(player_id\).*?)`", MISSIONS["1.5"]["body"]):
+            self.assertIn(shown, str(refused.exception))
+        self.assertEqual(self.ask("SELECT count(*) FROM bets"), [(100000,)])
 
         # 1.S1 to 1.S3: every example runs and shows something, except the one that must fail.
         ran = 0
@@ -190,10 +165,69 @@ with connect() as conn, conn.cursor() as cur:
             save_query(mid, sql)
             self.assertEqual(failed(MISSIONS[mid]["check"]({})), [], mid)
 
+        # 1.G: the report that goes on a branch, one row per country.
+        self.assertEqual(len(self.ask(blocks("1.G", "sql")[0])), 8)
+
         # 1.7: the old report runs, and the game doesn't accept it.
         save_query("1.7", content.OLD_QUERY.replace("```sql", "").replace("```", ""))
         self.assertEqual(self.ask((ROOT / "sql/1.7_ggr.sql").read_text())[0][0], "Malta")
         self.assertFalse(level1.revenue_report({}).passed)
+
+        # 1.8: the example with games, then the same three layers with players.
+        example, layers = blocks("1.8", "sql")
+        rows = self.ask(example)
+        self.assertEqual(len(rows), 20)
+        for category in {r[0] for r in rows}:
+            mine = [r for r in rows if r[0] == category]
+            self.assertEqual([r[3] for r in mine], list(range(1, len(mine) + 1)))
+            self.assertEqual({r[4] for r in mine}, {sum(r[2] for r in mine)})
+        totals = """SELECT p.country, p.player_id, p.username, sum(b.stake) AS turnover
+                    FROM players p JOIN bets b ON b.player_id = p.player_id
+                    WHERE b.status IN ('won', 'lost') GROUP BY p.country, p.player_id, p.username"""
+        ranked = """SELECT *, 100 * turnover / SUM(turnover) OVER (PARTITION BY country) AS share,
+                    ROW_NUMBER() OVER (PARTITION BY country ORDER BY turnover DESC, player_id) AS place FROM totals"""
+        last = "round(turnover, 2) AS turnover, round(share, 2) AS share_pct, place AS rank_in_country"
+        query = (layers.replace("-- your query from step 2", totals).replace("-- your query from step 3, reading FROM totals", ranked)
+                 .replace("SELECT …", f"SELECT country, player_id, username, {last}").replace("WHERE …", "WHERE place <= 3"))
+        save_query("1.8", query)
+        self.assertEqual(failed(level1.top_players({})), [])
+        top = self.ask(query)
+        self.assertEqual(len(top), 24)
+        self.assertAlmostEqual(level1.highest_share(), max(float(r[4]) for r in top))
+
+    def test_same_seed_same_data(self):
+        """1.B, with the mistakes that its table of clues describes."""
+        right = helpers.generator("1.B")
+        command = blocks("1.B")[0].split()[2:]
+        look = blocks("1.B", "sql")[0]
+
+        def changed(code: str) -> list[str]:
+            """The columns of the guide's query that change between two runs."""
+            seen = []
+            for _ in range(2):
+                self.generate(code, *command, times=1)
+                seen.append(self.ask(look)[0])
+            names = ["bets", "stakes", "first_players", "last_bet"]
+            return [n for n, a, b in zip(names, *seen) if a != b]
+
+        self.assertEqual(changed(right.replace("    random.seed(args.seed)\n", ""))[0], "stakes")
+        self.assertEqual(changed(right.replace("    Faker.seed(args.seed)\n", "")), ["first_players"])
+        clock = right.replace("def make_players(n, now):\n", "def make_players(n, now):\n    now = datetime.now(timezone.utc)\n")
+        self.assertEqual(changed(clock), ["last_bet"])
+        self.assertEqual(changed(right), [])
+
+        first = level1.snapshot({})
+        self.assertEqual(failed(first), [])
+        again, other = (re.search(r"`python generator/generate.py (.*?)`", p["text"]).group(1).split() for p in MISSIONS["1.B"]["phases"][1:3])
+        self.assertEqual(again, command[1:] if command[0].endswith(".py") else command)
+        mark = {"mark": first.extra["mark"]}
+        self.generate(right, *again, times=1)
+        self.assertEqual(failed(level1.same_seed(mark)), [])
+        self.assertFalse(level1.new_seed(mark).passed)
+        self.generate(right, *other, times=1)
+        self.assertEqual(failed(level1.new_seed(mark)), [])
+        self.assertFalse(level1.same_seed(mark).passed)
+        self.assertEqual(failed(level1.bets_and_payments({})), [])  # still good data, with 5,000 players
 
 
 if __name__ == "__main__":

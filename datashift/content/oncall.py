@@ -424,16 +424,25 @@ ONCALL = [
                  "The port must be 8080", "psycopg doesn't work in Docker"],
      "answer": 1,
      "explain": "Configuration from the environment (POSTGRES_HOST) lets the same code run on a laptop and in a container."},
-    {"id": "oc-catchup", "after": "6.1", "difficulty": 2, "npc": "maya", "title": "8,000 runs in the queue",
+    {"id": "oc-catchup", "after": "6.1", "difficulty": 2, "npc": "maya", "title": "8,000 old runs",
      "text": md("""
-        Someone switched on a new hourly DAG with `start_date=datetime(2026, 1, 1)`. Airflow now has 8,000 runs queued, and the warehouse is busy for days.
+        In December, someone switched on this new DAG:
 
-        What was missing?
+        ```python
+        with DAG(
+            dag_id="hourly_report",
+            schedule="@hourly",
+            start_date=datetime(2026, 1, 1),
+            catchup=True,
+        ) as dag:
+        ```
+
+        Now Airflow works through more than 8,000 old runs, and the warehouse is busy for days. What's the fix?
      """),
-     "options": ["More workers", "catchup=False: without it, Airflow creates a run for every hour since start_date",
-                 "A later schedule", "retries=0"],
+     "options": ["More workers", "`catchup=False`: with `True`, Airflow makes a run for every hour since `start_date`",
+                 "A later `start_date`, every time you deploy", "`retries=0`"],
      "answer": 1,
-     "explain": "Switch catchup off, and backfill deliberately when you really need history."},
+     "explain": "With `catchup=False`, only the latest hour runs. In Airflow 2, `True` was even the default, so old DAGs still surprise people. When you really need history, start a backfill on purpose."},
     {"id": "oc-retry-bug", "after": "6.4", "difficulty": 2, "npc": "lena", "title": "Ten retries, ten failures",
      "text": md("""
         A task fails with `KeyError: 'ggr'` on every attempt. Someone set `retries=10` "to be safe". Now each run takes an hour to fail.

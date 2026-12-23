@@ -1,6 +1,46 @@
 from ..checks import level4 as checks
 from ._md import md
 
+MART_STEP = md("""
+    Write `pipelines/build_marts.py`. It needs only the warehouse, not Postgres, so it's a short script:
+
+    1. Open `data/warehouse.duckdb` with `duckdb.connect`, and set the time zone to UTC, like in your other scripts.
+    2. Create the schema `marts`, if it doesn't exist yet.
+    3. Rebuild `marts.daily_ggr` from `raw.bets`, with `CREATE OR REPLACE TABLE … AS SELECT …`. The `SELECT` is almost the one from task 4.3, step 2: add the number of settled bets.
+    4. Print how many days the mart has, and close the connection.
+
+    Close your DuckDB terminal (`.quit`) or disconnect DBeaver. Then run it in the VS Code terminal, in the project folder, with `(.venv)` at the start of the line:
+
+    ```
+    python pipelines/build_marts.py
+    ```
+
+    *You should see* the number of days that your script prints. Then run the checks: the game compares every day with the app's database. A failed check in this step costs nothing.
+""")
+
+DASHBOARD_STEP = md("""
+    Copy `sql/4.3_rolling.sql` to `sql/4.B_dashboard.sql`. It must return the same result as before, but read **only** `marts.daily_ggr`. The mart already has one row per day, so your first `WITH` block becomes very short.
+
+    **Look before you check.** A failed check costs a trust point here, so find out yourself what your query reads. In the VS Code terminal, open the warehouse with `duckdb -readonly data/warehouse.duckdb`. Then type `EXPLAIN` and a space, paste your query after it, and press Enter.
+
+    *You should see* a drawing of the **query plan**. It's read from the bottom up, and at the bottom are the tables: `Table: warehouse.marts.daily_ggr`. If you find `raw.bets` there, the dashboard still scans every bet.
+
+    Type `.quit`, then run the checks.
+""")
+
+FRESH_STEP = md("""
+    A mart is a copy, so it's only useful if it's up to date. Let the app work for a while, load the changes, and rebuild the mart. In the VS Code terminal, in the project folder, in this order:
+
+    ```
+    python -m datashift.tools.app_activity
+    python pipelines/ingest_bets.py --incremental
+    python pipelines/build_marts.py
+    ```
+
+    What happens if you forget the third line? The warehouse has the new bets, but the dashboard doesn't show them, and nobody gets an error. Then run the checks: the mart must include the new settlements.
+""")
+
+
 LEVEL = {
     "id": 4,
     "name": "The Data Warehouse",
@@ -105,28 +145,56 @@ LEVEL = {
                 ("lena", "Then we load `players` and `games` too. They're small, so remember task 3.5: the simplest strategy wins."),
             ],
             "body": md("""
-                Copy `players` and `games` from Postgres into your warehouse as `raw.players` and `raw.games`. Both tables are small, so a **full reload** on every run is the right strategy: simple, and always correct.
+                You'll copy `players` and `games` from Postgres into your warehouse, as `raw.players` and `raw.games`. Both tables are small, so a **full reload** on every run is the right strategy: simple, and always correct.
 
-                ## Plan
+                ## Step 1. Write the script
 
-                Write `pipelines/ingest_dims.py`: connect to both databases, replace `raw.players` and `raw.games` with a fresh copy (`CREATE OR REPLACE TABLE … AS SELECT …`), and log the run in `raw._loads` if you like. Run it, then try a join in DuckDB:
+                Create `pipelines/ingest_dims.py`. You've already written almost all of it, in `pipelines/ingest_bets.py`:
+
+                1. Copy the imports, `WAREHOUSE` and `connect()` from there. This script has no options, so you don't need `argparse`.
+                2. Make sure the schema `raw` exists.
+                3. Replace `raw.players` with a fresh copy of `pg.public.players`, in the same way `full_load` does it for bets. The two extra columns are optional here.
+                4. Do the same for `games`.
+                5. Print how many rows each table has, and close the connection.
+
+                ## Step 2. Run it, twice
+
+                In the VS Code terminal, in the project folder, with `(.venv)` at the start of the line:
+
+                ```
+                python pipelines/ingest_dims.py
+                ```
+
+                *You should see* the numbers your script prints: 5,000 players, and as many games as you made in task 1.5. Run it again: the numbers must stay the same.
+
+                *An error about another process?* Your DuckDB terminal or DBeaver still has the warehouse open. Type `.quit` there, or disconnect.
+
+                ## Step 3. Answer Priya's question
+
+                Now the warehouse knows countries. In the same terminal, run `duckdb -readonly data/warehouse.duckdb`, then:
 
                 ```sql
                 SELECT p.country, count(*) AS bets, round(sum(b.stake), 2) AS turnover
                 FROM raw.bets b
-                JOIN raw.players p USING (player_id)
+                JOIN raw.players p ON p.player_id = b.player_id
                 GROUP BY p.country
                 ORDER BY turnover DESC;
                 ```
+
+                *You should see* 8 countries. **Turnover** is all the money that players staked. Try a question of your own too: which game category gets the most bets?
+
+                ## Step 4. Run the checks
+
+                Type `.quit`, then press **Run checks**. The game compares both tables with the app.
             """),
             "objectives": [
-                "`pipelines/ingest_dims.py` replaces `raw.players` and `raw.games` with fresh copies from Postgres.",
-                "Running it twice doesn't create duplicates.",
-                "Try the join above, and a question of your own.",
+                "**Step 1:** `pipelines/ingest_dims.py` replaces `raw.players` and `raw.games` with fresh copies from Postgres.",
+                "**Step 2:** running it twice doesn't create duplicates.",
+                "**Step 3:** you've joined bets and players, and asked a question of your own.",
             ],
             "check": checks.dims_loaded,
             "hints": [
-                {"cost": 1, "text": "Reuse the connection code from `ingest_bets.py`. With the Postgres database attached as `pg`, each table is one statement: `CREATE OR REPLACE TABLE raw.players AS SELECT * FROM pg.public.players`."},
+                {"cost": 1, "text": "Each table is one statement: `CREATE OR REPLACE TABLE raw.players AS SELECT * FROM pg.public.players`."},
             ],
             "codex": {"title": "Facts and dimensions", "text": md("""
                 **Facts** are events you count and sum (bets, payments). **Dimensions** describe them (who, what, where: players, games).
@@ -148,36 +216,110 @@ LEVEL = {
                 ("maya", "I need daily GGR with a **7-day moving average** next to it, for the last 30 days."),
             ],
             "body": md("""
+                Write a query that returns exactly these columns, from your warehouse (`raw.bets`):
+
                 | column | meaning |
                 |---|---|
                 | day | `'YYYY-MM-DD'`, the UTC date of `settled_at` |
-                | ggr | stakes − payouts of the bets settled that day (won or lost), 2 decimals |
-                | ggr_7d_avg | the average daily GGR over **the 7 calendar days ending on this day** (days without settlements are left out of the average), 2 decimals |
+                | ggr | stakes − payouts of the bets settled that day (won or lost), rounded to 2 decimals |
+                | ggr_7d_avg | the average daily GGR over **the 7 calendar days ending on this day**, rounded to 2 decimals. Days without settlements are left out of the average |
 
-                Only the last 30 days: days after (the newest settlement day − 30 days). Oldest first. Read from your warehouse (`raw.bets`).
+                Only the last 30 days: days after (the newest settlement day − 30 days). Oldest first.
 
-                ## Window frames
+                ## Step 1. See it on paper
 
-                A window function can look at a **frame** of rows around the current one. Two kinds:
+                A **moving average** makes jumps smaller: every day shows the average of the last few days. This is how it works with 3 days:
 
-                - `ROWS BETWEEN 6 PRECEDING AND CURRENT ROW`: the 6 rows before this one, and this one. If a day is missing, it reaches further back than 7 days.
-                - `RANGE BETWEEN INTERVAL 6 DAY PRECEDING AND CURRENT ROW`: every row whose date is within the last 7 days, however many rows that is. That's what Maya asked for.
+                | day | ggr | 3-day average | calculated from |
+                |---|---|---|---|
+                | 1 May | 30 | 30 | 30 |
+                | 2 May | 90 | 60 | 30, 90 |
+                | 3 May | 60 | 60 | 30, 90, 60 |
+                | 4 May | 0 | 50 | 90, 60, 0 |
+                | 6 May | 90 | 45 | 0, 90 |
 
-                ## Steps
+                Look at the last row. There's no row for 5 May, so only two days are in the window of 6 May: the 4th and the 6th.
 
-                1. A CTE `daily`: one row per day with its GGR, over **all** days.
-                2. Add the moving average with `avg(ggr) OVER (ORDER BY day RANGE BETWEEN …)`.
-                3. Only then keep the last 30 days. Filter earlier, and the first days of your window lose their history.
+                ## Step 2. One row per day
+
+                In the VS Code terminal, in the project folder, open the warehouse:
+
+                ```
+                duckdb -readonly data/warehouse.duckdb
+                ```
+
+                Then switch to UTC, and count the GGR of each day:
+
+                ```sql
+                SET TimeZone = 'UTC';
+                ```
+
+                ```sql
+                SELECT CAST(settled_at AS DATE) AS day, sum(stake - payout) AS ggr
+                FROM raw.bets
+                WHERE status IN ('won', 'lost')
+                GROUP BY day
+                ORDER BY day DESC
+                LIMIT 5;
+                ```
+
+                *You should see* the five newest days. Some may be negative: on those days, the players won more than they lost. `CAST(… AS DATE)` cuts off the time and leaves a real date. The next step needs real dates, not text.
+
+                ## Step 3. Add the moving average
+
+                It's a window function, like in task 1.8, with one new part: the **frame**. The frame says which rows around the current one belong to the window:
+
+                ```sql
+                avg(ggr) OVER (ORDER BY day RANGE BETWEEN INTERVAL 6 DAY PRECEDING AND CURRENT ROW)
+                ```
+
+                **How to read it:** sort by day, and take every row from 6 days before this one up to this one. Together with today, that's 7 days.
+
+                You'll often see `ROWS BETWEEN 6 PRECEDING AND CURRENT ROW` instead. That counts **rows**, not days. If a day is missing, it reaches back further than a week. Maya asked for calendar days, so you need `RANGE`.
+
+                **Your turn.** Create `sql/4.3_rolling.sql` in VS Code. Put the query from step 2 into a `WITH` block called `daily`, without its `ORDER BY` and `LIMIT`. In the next `SELECT`, take `day` and `ggr`, and add the moving average. Save the file, and run it at the DuckDB prompt:
+
+                ```
+                .read sql/4.3_rolling.sql
+                ```
+
+                *You should see* one row for every day in your data, with two numbers.
+
+                ## Step 4. Keep the last 30 days
+
+                Put step 3 into a second `WITH` block. In the last `SELECT`:
+
+                1. Keep only the days after the newest day − 30. `SELECT max(day) FROM daily` gives you the newest day, and you can write `- 30` after it.
+                2. Round both numbers to 2 decimals.
+                3. Turn the day into text with `strftime(day, '%Y-%m-%d')`, and sort from old to new.
+
+                **Why not filter earlier?** Then the first days of the report would have no earlier days in their window, and their averages would be wrong. First calculate, then filter, like in task 1.8.
+
+                *You should see* 30 rows. Check one of them by hand: is its average really the mean of the 7 days up to it?
+
+                ## Step 5. Close it and run the checks
+
+                Type `.quit`, answer the question below, then press **Run checks**.
             """),
             "objectives": [
-                "Save your query in `sql/4.3_rolling.sql`, and run it on your warehouse.",
-                "Check a day by hand: is its average really the mean of the 7 days up to it?",
+                "**Step 2:** you've seen the GGR of your newest days.",
+                "**Steps 3–4:** `sql/4.3_rolling.sql` returns the last 30 days with `day`, `ggr` and `ggr_7d_avg`, oldest first.",
+                "**Step 4:** you've checked one average by hand.",
             ],
             "sql": {"file": "sql/4.3_rolling.sql", "columns": ["day", "ggr", "ggr_7d_avg"]},
             "check": checks.rolling_ggr,
+            "questions": [
+                {"id": "bad_day", "q": "One Sunday, many players win, and the day's GGR is far below zero. All the other days are normal. What does `ggr_7d_avg` do?",
+                 "options": ["It falls just as far, but only on that Sunday",
+                             "It falls a little, and stays lower until the Sunday is more than 6 days ago",
+                             "Nothing: an average ignores unusual days",
+                             "It falls a little, and stays lower for the rest of the report"],
+                 "answer": 1,
+                 "explain": "Each day counts for one seventh, in 7 different averages. So the jump gets smaller, but it lasts longer. When the average moves, always look at the single days too: one of them may explain it.",
+                 "nudge": "In how many different 7-day windows is that Sunday?"},
+            ],
             "hints": [
-                {"cost": 1, "text": "The UTC date in DuckDB: `CAST(settled_at AS DATE)` (the game sets the time zone to UTC). Keep `day` as a real date inside the CTEs, so `RANGE … INTERVAL` works, and turn it into text with `strftime(day, '%Y-%m-%d')` only in the last `SELECT`."},
-                {"cost": 1, "text": "The averages of your first few days are wrong? You filtered to 30 days before calculating the window. Calculate the window over all days first, then filter in the outer query."},
+                {"cost": 1, "text": "The averages of your first few days are wrong, but the others are right? Then the 30-day filter comes too early. It belongs in the last `SELECT`, after the block that has the moving average."},
             ],
             "codex": {"title": "Window frames", "text": md("""
                 `ROWS BETWEEN n PRECEDING AND CURRENT ROW` counts **rows**. `RANGE BETWEEN INTERVAL … PRECEDING AND CURRENT ROW` counts **values** (dates): with gaps in the data, only RANGE means "the last 7 days".
@@ -218,32 +360,121 @@ LEVEL = {
                 ],
             },
             "body": md("""
+                Write a query that returns exactly these columns, from `raw.players` and `raw.bets` in your warehouse:
+
                 | column | meaning |
                 |---|---|
                 | cohort | `'YYYY-MM'`, the UTC month of `registered_at` |
                 | players | how many players registered in that month |
-                | month_1_pct | % of them with at least one bet placed in the **next** calendar month |
+                | month_1_pct | how many percent of them placed at least one bet in the **next** calendar month |
                 | month_2_pct | … two months after |
                 | month_3_pct | … three months after |
 
-                Percentages are `100 × players who came back ÷ cohort size`, rounded to 2 decimals. Only cohorts whose month 3 is not after the newest month with bets. Oldest cohort first. Read from your warehouse: `raw.players` and `raw.bets`.
+                All percentages are rounded to 2 decimals. Only cohorts whose month 3 is not after the newest month with bets. Oldest cohort first.
 
-                ## Steps
+                ## Step 1. See it on paper
 
-                1. **Cohorts:** each player with the first day of their registration month (`date_trunc('month', registered_at)`), and the size of each cohort.
-                2. **Activity:** each player's active months: `SELECT DISTINCT player_id, date_trunc('month', placed_at)`. `DISTINCT` matters: a player is active once per month, however many bets they place.
-                3. **Join** players to their activity (a `LEFT JOIN`, so cohorts with nobody coming back still appear), and count **distinct players** per month offset with `count(DISTINCT …) FILTER (WHERE …)`.
-                4. **Drop young cohorts** whose third month isn't in the data yet.
+                A **cohort** is a group of people who started at the same time. Say that four players signed up in May:
+
+                | player | placed bets in | back in month 1 (June)? | back in month 2 (July)? |
+                |---|---|---|---|
+                | anna | May, June, July | yes | yes |
+                | ben | May | no | no |
+                | carla | May, July | no | yes |
+                | dan | June | yes | no |
+
+                So the cohort `2026-05` has 4 players, a `month_1_pct` of 50, and a `month_2_pct` of 50. Carla counts in month 2, although she was away in month 1.
+
+                ## Step 2. Who started when?
+
+                In the VS Code terminal, in the project folder, run `duckdb -readonly data/warehouse.duckdb`. Then:
+
+                ```sql
+                SET TimeZone = 'UTC';
+                ```
+
+                ```sql
+                SELECT date_trunc('month', registered_at) AS cohort_month, count(*) AS players
+                FROM raw.players
+                GROUP BY cohort_month
+                ORDER BY cohort_month;
+                ```
+
+                *You should see* one row per month. `date_trunc('month', …)` turns every date into the first day of its month. So everybody who signed up in May gets the same value, and you can group by it.
+
+                ## Step 3. Who was active when?
+
+                ```sql
+                SELECT DISTINCT player_id, date_trunc('month', placed_at) AS active_month
+                FROM raw.bets
+                ORDER BY player_id, active_month
+                LIMIT 10;
+                ```
+
+                *You should see* the months in which player 1 placed bets, then player 2, and so on. `DISTINCT` removes repeated rows: somebody with 30 bets in June was active in June **once**.
+
+                ## Step 4. Put them together
+
+                Now count the players of each cohort who were active one month later. The new tool is `FILTER`: it lets a `count` look at some of the rows only. Create `sql/4.4_cohorts.sql` in VS Code:
+
+                ```sql
+                WITH cohorts AS (
+                    SELECT player_id, date_trunc('month', registered_at) AS cohort_month
+                    FROM raw.players
+                ),
+                activity AS (
+                    SELECT DISTINCT player_id, date_trunc('month', placed_at) AS active_month
+                    FROM raw.bets
+                )
+                SELECT c.cohort_month,
+                       count(DISTINCT c.player_id) AS players,
+                       count(DISTINCT c.player_id) FILTER (WHERE a.active_month = c.cohort_month + INTERVAL 1 MONTH) AS back_in_month_1
+                FROM cohorts c
+                LEFT JOIN activity a ON a.player_id = c.player_id
+                GROUP BY c.cohort_month
+                ORDER BY c.cohort_month;
+                ```
+
+                Run it at the DuckDB prompt with `.read sql/4.4_cohorts.sql`.
+
+                *You should see* two numbers for each month, and the second one is never bigger than the first.
+
+                **How to read it:** the join gives every player one row per active month. `count(DISTINCT c.player_id)` counts each player once. The `FILTER` keeps only the rows where the active month is exactly one month after the cohort's month. It's a `LEFT JOIN`, so players who never placed a bet still count in `players`.
+
+                ## Step 5. Turn it into Daniel's table
+
+                **Your turn.** Change the file, one small step at a time, and run it after each one:
+
+                1. Add months 2 and 3.
+                2. Turn the three counts into percentages of `players`, with 2 decimals.
+                3. Show the cohort as text, with `strftime(c.cohort_month, '%Y-%m')`, and give all columns the names from the table at the top.
+                4. Leave out the cohorts that are too young. Somebody who signed up last month has no month 3 yet, and a 0 there would be unfair. So month 3 of the cohort mustn't be later than the newest `active_month`.
+
+                *You should see* the percentages go down from month 1 to month 3, in most of the rows. That's normal: some people always leave.
+
+                ## Step 6. Close it and run the checks
+
+                Type `.quit`, answer the question below, then press **Run checks**.
             """),
             "objectives": [
-                "Save your query in `sql/4.4_cohorts.sql`, and run it on your warehouse.",
-                "Look at the result: which cohort keeps its players best?",
+                "**Steps 2–3:** you've seen your cohorts, and the active months of the first players.",
+                "**Steps 4–5:** `sql/4.4_cohorts.sql` returns one row per cohort, with its size and three percentages, oldest first.",
+                "**Step 6:** you've answered the question about small cohorts.",
             ],
             "sql": {"file": "sql/4.4_cohorts.sql", "columns": ["cohort", "players", "month_1_pct", "month_2_pct", "month_3_pct"]},
             "check": checks.cohorts,
+            "questions": [
+                {"id": "small", "q": "One cohort has 6 players: 100%, 66.67% and 100% come back. Another one has 230 players: 90%, 80% and 70%. Marketing wants to repeat the campaign with the best numbers. What do you tell them?",
+                 "options": ["Repeat the campaign of the small cohort, its numbers are better",
+                             "Be careful: with 6 players, one person changes the result by 17 points. That can be pure luck",
+                             "Percentages of two cohorts can never be compared",
+                             "Repeat the campaign of the big cohort, because more players came"],
+                 "answer": 1,
+                 "explain": "One of 6 players is 16.67%. That's why the table has a `players` column: a percentage without the number of people behind it can fool you. Your own first cohort may be this small, because your data starts in the middle of a month.",
+                 "nudge": "How many players are 66.67% of 6? And if just one more had come back?"},
+            ],
             "hints": [
-                {"cost": 1, "text": "Month arithmetic in DuckDB: `cohort_month + INTERVAL 1 MONTH`. Compare it with the activity month: `count(DISTINCT player_id) FILTER (WHERE active_month = cohort_month + INTERVAL 1 MONTH)`."},
-                {"cost": 2, "text": "The last filter: `WHERE cohort_month + INTERVAL 3 MONTH <= (SELECT max(date_trunc('month', placed_at)) FROM raw.bets)`."},
+                {"cost": 1, "text": "For the last filter, write the rule in words first: the cohort's month + 3 months is not after the newest active month. Then translate it: `WHERE c.cohort_month + INTERVAL 3 MONTH <= (SELECT max(active_month) FROM activity)`. It goes between the join and the `GROUP BY`."},
             ],
             "codex": {"title": "Cohort retention", "text": md("""
                 Group users by when they started (the **cohort**), then measure what share is still active N periods later. Count **distinct users**, not events, and leave out cohorts that are too young to measure.
@@ -331,13 +562,13 @@ LEVEL = {
             """),
             "phases": [
                 {"title": "Build the mart",
-                 "text": "Write `pipelines/build_marts.py`. It creates the schema `marts` and rebuilds `marts.daily_ggr` from `raw.bets` (`CREATE OR REPLACE TABLE …`). Run it, then run the checks. The game compares every day with the source.",
+                 "text": MART_STEP,
                  "check": checks.mart_built, "costs_heart": False},
                 {"title": "Point the dashboard at the mart",
-                 "text": "Write the dashboard query in `sql/4.B_dashboard.sql`: the same result as task 4.3 (day, ggr, ggr_7d_avg, last 30 days), but reading **only** `marts.daily_ggr`. The game reads your query's plan, and `raw.bets` must not be in it.",
+                 "text": DASHBOARD_STEP,
                  "check": checks.dashboard_on_mart, "costs_heart": True},
                 {"title": "Keep it fresh",
-                 "text": "A mart is only useful if it's up to date. Run `python -m datashift.tools.app_activity`, then your incremental load, then `build_marts.py`. The mart must include the new settlements.",
+                 "text": FRESH_STEP,
                  "check": checks.mart_fresh, "costs_heart": True},
                 {"title": "Post-incident review", "quiz": True,
                  "text": "The forecast is back to €40 a month. Time for the review."},
@@ -361,7 +592,6 @@ LEVEL = {
             ],
             "hints": [
                 {"cost": 1, "text": "The mart in one statement: `CREATE OR REPLACE TABLE marts.daily_ggr AS SELECT CAST(settled_at AS DATE) AS day, count(*) AS settled_bets, sum(stake - payout) AS ggr FROM raw.bets WHERE status IN ('won', 'lost') GROUP BY 1`."},
-                {"cost": 1, "text": "Check your plan yourself: run `EXPLAIN` followed by your dashboard query in DuckDB. Every `Table:` line in the output is something it scans."},
             ],
             "codex": {"title": "Marts", "text": md("""
                 A **mart** is a small table built for a known question, from the raw data, **after every load**. Dashboards read the mart, not the raw data: cheaper and faster.

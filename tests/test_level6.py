@@ -3,14 +3,18 @@ dbt results, the reconciliation report and alerts. Run ids are written the way L
 Windows disk (U+F03A), so the mapping back to ':' is tested too."""
 import datetime as dt
 import json
+import shutil
+import subprocess
 import time
+import types
 import unittest
+from unittest import mock
 
 import duckdb
 
 from tests import helpers
+from tests.helpers import blocks
 from datashift.checks import level3, level6
-from datashift.content.level6 import LEVEL
 from datashift.paths import ROOT
 
 WH = ROOT / "data" / "warehouse.duckdb"
@@ -19,11 +23,58 @@ RUN2 = "scheduled__2026-12-18T11:00:00+00:00"
 
 
 def dag_code() -> str:
-    """The DAG from task 6.3's text, plus the alert callback from 6.B."""
-    body = next(m for m in LEVEL["missions"] if m["id"] == "6.3")["body"]
-    code = body.split("```python", 1)[1].split("```", 1)[0]
-    return code.replace('"retry_delay": timedelta(minutes=1)}', '"retry_delay": timedelta(minutes=1), "on_failure_callback": alert}') + \
-        "\n\ndef alert(context):\n    pass\n"
+    """The DAG from task 6.3's guide, with the alert from incident 6.B put where its guide says."""
+    dag = next(b for b in blocks("6.3", "python") if "with DAG(" in b)
+    alert, setting = blocks("6.B", "python")
+    old = '    default_args={"retries": 2, "retry_delay": timedelta(minutes=1)},\n'
+    assert old in dag and "on_failure_callback" in setting
+    return dag.replace(old, setting).replace("PROJECT = ", alert + "\n\nPROJECT = ", 1)
+
+
+class Task:
+    """Stands in for Airflow's BashOperator: it only remembers its command, and what it waits for."""
+    all: dict = {}
+
+    def __init__(self, task_id, bash_command, cwd):
+        self.id, self.command, self.cwd, self.waits_for = task_id, bash_command, cwd, set()
+        Task.all[task_id] = self
+
+    def __rshift__(self, later):       # a >> b, a >> [b, c]
+        for t in later if isinstance(later, list) else [later]:
+            t.waits_for.add(self.id)
+        return later
+
+    def __rrshift__(self, earlier):    # [a, b] >> c
+        self.waits_for |= {t.id for t in earlier}
+        return self
+
+    def before(self) -> set:
+        """Every task that has finished when this one starts."""
+        return self.waits_for.union(*(Task.all[t].before() for t in self.waits_for))
+
+
+def run_dag_file(code: str) -> tuple[dict, dict]:
+    """Execute the DAG file with stand-ins for Airflow. Returns the DAG's settings and its tasks."""
+    settings, Task.all = {}, {}
+
+    class DAG:
+        def __init__(self, **kw):
+            settings.update(kw)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    fakes = {name: types.ModuleType(name) for name in (
+        "airflow", "airflow.sdk", "airflow.providers", "airflow.providers.standard", "airflow.providers.standard.operators",
+        "airflow.providers.standard.operators.bash")}
+    fakes["airflow.sdk"].DAG = DAG
+    fakes["airflow.providers.standard.operators.bash"].BashOperator = Task
+    with mock.patch.dict("sys.modules", fakes):
+        exec(compile(code, "playline_daily.py", "exec"), {"__name__": "playline_daily"})
+    return settings, Task.all
 
 
 class Level6Test(unittest.TestCase):
@@ -52,10 +103,11 @@ class Level6Test(unittest.TestCase):
         wh.close()
         time.sleep(0.05)
 
-    def finish(self, ok=True):
-        (ROOT / "dbt" / "target" / "run_results.json").write_text(json.dumps({
+    def finish(self, ok=True, target="dbt/target/airflow", dbt="success"):
+        (ROOT / target).mkdir(parents=True, exist_ok=True)
+        (ROOT / target / "run_results.json").write_text(json.dumps({
             "metadata": {"generated_at": dt.datetime.now(dt.timezone.utc).isoformat()},
-            "results": [{"unique_id": "model.playline.fct_bets", "status": "success"}]}))
+            "results": [{"unique_id": "model.playline.fct_bets", "status": dbt}]}))
         (ROOT / "data" / "state" / "reconcile.json").write_text(json.dumps({"ok": ok}))
 
     def failed(self, rep):
@@ -66,6 +118,60 @@ class Level6Test(unittest.TestCase):
         f = level6._check_dag(rep, need_retries=True, need_callback=True)
         self.assertTrue(rep.passed, self.failed(rep))
         self.assertEqual(f["retries"], 2)
+
+    def test_two_tasks_never_write_to_the_warehouse_at_once(self):
+        """DuckDB has one writer. So the four tasks run one by one, and only one run is active at a time."""
+        settings, tasks = run_dag_file(dag_code())
+        self.assertEqual(set(tasks), set(level6.TASKS))
+        order = sorted(tasks.values(), key=lambda t: len(t.before()))
+        self.assertEqual([len(t.before()) for t in order], [0, 1, 2, 3])
+        self.assertEqual([t.id for t in order], ["ingest_bets", "ingest_dims", "dbt_build", "reconcile"])
+        self.assertEqual(settings["max_active_runs"], 1)
+        side_by_side = dag_code().replace("ingest_bets >> ingest_dims >>", "[ingest_bets, ingest_dims] >>")
+        _, tasks = run_dag_file(side_by_side)   # the test can see the difference
+        self.assertNotIn("ingest_bets", tasks["ingest_dims"].before())
+
+    def test_airflows_dbt_has_its_own_folder(self):
+        """dbt saves a list of its files in the target folder. With a list from Linux, dbt on Windows can stop:
+        KeyError: 'dbt_duckdb://macros…'. So Airflow's dbt must not write into the player's folder."""
+        _, tasks = run_dag_file(dag_code())
+        self.assertIn(" --target-path target/airflow", tasks["dbt_build"].command)
+        for task in level6.TASKS:
+            self.log(RUN, task, 1)
+        self.load(RUN)
+        self.finish(target="dbt/target")                  # a DAG without the option still counts
+        self.assertTrue(level6.dag_ran({}).passed)
+        self.finish(dbt="error")                          # Airflow's own results count more than the player's
+        self.finish(target="dbt/target")
+        self.assertEqual([label for label, _ in self.failed(level6.dag_ran({}))], ["dbt ran after that load, and passed"])
+
+    def test_the_alert_function_writes_what_the_guide_shows(self):
+        settings, _ = run_dag_file(dag_code().replace("/opt/project", ROOT.as_posix()))
+        shown = json.loads(blocks("6.B", phase=1)[2])
+        ti = types.SimpleNamespace(**shown)
+        for _ in range(2):
+            settings["default_args"]["on_failure_callback"]({"ti": ti})
+        self.assertEqual(level6._alerts(), [shown, shown])   # one line per alert
+
+    @unittest.skipUnless(shutil.which("docker"), "Docker isn't installed")
+    def test_docker_can_read_the_compose_file(self):
+        def services(text: str) -> subprocess.CompletedProcess:
+            (ROOT / "docker-compose.yml").write_text(text, encoding="utf-8")
+            command = next(b for b in blocks("6.2") if "config" in b).split()
+            return subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=60)
+
+        (ROOT / ".env").write_text("POSTGRES_USER=x\nPOSTGRES_PASSWORD=test-only\nPOSTGRES_DB=x\n")
+        database, airflow = blocks("1.2", "yaml")[0], blocks("6.2", "yaml")[0]
+        end = "\nvolumes:\n  db-data:"
+        self.assertEqual(database.count(end), 1)
+        good = database.replace(end, "\n" + airflow + end)   # where the guide says: above the last two lines
+        self.assertEqual(sorted(services(good).stdout.split()), ["airflow", "db"])
+        self.assertNotEqual(services(good.replace("  airflow:", " airflow:")).returncode, 0)
+        services(good)
+        (ROOT / "airflow/Dockerfile").write_text(blocks("6.2", "dockerfile")[0], encoding="utf-8")
+        with mock.patch.object(level6, "port_open", lambda *a: False):
+            rep = level6.airflow_up({})
+        self.assertEqual([l for l, _ in self.failed(rep)], ["Something answers on port 8080"])
 
     def test_static_checks_catch_missing_pieces(self):
         p = ROOT / "airflow" / "dags" / "playline_daily.py"
@@ -101,8 +207,9 @@ class Level6Test(unittest.TestCase):
         self.assertTrue(level6.incident_alert({}).extra.get("no_harm"))
         for a in (1, 2, 3):
             self.log(RUN2, "ingest_bets", a)
-        alerts = ROOT / "data" / "state" / "alerts.jsonl"
-        alerts.write_text(json.dumps({"dag_id": "playline_daily", "task_id": "ingest_bets", "run_id": RUN2, "try_number": 3}) + "\n")
+        settings, _ = run_dag_file(dag_code().replace("/opt/project", ROOT.as_posix()))
+        settings["default_args"]["on_failure_callback"](
+            {"ti": types.SimpleNamespace(dag_id="playline_daily", task_id="ingest_bets", run_id=RUN2, try_number=3)})
         r1 = level6.incident_alert({})
         self.assertTrue(r1.passed, self.failed(r1))
         mark = r1.extra["mark"]
