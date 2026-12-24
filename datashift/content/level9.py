@@ -7,7 +7,7 @@ LEVEL = {
     "topic": "Working from a brief, building a pipeline alone, proving that it's right, showing your work",
     "book": "Fundamentals of Data Engineering, Ch. 2 (The Data Engineering Lifecycle), as a checklist for your own design",
     "stage": "Playline opens a fan shop · one data engineer: you",
-    "blurb": "The final project. You get a goal and messy data, but no steps. You choose the tools and write the code, and the game only looks at the result. At the end, you have a project of your own to show in an interview.",
+    "blurb": "The big project. You get a goal and messy data, but no steps. You choose the tools and write the code, and the game only looks at the result. At the end, you have a project of your own to show in an interview.",
     "missions": [
         # ------------------------------------------------------------------ 9.1
         {
@@ -614,16 +614,7 @@ LEVEL = {
 
                 Now run the checks.
 
-                ## Step 5. Make it public (when you're ready)
-
-                The checks don't look at this step, but employers do. Your project works better as its **own** repository than as a folder in this one:
-
-                1. Copy the folder `project` to a new place outside of this one, and call it `fan-shop-pipeline`.
-                2. Open the copy in VS Code. In its terminal, run `git init`, `git add .` and `git commit -m "Add the fan shop pipeline"`.
-                3. On [github.com/new](https://github.com/new), create an empty repository with the same name, and follow the lines that GitHub shows under "push an existing repository".
-                4. Open it in your browser and read the README like a stranger. Does the diagram work?
-
-                Before you publish anything, check that there are no passwords and no data of a real company in it.
+                **What comes next:** in Level 10, your project gets its own place on GitHub, where employers can see it. So read your README once more, like a stranger.
             """),
             "objectives": [
                 "**Steps 1–2:** `project/README.md` has all six parts, with a picture.",
@@ -753,7 +744,7 @@ LEVEL = {
                 ("maya", "The numbers were there at noon, and they were right. Nobody in the meeting even knew that there was a problem. Perfect."),
                 ("jonas", "And I couldn't break it. Again. I'm a little proud of you, but don't tell anybody."),
                 ("lena", "You started this level with an empty folder and a page of rules. Nobody showed you how. You looked, you asked, you built it, you proved it, and you repaired it. **That's the job**, and now you've done it alone. 🎉"),
-                ("lena", "Put the project on GitHub, open your Career page, and practice with the mock interview there. Then apply, even if you don't have everything on the list. Almost nobody does."),
+                ("lena", "There's one more thing that teams ask for: can you change it next month without breaking it? For that, you need tests, a robot, and a home for your project where everybody can see it. That's your last level."),
             ],
             "reward_title": "Project Owner",
         },

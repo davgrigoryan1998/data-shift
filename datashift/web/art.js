@@ -2,7 +2,7 @@
    Plain SVG made by hand, so the game needs no image files and works offline.
 
    ART.face(who)        a portrait (64 x 64)
-   ART.room(place)      the room of a level (0 to 9), or of a page ("review", "help"...). 360 x 150, the floor starts at y = 126
+   ART.room(place)      the room of a level (0 to 10), or of a page ("review", "help"...). 360 x 150, the floor starts at y = 126
    ART.city(levels)     the office tower: every level is a floor, every task is a window */
 (function () {
   "use strict";
@@ -219,6 +219,26 @@
       times(3, (i) => circ(267 + i * 14, 82, 2.6, i === 2 ? GOLD : "#5ff0b4", 'class="led"')) + line("M269.6 82h8.8M283.6 82h8.8", "#7f8cb0", 1.2) + rect(265, 89, 30, 2, "#5ff0b4", 1, 'class="glow"') +
       // parcels, ready to go
       crate(20, 98, 34, 28, "#d9a765") + crate(58, 106, 26, 20, "#c98f4c") + crate(28, 80, 22, 18, "#e8bd80") + rect(33, 105, 9, 5, "#fff", 1, 'opacity=".7"') + plant(334, 126, 0.62),
+    // 10 · Ship It Safely: the test line, and the robot that checks every parcel
+    () => base("#46506b", "#3b4460", "#232a3f") + lamp(48, -6) + lamp(312, -6) +
+      // the board: test, review, merge, publish
+      rect(92, 8, 176, 32, "#10162a", 5) + rect(95, 11, 170, 26, "#18203a", 3) + line("M116 24h128", "#5ff0b4", 2, 'opacity=".55"') +
+      times(4, (i) => circ(116 + i * 42.6, 24, 8.5, i === 3 ? "#ff8a4c" : "#2fd08f", 'class="led"') +
+        line(i === 3 ? "M243.8 28.4v-8.4M240.4 23l3.4-3.4 3.4 3.4" : "M" + (112.4 + i * 42.6) + " 24.3l2.6 2.7 4.8-5.6", "#fff", 2)) +
+      // the robot, with one hand on the gate
+      line("M102 62V52", "#cfd6e6", 2) + circ(102, 50, 3.2, "#ff8a4c", 'class="led"') + rect(84, 60, 36, 25, "#dfe5f4", 8) + rect(88, 65, 28, 14, "#18203a", 5) +
+      circ(96, 72, 2.8, "#5ff0b4", 'class="led"') + circ(108, 72, 2.8, "#5ff0b4", 'class="led"') + rect(97, 85, 10, 4, "#8f98b8") + rect(82, 88, 40, 30, "#b9c3dc", 6) + circ(102, 97, 3.6, "#ff8a4c", 'class="glow"') +
+      line("M121 94c12 4 16-4 24-20", "#dfe5f4", 6) + circ(146, 72, 5, "#ff8a4c") + line("M83 94c-9 3-11 9-10 16", "#dfe5f4", 6) +
+      person("jonas", 286, 52, 0.84) +
+      // the gate
+      '<path class="glow" d="M160 60h52l8 48h-68z" fill="#5ff0b4" opacity=".2"/>' + rect(148, 50, 9, 62, "#ff8a4c", 2) + rect(215, 50, 9, 62, "#ff8a4c", 2) + rect(143, 44, 86, 14, "#ff8a4c", 4) +
+      times(6, (i) => shape("M" + (150 + i * 13) + " 58l6-14h5l-6 14z", "#232a3f", 'opacity=".7"')) +
+      // the belt with its parcels: only the ones behind the gate have a green seal
+      crate(14, 86, 30, 22, "#d9a765") + crate(171, 84, 30, 24, "#e8bd80") + crate(238, 86, 30, 22, "#d9a765") + crate(336, 84, 32, 24, "#c98f4c") +
+      [253, 352].map((x) => circ(x, 97, 7, "#2fd08f") + line("M" + (x - 3) + " 97.2l2.2 2.3 4-4.6", "#fff", 1.8)).join("") +
+      rect(-3000, 108, 6600, 6, "#aab4cf", 1) + rect(-3000, 114, 6600, 8, "#2b3350") + times(12, (i) => circ(-14 + i * 34, 118, 4.6, "#8f98b8") + circ(-14 + i * 34, 118, 1.7, "#232a3f")) +
+      // this one has to go back
+      '<g transform="rotate(-7 70 134)">' + crate(54, 124, 30, 21, "#b98a4c") + circ(69, 135, 7, "#f2637e") + line("M66.4 132.4l5.2 5.2M71.6 132.4l-5.2 5.2", "#fff", 1.8) + "</g>",
   ];
 
   // ------------------------------------------------------------ the other places in the building, one for each page
@@ -318,7 +338,7 @@
   }
 
   function city(levels) {
-    const X = 846, W = 206, SIDE = 34, H = 25, GROUND = 316;
+    const X = 846, W = 206, SIDE = 34, GROUND = 316, H = Math.min(25, Math.floor(253 / levels.length));   // the whole tower fits under the sky
     const done = levels.filter((l) => l.done).length;
     const all = done === levels.length;
     const built = all ? levels.length : Math.min(levels.length, done + 1);
@@ -365,8 +385,8 @@
 
     // the roof: a sign and flags when the tower is finished, and a small sign by the door before that
     if (all) {
-      s += rect(X + 40, top - 9, 3, 7, "#8f98b8") + rect(X + 160, top - 9, 3, 7, "#8f98b8") + '<g class="sign"><rect x="' + (X + 26) + '" y="' + (top - 42) + '" width="152" height="34" rx="7" fill="#0b8a5f"/><use href="#pl-logo" x="' + (X + 32) + '" y="' + (top - 38) + '" width="26" height="26"/>' +
-        '<text x="' + (X + 66) + '" y="' + (top - 18) + '" class="signtext" font-size="23">Playline</text></g>';
+      s += rect(X + 62, top - 9, 3, 7, "#8f98b8") + rect(X + 182, top - 9, 3, 7, "#8f98b8") + '<g class="sign"><rect x="' + (X + 48) + '" y="' + (top - 42) + '" width="152" height="34" rx="7" fill="#0b8a5f"/><use href="#pl-logo" x="' + (X + 54) + '" y="' + (top - 38) + '" width="26" height="26"/>' +
+        '<text x="' + (X + 88) + '" y="' + (top - 18) + '" class="signtext" font-size="23">Playline</text></g>';
       s += '<g class="party">' + [[770, 66], [1136, 90], [720, 138]].map(([x, y], k) => times(12, (i) => line("M" + (x + Math.cos(i * 0.5236) * 11).toFixed(1) + " " + (y + Math.sin(i * 0.5236) * 11).toFixed(1) + "L" + (x + Math.cos(i * 0.5236) * 27).toFixed(1) + " " + (y + Math.sin(i * 0.5236) * 27).toFixed(1), [GOLD, "#ff7d6b", "#5ff0b4"][k], 2.6))).join("") + "</g>";
     } else {
       s += '<g class="streetsign">' + rect(782, 296, 4, 20, "#5b6485") + rect(816, 296, 4, 20, "#5b6485") + '<rect x="768" y="272" width="66" height="25" rx="5" fill="#0b8a5f"/><use href="#pl-logo" x="771" y="275" width="19" height="19"/><text x="794" y="288.5" class="signtext" font-size="10.5">Playline</text>' + "</g>";

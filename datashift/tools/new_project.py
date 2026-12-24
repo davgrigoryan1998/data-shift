@@ -13,6 +13,7 @@ The mess, on purpose (none of it is in the names of the files or columns):
 - `ordered_at` is the customer's local time. Swedish and Brazilian orders aren't in euros.
 - There are no exchange rates for Saturdays and Sundays.
 - Two products are sold that aren't in products.csv, and Playline's own staff places test orders.
+- Level 10 only: some orders have a voucher, so the customer paid less than the prices say.
 - From the third week on, the shop has a new version: the country and the price are in other fields.
 """
 from __future__ import annotations
@@ -46,9 +47,10 @@ NOT_LISTED = {"SHIRT-RETRO": ("Retro shirt", "", 69, 4), "SOCKS-GREEN": ("Green 
 NAMES = ("anna", "ben", "carla", "dario", "eva", "farid", "gina", "hugo", "ines", "jo", "kim", "leo", "mia", "nils", "olga", "pedro")
 
 
-def shop(seed: int, first: dt.date, days: int, new_version: dt.date | None = None, per_day: int = 60) -> dict[str, str]:
+def shop(seed: int, first: dt.date, days: int, new_version: dt.date | None = None, per_day: int = 60, vouchers: dt.date | None = None) -> dict[str, str]:
     """All files of a shop that opens on `first`: {file name: text}. The same arguments always give the same files."""
     rnd = random.Random(seed)
+    lucky = random.Random(seed + 1)       # a second one, so vouchers don't change anything else
     start = dt.datetime.combine(first, dt.time(), dt.timezone.utc)
     end = start + dt.timedelta(days=days)
 
@@ -81,12 +83,13 @@ def shop(seed: int, first: dt.date, days: int, new_version: dt.date | None = Non
                 story.append(("returned", sent + dt.timedelta(hours=rnd.randint(40, 150))))
         elif rnd.random() < 0.6:
             story.append(("cancelled", t + dt.timedelta(hours=rnd.randint(1, 48))))
+        percent = lucky.choice([10, 20, 50]) if vouchers and t.date() >= vouchers and lucky.random() < 0.3 else 0
         for status, changed in story:
             if status == "paid" and rnd.random() < 0.05:
                 items[0][1] += 1          # one more of the same, just before paying
             if changed < end:
                 lines.append((changed, _order(number, t, changed, status, email, country, currency, hours, items,
-                                              bool(new_version and changed.date() >= new_version))))
+                                              bool(new_version and changed.date() >= new_version), percent)))
 
     files: dict[str, list[str]] = {f"orders_{first + dt.timedelta(days=n)}.jsonl": [] for n in range(days)}
     for changed, line in sorted(lines):
@@ -105,13 +108,15 @@ def shop(seed: int, first: dt.date, days: int, new_version: dt.date | None = Non
     return out
 
 
-def _order(number, ordered, changed, status, email, country, currency, hours, items, new: bool) -> str:
+def _order(number, ordered, changed, status, email, country, currency, hours, items, new: bool, percent: int) -> str:
     local = ordered.astimezone(dt.timezone(dt.timedelta(hours=hours)))
     o = {"version": 2} if new else {}
     o |= {"order_id": f"S{number}", "ordered_at": local.isoformat(), "changed_at": changed.strftime("%Y-%m-%dT%H:%M:%SZ"), "status": status}
     o |= ({"customer": {"email": email}, "shipping": {"country": country}} if new else {"customer": {"email": email, "country": country}})
     o |= {"currency": currency, "items": [{"sku": sku, "quantity": q, **({"unit_price_cents": round(p * 100)} if new else {"unit_price": p})}
                                           for sku, q, p in items]}
+    if percent:
+        o["voucher"] = {"code": f"FAN{percent}", "percent": percent}
     return json.dumps(o, separators=(",", ":"))
 
 

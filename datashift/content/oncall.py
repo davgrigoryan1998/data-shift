@@ -623,6 +623,75 @@ ONCALL = [
                  "The number of countries", "The speed of the pipeline"],
      "answer": 1,
      "explain": "Normal orders and about 100 times the money: that's a change of the unit. A check that compares each day with the days before would have stopped it."},
+    {"id": "oc-always-green", "after": "10.3", "difficulty": 2, "npc": "jonas", "title": "The test that never fails",
+     "text": md("""
+        Priya broke the rule for test accounts on purpose. This test is still green:
+
+        ```python
+        def test_staff_orders_do_not_count(tmp_path):
+            run(tmp_path, order(), staff_order)
+            rows = table(tmp_path, "daily_sales.csv")
+            rows[0]["orders"] == 1
+        ```
+
+        Why?
+     """),
+     "options": ["`tmp_path` is empty", "The last line has no `assert`, so nobody looks at the answer", "The name of the test is too long",
+                 "The rule for test accounts is right"],
+     "answer": 1,
+     "explain": "Python compares the two values and throws the answer away. That's why you look at each new test once while the code is broken."},
+    {"id": "oc-only-on-mine", "after": "10.5", "difficulty": 2, "npc": "priya", "title": "Works on my computer",
+     "text": md("""
+        My tests are green here, but red on GitHub. The log says:
+
+        ```
+        FileNotFoundError: [Errno 2] No such file or directory: 'input/rates.csv'
+        ```
+
+        And my `.gitignore` looks like this:
+
+        ```
+        .venv/
+        output/
+        *.csv
+        ```
+
+        What's wrong?
+     """),
+     "options": ["GitHub is slower than my computer", "`*.csv` in the `.gitignore` also leaves out `rates.csv`, so the robot never gets it",
+                 "Linux can't read CSV files", "The path needs backslashes"],
+     "answer": 1,
+     "explain": "The robot only has what's in the commit. `git ls-files` shows you exactly that list."},
+    {"id": "oc-python-31", "after": "10.5", "difficulty": 2, "npc": "sam", "title": "Python from the museum",
+     "text": md("""
+        The robot fails before the first test starts: `The version '3.1' … was not found`. The workflow says:
+
+        ```yaml
+        - uses: actions/setup-python@v7
+          with:
+            python-version: 3.10
+        ```
+
+        How do you repair it?
+     """),
+     "options": ["Use `python-version: \"3.10\"`, with quotes", "Install Python 3.1", "Delete the step", "Write `3,10`"],
+     "answer": 0,
+     "explain": "Without quotes, YAML reads a number, and as a number, 3.10 is 3.1. Versions are texts."},
+    {"id": "oc-skip-test", "after": "10.B", "difficulty": 3, "npc": "maya", "title": "The robot is in the way",
+     "text": md("""
+        On Friday, this pull request got a green check. On Monday, all discounts were gone from the report. The change was:
+
+        ```diff
+        + @pytest.mark.skip(reason="fails since today, look at it later")
+          def test_a_voucher_makes_the_order_cheaper(tmp_path):
+        ```
+
+        and a few lines in `pipeline.py`. What went wrong?
+     """),
+     "options": ["The robot was broken", "Somebody switched off the test that had found the bug, and the reviewer didn't ask why", "Vouchers can't be tested",
+                 "Pull requests don't work on Fridays"],
+     "answer": 1,
+     "explain": "A skipped test counts as green. The robot can't see that. This is what the second pair of eyes is for: when a test is changed or skipped, ask for the reason."},
     {"id": "oc-backfill-all", "after": "2.B", "difficulty": 3, "npc": "maya", "title": "A one-row fix, a three-hour job",
      "text": md("""
         Sam fixed 12 bets from last March. The team re-runs the full lake rebuild, which takes three hours and rewrites five years of files. During the rebuild, the dashboard shows half-empty months.

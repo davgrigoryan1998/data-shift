@@ -79,7 +79,8 @@ Do you have an error message? Paste it into the box on the same page. The game k
 | 6 | Automation with Airflow | Airflow in Docker, DAGs, schedules, retries, alerts, clearing failed runs | playable |
 | 7 | Data Quality and Incidents | dbt source freshness, volume checks, test severity and stored failures, quarantines, incident triage | playable |
 | 8 | Launch Day | Access rights and personal data in Postgres, a mart and a report page for the business, time zones, presenting your work | playable |
-| 9 | Your Own Project | The final project: a brief instead of a guide, your own pipeline for messy data, fault injection, a README for employers, a source that changes | playable |
+| 9 | Your Own Project | The big project: a brief instead of a guide, your own pipeline for messy data, fault injection, a README for employers, a source that changes | playable |
+| 10 | Ship It Safely | Tests with pytest that catch real bugs, pull requests, CI and CD with GitHub Actions, a public project with a live page | playable |
 
 ## Project folders
 
@@ -92,7 +93,7 @@ data-shift/
 ├── sql/          YOUR SQL queries, checked by the game
 ├── dbt/          YOUR dbt project (Level 5)
 ├── airflow/      YOUR Airflow image and DAGs (Level 6)
-├── project/      YOUR own project (Level 9)
+├── project/      YOUR own project (Level 9). In Level 10, it moves to its own folder, ../fan-shop-pipeline
 ├── inbox/        files that partners send to Playline (input for some tasks)
 ├── data/         YOUR data lake, warehouse and other data files (never committed)
 ├── tests/        the game's own test suite
@@ -107,6 +108,7 @@ data-shift/
 - Checks never change anything: database queries run in read-only sessions, the warehouse is opened read-only, and file checks only read.
 - Three tasks in Level 1 (1.P1 to 1.P3) run a script of yours: `practice/bet.py`, `practice/bets.py` and `practice/players.py`. They run the same way as in your terminal, and the game stops them after a few seconds.
 - Level 9 runs your own `project/pipeline.py`, on copies of your files in a temporary folder. The game stops it after a minute.
+- Level 10 works with your own repository next to this folder, `../fan-shop-pipeline`. The game reads it, and runs your pipeline and your tests in temporary copies. For the last three tasks, it also opens two public addresses, without any login: the list of runs of your repository on GitHub, and your published page.
 - One tool does write to your database, and only when you run it: `python -m datashift.tools.app_activity` (Level 3) acts like Playline's app, placing and settling bets.
 - `.env` and your saved progress are in `.gitignore`. Keep it that way.
 
@@ -118,4 +120,4 @@ Run the test suite from the project folder:
 python -m unittest discover -s tests -t . -v
 ```
 
-The tests run in a temporary folder (`DATASHIFT_ROOT`), so your files and progress are never touched. Checks that need Postgres use an in-memory DuckDB stand-in. The guides of Levels 1 to 4 can also be tested on a real Postgres: with `DATASHIFT_DOCKER=1`, `tests.test_level1`, `tests.test_level8` and `tests.test_guides` start throwaway containers and run every script and query the way a player would. Task 1.G is tested on throwaway Git repositories with their own settings. The tests of Levels 5, 7 and 8 run real dbt: install `dbt-duckdb` (or point `DATASHIFT_DBT` at a dbt executable), otherwise they're skipped.
+The tests run in a temporary folder (`DATASHIFT_ROOT`), so your files and progress are never touched. Checks that need Postgres use an in-memory DuckDB stand-in. The guides of Levels 1 to 4 can also be tested on a real Postgres: with `DATASHIFT_DOCKER=1`, `tests.test_level1`, `tests.test_level8` and `tests.test_guides` start throwaway containers and run every script and query the way a player would. Task 1.G is tested on throwaway Git repositories with their own settings. The tests of Levels 5, 7 and 8 run real dbt: install `dbt-duckdb` (or point `DATASHIFT_DBT` at a dbt executable), otherwise they're skipped. The tests of Level 10 build a throwaway repository with its own Python, use a folder as "GitHub", and run a small stand-in for pytest. To use the real one, set `DATASHIFT_PYTEST` to a folder that has it (`pip install --target <folder> pytest`).

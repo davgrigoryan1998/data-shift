@@ -20,7 +20,7 @@ LOCK = threading.RLock()
 # Your job title grows with XP. Each level is worth about 700 XP, so every finished level is roughly one promotion.
 RANKS = [
     (0, "Data Intern"), (150, "Junior Data Engineer"), (750, "Data Engineer"), (1450, "Data Engineer II"),
-    (2600, "Senior Data Engineer"), (4000, "Staff Data Engineer"), (6400, "Head of Data"),
+    (2600, "Senior Data Engineer"), (4000, "Staff Data Engineer"), (7350, "Head of Data"),
 ]
 SKILLS = ["Foundations", "Tools", "SQL", "Python", "Storage", "Ingestion", "Modeling", "Reliability"]
 START_COFFEE = 3
@@ -265,8 +265,14 @@ ACHIEVEMENTS = [
      "test": lambda s: "8.B" in s["completed"]},
     {"id": "no-guide", "name": "No guide needed", "desc": "Build a pipeline of your own from nothing but a brief.",
      "test": lambda s: "9.3" in s["completed"]},
-    {"id": "graduate", "name": "Ready for the real thing", "desc": "Finish your own project, and the whole course.",
+    {"id": "owner", "name": "Project owner", "desc": "Keep your own project alive when its source changes.",
      "test": lambda s: "9.B" in s["completed"]},
+    {"id": "unmasked", "name": "Nobody fools you", "desc": "Write tests that catch all 20 impostors.",
+     "test": lambda s: "10.4" in s["completed"]},
+    {"id": "released", "name": "Live on the internet", "desc": "Let a robot test and publish your own page.",
+     "test": lambda s: "10.6" in s["completed"]},
+    {"id": "graduate", "name": "Ready for the real thing", "desc": "Finish the whole course.",
+     "test": lambda s: "10.B" in s["completed"]},
     {"id": "streak-3", "name": "Warming up", "desc": "Finish your daily review 3 days in a row.",
      "test": lambda s: s["review"]["streak"].get("best", 0) >= 3},
     {"id": "streak-7", "name": "A week of review", "desc": "Finish your daily review 7 days in a row.",
@@ -932,6 +938,9 @@ def _portfolio_md(s: dict) -> str:
         if not done:
             continue
         lines += [f"## {lvl['name']}", "", f"*{lvl['topic']}*", ""]
+        if lvl["id"] == 10:
+            from .checks.level10 import addresses
+            lines += [f"**{name}:** <{url}>  " for name, url in addresses("10.6" in s["completed"])] + [""]
         for m in done:
             p = PORTFOLIO[m["id"]]
             files = [f for f in p.get("files", []) if (ROOT / f).exists()]
@@ -965,6 +974,10 @@ def _portfolio_md(s: dict) -> str:
         tools.append("PostgreSQL roles and access rights")
     if "9.4" in done:
         tools.append("fault injection")
+    if "10.4" in done:
+        tools.append("pytest")
+    if "10.5" in done:
+        tools.append("GitHub Actions (CI" + ("/CD)" if "10.6" in done else ")"))
     lines += ["## Tools", "", " · ".join(tools), "",
               f"*Written by Data Shift on {_today().isoformat()}. Run it again after new tasks to update this page.*", ""]
     return "\n".join(lines)

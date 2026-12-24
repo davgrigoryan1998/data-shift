@@ -35,10 +35,10 @@ class Run(NamedTuple):
     stopped: bool      # the game had to stop it
 
 
-def run_python(*args: str, cwd: Path | None = None, seconds: float | None = None) -> Run:
-    """Run the project's Python in the project folder (or in `cwd`), the way the player does it."""
+def run_python(*args: str, cwd: Path | None = None, seconds: float | None = None, exe: Path | None = None) -> Run:
+    """Run the project's Python in the project folder (or in `cwd`), the way the player does it. `exe` is another project's Python."""
     env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONDONTWRITEBYTECODE": "1"}   # no __pycache__ in the player's folders
-    p = subprocess.Popen([sys.executable, *args], cwd=cwd or ROOT, env=env, stdin=subprocess.DEVNULL,
+    p = subprocess.Popen([str(exe or sys.executable), *args], cwd=cwd or ROOT, env=env, stdin=subprocess.DEVNULL,
                          stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     texts: dict[str, bytes] = {"out": b"", "err": b""}
     flood = threading.Event()

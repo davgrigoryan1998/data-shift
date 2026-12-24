@@ -78,6 +78,12 @@ PORTFOLIO = {
             "files": ["project/README.md"]},
     "9.B": {"title": "Incident: a source changed without warning", "text": "Found three changes in a new version of the source, one of them silent (euros became cents), and supported both versions side by side before the deadline.",
             "files": ["project/pipeline.py"]},
+    "10.2": {"title": "A project that runs everywhere", "text": "Moved the pipeline to its own repository with its own environment and a list of its libraries. A clean copy of the last commit runs with two commands."},
+    "10.3": {"title": "End-to-end tests with pytest", "text": "Wrote tests that run the whole pipeline with small made-up orders and compare the result with numbers calculated by hand."},
+    "10.4": {"title": "Tests that catch real bugs", "text": "Measured the test suite with mutation testing: 20 versions of the pipeline with one bug each (duplicates, time zones, exchange rates, missing files), and the tests caught all of them."},
+    "10.5": {"title": "Continuous integration", "text": "Set up GitHub Actions to install the project on an empty computer and run all tests for every pull request."},
+    "10.6": {"title": "Continuous delivery", "text": "Every merge with green tests publishes a new sales report on GitHub Pages, with the smallest possible permissions."},
+    "10.B": {"title": "Incident: a bug that no test knew", "text": "Revenue was too high because of a new kind of discount. Reproduced it with a failing test first, then repaired it and shipped it with a pull request."},
     "2.B": {"title": "Idempotent pipeline and backfill", "text": "Solved a double-counting incident: made partition writes safe to re-run, then backfilled a single month after a source fix.",
             "files": ["pipelines/partition_bets.py"]},
 }

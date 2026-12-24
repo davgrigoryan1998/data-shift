@@ -68,6 +68,7 @@
 .lv7 { --wall: #8b3b62; --lv: #ff8fb0; }
 .lv8 { --wall: #2d2a6c; --lv: #ffc95c; }
 .lv9 { --wall: #4c6424; --lv: #c3e56b; }
+.lv10 { --wall: #46506b; --lv: #ff8a4c; }
 /* and one wall for each page that isn't a level */
 .at-review { --wall: #56703a; }
 .at-oncall { --wall: #262d55; }
@@ -420,9 +421,18 @@ a.room:hover { border-color: var(--line-2); transform: translateY(-3px); }
 .room.locked .room-name, .room.locked .room-topic { color: var(--faint); }
 .room-lock { position: absolute; inset: 0; display: grid; place-items: center; color: rgba(255, 255, 255, 0.82); }
 .room-lock .ico { width: 30px; height: 30px; }
-@media (min-width: 981px) {   /* three in a row: a last room that would stand alone gets the whole row */
+@media (min-width: 981px) {   /* three in a row. The last row is always full: two rooms share it, and a single one gets all of it */
+  .rooms { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .rooms > * { grid-column: span 2; }
+  .rooms > :nth-child(3n + 1):nth-last-child(2), .rooms > :last-child:nth-child(3n + 2) { grid-column: span 3; }
+  .rooms > :nth-child(3n + 1):nth-last-child(2) .room-pic, .rooms > :last-child:nth-child(3n + 2) .room-pic { height: auto; aspect-ratio: 360 / 140; }
   .rooms > :last-child:nth-child(3n + 1) { grid-column: 1 / -1; flex-direction: row; }
   .rooms > :last-child:nth-child(3n + 1) .room-pic { flex: 0 0 calc((200% - 20px) / 3); height: auto; aspect-ratio: 360 / 140; }
+}
+
+@media (min-width: 761px) and (max-width: 980px) {   /* two in a row: the same for a single one */
+  .rooms > :last-child:nth-child(odd) { grid-column: 1 / -1; flex-direction: row; }
+  .rooms > :last-child:nth-child(odd) .room-pic { flex: 0 0 calc(50% - 10px); height: auto; min-height: 142px; }
 }
 
 /* ================================================================ a level: its tasks as a list */
@@ -1014,7 +1024,7 @@ pre.code code { display: block; width: max-content; min-width: 100%; background:
   .ticket .btn { width: 100%; }
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .daily, .rooms { grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; }
-  .now, .chat-card { padding: 0; }
+  .now, .chat-card, .room { padding: 0; }
   .outline { padding: 6px; }
   .banner { flex-direction: column; align-items: stretch; }
   .banner::before { display: none; }

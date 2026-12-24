@@ -115,6 +115,26 @@ REAL_ERRORS = {
         "The log of a red task says only Bash command failed",
     'Unable to connect to Postgres at "host=localhost port=5432 dbname=playline": connection to server at "localhost" (127.0.0.1), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?':
         "A task's log says connection refused",
+    "C:\\x\\fan-shop-pipeline\\.venv\\Scripts\\python.exe: No module named pytest":
+        "No module named pytest",
+    "no tests ran in 0.01s":
+        "pytest says no tests ran",
+    "error: src refspec main does not match any\nerror: failed to push some refs to 'https://github.com/x/fan-shop-pipeline.git'":
+        "error: src refspec main",
+    "error: remote origin already exists.":
+        "error: remote origin already exists",
+    "To https://github.com/x/fan-shop-pipeline.git\n ! [rejected]        main -> main (fetch first)\nerror: failed to push some refs to 'https://github.com/x/fan-shop-pipeline.git'\nhint: Updates were rejected because the remote contains work that you do not\nhint: have locally.":
+        "git push was rejected",
+    "fatal: refusing to merge unrelated histories":
+        "git push was rejected",
+    "remote: Repository not found.\nfatal: repository 'https://github.com/x/fan-shop-pipeline.git/' not found":
+        "remote: Repository not found",
+    " ! [remote rejected] add-ci -> add-ci (refusing to allow an OAuth App to create or update workflow `.github/workflows/ci.yml` without `workflow` scope)":
+        "GitHub refuses my workflow file",
+    "Error: Process completed with exit code 1.":
+        "My tests pass here, but they're red on GitHub",
+    "Error: Creating Pages deployment failed\nError: HttpError: Not Found\nError: Error: Failed to create deployment (status: 404). Ensure GitHub Pages has been enabled: https://github.com/x/fan-shop-pipeline/settings/pages":
+        "The job publish fails",
     "fatal: not a git repository (or any of the parent directories): .git":
         "fatal: not a git repository",
     "warning: in the working copy of 'README.md', LF will be replaced by CRLF the next time Git touches it":

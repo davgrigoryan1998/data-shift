@@ -52,14 +52,15 @@ MISTAKES = {
     "local_day": "These are the customers' local days. The report needs UTC days.",       # but the rate is from the UTC day
     "computer": "These are days in your computer's time zone. DuckDB shows times the way your computer is set. Run `SET TimeZone = 'UTC'` first.",
     "cents": "In the new version, the price is in cents (`unit_price_cents`), and here it counts as euros.",
+    "voucher": "Vouchers are ignored. A customer with 20 percent off pays only 80 percent of the prices.",
     "unlisted": "Products that aren't in `products.csv` are lost. They were sold, so they have to count.",
     "one_each": "Every item counts once. Use the quantity: 3 mugs are 3 items, and 3 times the price.",
     "rows": "`orders` counts the items, not the orders. An order with two products is still one order.",
 }
 
 
-# These only show on some computers, or in the third week.
-SOMETIMES = ("computer", "cents")
+# These only show on some computers, in the third week, or in Level 10.
+SOMETIMES = ("computer", "cents", "voucher")
 
 
 def _lines(files: dict[str, str]) -> list[dict]:
@@ -70,6 +71,7 @@ def _lines(files: dict[str, str]) -> list[dict]:
             o = json.loads(text)
             out.append({"text": text, "id": o["order_id"], "status": o["status"], "currency": o["currency"], "email": o["customer"]["email"],
                         "ordered": dt.datetime.fromisoformat(o["ordered_at"]), "changed": o["changed_at"],
+                        "part": 1 - (o.get("voucher") or {}).get("percent", 0) / 100,
                         "country": o["shipping"]["country"] if "shipping" in o else o["customer"]["country"],
                         "items": [(i["sku"], i["quantity"], i["unit_price_cents"] / 100 if "unit_price_cents" in i else i["unit_price"])
                                   for i in o["items"]]})
@@ -111,6 +113,7 @@ def right_numbers(files: dict[str, str], mistake: str = "") -> dict[str, dict]:
             quantity = 1 if mistake == "one_each" else quantity
             if mistake == "cents" and "unit_price_cents" in o["text"]:
                 price *= 100
+            price *= 1 if mistake == "voucher" else o["part"]
             money = quantity * price * rate if mistake == "times" else quantity * price / rate
             row[1] += quantity
             row[2] += money

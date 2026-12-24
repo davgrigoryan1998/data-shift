@@ -17,13 +17,13 @@ GENERATOR = "generator/generate.py"
 COMPOSE = ("docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml")
 
 
-def git(*args: str) -> tuple[bool, str]:
-    """Run a Git command that only reads, in the project folder. Returns (worked, its output or its error)."""
+def git(*args: str, at: Path = ROOT) -> tuple[bool, str]:
+    """Run a Git command that only reads, in the project folder (or in another repository). Returns (worked, its output or its error)."""
     exe = find_program("git")
     if not exe:
         return False, "Git isn't installed. Get it from [git-scm.com](https://git-scm.com/install/windows)"
     try:
-        p = subprocess.run([exe, "--no-optional-locks", "-c", "core.quotepath=off", "-C", str(ROOT), *args],
+        p = subprocess.run([exe, "--no-optional-locks", "-c", "core.quotepath=off", "-C", str(at), *args],
                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20)
     except (OSError, subprocess.TimeoutExpired) as exc:
         return False, str(exc)
