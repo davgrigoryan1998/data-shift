@@ -11,6 +11,7 @@ import time
 
 from . import game
 from .content import LEVELS, MISSIONS
+from .content.shortcuts import SHORTCUTS
 from .content.times import MINUTES
 from .game import LOCK, GameError, load, save
 
@@ -72,9 +73,10 @@ def steps(mid: str, done: list[int]) -> dict:
 # ------------------------------------------------------------------ how long the rest takes
 
 def _measured(s: dict) -> list[dict]:
-    """Finished tasks with their time, the newest first. A few minutes for an hour of work means that the game was closed."""
+    """Finished tasks with their time, the newest first. A few minutes for an hour of work means that the game was closed.
+    A short way says nothing about the speed of the player, so it doesn't count."""
     out = [{"id": mid, "title": MISSIONS[mid]["title"], "at": c["at"], "about": MINUTES[mid], "took": round(s["plan"]["tasks"][mid] / 60)}
-           for mid, c in s["completed"].items() if mid in MISSIONS and s["plan"]["tasks"].get(mid, 0) >= MINUTES[mid] * 60 * 0.2]
+           for mid, c in s["completed"].items() if mid in MISSIONS and not c.get("shown") and s["plan"]["tasks"].get(mid, 0) >= MINUTES[mid] * 60 * 0.2]
     return sorted(out, key=lambda x: x["at"], reverse=True)
 
 
@@ -197,6 +199,20 @@ def _real(s: dict, hours: int) -> dict | None:
     return {"weeks": n, "minutes": round(each), "hours": fits, "end": _on(left, each / 60) if each >= 30 else None}
 
 
+def _short(s: dict, hours: int) -> dict | None:
+    """The short ways that are still there, and what they'd change for a player who knows all of these topics."""
+    speed = pace(s)
+    ways = [m for lvl in LEVELS for m in lvl["missions"] if m["id"] in SHORTCUTS and m["id"] not in s["completed"] and not game._passed_by(s, lvl, m)]
+    saves = sum(max(0, _left(s, m, speed) - SHORTCUTS[m["id"]]["minutes"]) for m in ways)
+    if not ways:
+        return None
+    level = ways[0]["level"]
+    until = next(x["until"] for x in _levels(s) if x["id"] == level)
+    return {"tasks": len(ways), "minutes": sum(SHORTCUTS[m["id"]]["minutes"] for m in ways), "saves": round(saves), "level": level,
+            "topics": [name for kind, name in (("python", "Python"), ("sql", "SQL")) if any(SHORTCUTS[m["id"]]["kind"] == kind for m in ways)],
+            "done": _on(until - saves, hours), "next": next((m["id"] for m in ways if game.mission_unlocked(s, m)), None)}
+
+
 def page(hours: int | None = None) -> dict:
     """Everything on the page of the plan. With hours, it's a try: nothing is saved."""
     with LOCK:
@@ -214,7 +230,7 @@ def page(hours: int | None = None) -> dict:
         if abs(days) >= 4:
             moved = {**first, "days": days}
     return {"saved": saved, "hours": use, "most": MOST_HOURS, **dates, "floors": _levels(s), "left": todo,
-            "week": _week(s), "weeks": _weeks(s), "real": _real(s, saved) if saved and use == saved and todo else None, "moved": moved,
+            "short": _short(s, use), "week": _week(s), "weeks": _weeks(s), "real": _real(s, saved) if saved and use == saved and todo else None, "moved": moved,
             "speed": round(pace(s), 1) if len(seen) >= ENOUGH else None, "measured": seen[:5], "enough": ENOUGH}
 
 
@@ -258,7 +274,8 @@ def fit(minutes: int) -> list[dict]:
             need = _left(s, m, speed)
             whole = need <= left * 1.1              # five minutes more don't stop anybody
             begun = _part(s, m) > 0
-            out.append({"kind": "task", "id": m["id"], "type": m["type"], "title": m["title"], "text": _what(s, m, need, left, whole, begun), "minutes": _round(need) if whole else 5 * int(left // 5)})
+            out.append({"kind": "task", "id": m["id"], "type": m["type"], "title": m["title"], "text": _what(s, m, need, left, whole, begun), "minutes": _round(need) if whole else 5 * int(left // 5),
+                        **({"short": SHORTCUTS[m["id"]]["minutes"]} if m["id"] in SHORTCUTS and not begun and game.mission_unlocked(s, m) else {})})
             left = left - need if whole else 0
     if left >= 15 and all(x["done"] for x in _levels(s)):       # the course is over, but the search for a job isn't
         screen = left >= 40

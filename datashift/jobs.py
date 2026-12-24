@@ -502,7 +502,7 @@ def _page(s: dict, ad: dict) -> dict:
     stories = s["live"]["talk"]["stories"]
     about = [{"id": x["id"], "name": x["name"], "text": x["text"], "stories": [{"id": i, "title": ITEM[i]["title"], "ready": bool(stories.get(i, {}).get("ready"))} for i in x["stories"]]}
              for x in M.ABOUT if x["id"] in asked]
-    lines = list(dict.fromkeys(PORTFOLIO[t]["text"] for x in rows if x["state"] == "show" and x["how"] == "course" for t in reversed([t["id"] for t in x["tasks"]]) if t in PORTFOLIO))
+    lines = list(dict.fromkeys(PORTFOLIO[t]["text"] for x in rows if x["state"] == "show" and x["how"] == "course" for t in reversed([t["id"] for t in x["tasks"]]) if t in PORTFOLIO and game.built(s, t)))
     return {**{k: ad[k] for k in ("id", "title", "company", "url", "status", "added", "changed", "example")}, "wait": _wait(ad), "statuses": STATUS,
             "lines": [{k: x[k] for k in ("text", "head", "marks")} for x in r["lines"]], "facts": f, "years": _mine(s)["years"], "rows": rows, "pct": pct,
             "verdict": _verdict(pct, f, _mine(s)["years"], r["wants"]), "about": about, "questions": _questions(f, ad["text"]), "cv": lines[:6],

@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import game, jobs, live, plan, rounds
+from . import game, jobs, live, plan, rounds, shortcut
 from .paths import WEB
 
 app = FastAPI(title="Data Shift", docs_url=None, redoc_url=None)
@@ -237,6 +237,21 @@ def interview_finish():
 
 
 # These run the code that the player types on the page. `_foreign` keeps every other website out.
+@app.get("/api/short/{mid}")
+def short_page(mid: str):
+    return _call(shortcut.page, mid)
+
+
+@app.post("/api/short/{mid}/run")
+def short_run(mid: str, body: CodeIn):
+    return _call(shortcut.run, mid, body.code)
+
+
+@app.post("/api/short/{mid}/submit")
+def short_submit(mid: str, body: CodeIn):
+    return _call(shortcut.submit, mid, body.code)
+
+
 @app.get("/api/live")
 def live_overview():
     return {**live.overview(), "rounds": rounds.overview()}

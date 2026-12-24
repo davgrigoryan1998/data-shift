@@ -370,6 +370,17 @@
       times(3, (i) => rect(228, 88 - i * 10, 30, 10, ["#5b3c9d", "#6a48b3", "#7a56c6"][i], 0.8) + times(3, (k) => rect(231.5 + k * 8.5, 90.500 - i * 10, 6, 5, i < 2 || k < 1 ? GOLD : "#3b2670", 0.8, 'class="glow"'))) + rect(225, 66, 36, 2.4, "#ffe4b8", 1) + line("M268 98V56M218 58h54M232 58v6M268 50l-22 8M268 50l6 8", "#ff8a4c", 1.8) +
       rect(320, 90, 27, 8, "#5f93ee", 1.5) + rect(323, 84, 22, 6, "#fff", 1) + mug(203, 87, "#8df5cd", true),
 
+    // The short way through a task: the lift, next to the stairs
+    lift: () => base("#7c2f3b", "#6a2732", "#421620") +
+      times(9, (i) => rect(38 + i * 20, FLOOR - (i + 1) * 13, 22, (i + 1) * 13, i % 2 ? "#944553" : "#9c4b59") + rect(37 + i * 20, FLOOR - (i + 1) * 13, 22, 2.6, "#e8b7a4", 1)) + line("M42 82L200 -20.700", "#e0b45c", 3) + times(4, (i) => line("M" + (52 + i * 40) + " " + (75.500 - i * 26) + "v" + 27, "#e0b45c", 1.6)) +
+      rect(200, -40, 126, 166, "#8a3743") + rect(206, 0, 114, 126, "#b9862f", 5) + rect(210, 3, 106, 123, "#e0b45c", 4) + rect(238, 5, 50, 14, "#241c33", 3) + '<g class="glow">' + shape("M249 15.500l5-7 5 7z", GOLD) + line("M268 9.500l3.500-2v9M267.500 16.500h7", GOLD, 1.8) + "</g>" +
+      rect(218, 22, 90, 104, "#fff1d2") + rect(218, 22, 90, 9, GOLD, 0, 'class="glow"') + times(3, (i) => rect(224 + i * 27, 36, 24, 62, "#f6dfae", 2)) + line("M222 84h82", "#c98a17", 2.4) + elli(263, 125, 40, 3, "#c58a48", 'opacity=".45"') +
+      person("you", 237, 48, 0.82) + rect(234, 98, 58, 28, "#c58a48", 2) + rect(234, 98, 58, 6, "#000", 0, 'opacity=".12"') + rect(248, 108, 30, 12, "#ffe4b8", 2) + line("M255 111.500l-3.500 2.700 3.500 2.700M271 111.500l3.500 2.700-3.500 2.700M264.500 111l-3 6.500", "#7c2f3b", 1.5) +
+      books(238, 98, 50, 11, 7, ["#5f93ee", "#46c98f", "#f0b44c", "#a583ea"]) +
+      // the doors are as wide as in a real lift, and this small picture cuts off what's inside the wall
+      '<svg x="218" y="22" width="90" height="104" viewBox="0 0 90 104"><g class="lift-l">' + rect(-26, 0, 45, 104, "#aeb8d4") + rect(-20, 7, 33, 90, "#c4cce2", 2) + rect(18, 0, 1.4, 104, "#7d88a8") + '</g><g class="lift-r">' + rect(71, 0, 45, 104, "#aeb8d4") + rect(77, 7, 33, 90, "#c4cce2", 2) + rect(70.6, 0, 1.4, 104, "#7d88a8") + "</g></svg>" +
+      rect(329, 62, 13, 27, "#e0b45c", 3) + circ(335.5, 70, 3.8, GOLD, 'class="glow"') + shape("M333.500 71.300l2-2.800 2 2.800z", "#7c2f3b") + circ(335.5, 81, 3.8, "#8f6a22") + plant(342, 128, 0.62),
+
     // Knowledge base: the library
     wiki: () => base("#2b5a45", "#244d3b", "#183427") +
       rect(64, 6, 176, 120, "#7a4e2a", 3) + times(3, (r) => rect(69, 11 + r * 38, 81, 32, "#4a2d16") + rect(154, 11 + r * 38, 81, 32, "#4a2d16") + books(69, 43 + r * 38, 81, 32, 11 + r * 17, ["#ef7d5f", "#f6e3c2", "#46c98f", "#5f93ee", "#f0b44c", "#a583ea"]) + books(154, 43 + r * 38, 81, 32, 5 + r * 23, ["#f0b44c", "#5f93ee", "#f6e3c2", "#ef7d5f", "#46c98f", "#f2637e"])) +

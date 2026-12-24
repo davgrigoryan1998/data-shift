@@ -170,6 +170,7 @@
       html: [0, 1, 2].map((i) => starSvg(i < r.stars, "animation-delay:" + (0.2 + i * 0.18) + "s")).join("") }));
     parts.push(gainsEl(r.xp, r.coffee));
     if (r.rank_up) parts.push(promoEl(r.rank_up));
+    if (r.shown) parts.push(h("p", { class: "muted" }, "You showed that you know this, so you don't need the guide."));
     const extras = [];
     if (r.minutes) extras.push(h("li", null, ICON("clock"), h("span", null, "You needed about ", h("strong", null, plan.mins(r.minutes)))));
     if (r.title_earned) extras.push(h("li", null, ICON("star"), h("span", null, "New title: ", h("strong", null, r.title_earned))));
@@ -179,7 +180,8 @@
     if (r.debrief && r.debrief.length) parts.push(h("div", { class: "chat compact" }, r.debrief.map(msgEl)));
     const actions = h("div", { class: "modal-actions" });
     actions.append(h("button", { class: "btn", type: "button", onclick: () => { closeModal(); location.hash = "#/roadmap"; } }, "Roadmap"));
-    if (r.next) actions.append(h("button", { class: "btn primary", type: "button", onclick: () => { closeModal(); location.hash = "#/task/" + r.next; } }, "Next task", ICON("arrow")));
+    if (r.shown) actions.append(h("button", { class: "btn primary", type: "button", onclick: closeModal }, "What you'll need later", ICON("arrow")));    // it's on the page behind this window
+    else if (r.next) actions.append(h("button", { class: "btn primary", type: "button", onclick: () => { closeModal(); location.hash = "#/task/" + r.next; } }, "Next task", ICON("arrow")));
     parts.push(actions);
     openModal(parts);
     confetti(!!(r.rank_up || r.level_cleared));
@@ -454,11 +456,13 @@
     return h("div", { class: "map-wrap" }, ruler, map);
   }
 
-  // "Task 1.3 · Build · about 1 h 10 min", or "Step 4 of 8 · about 35 min left" when you're in the middle of it
+  // "Task 1.3 · Build · about 1 h 10 min", or "Step 4 of 8 · about 35 min left" when you're in the middle of it.
+  // A task with a short way also says how long that one takes.
   function ticketText(m) {
     const ticked = m.time.ticked || [];
     const step = Array.from({ length: m.time.steps }, (_, i) => i + 1).find((n) => !ticked.includes(n));
-    return (ticked.length && step ? "Step " + step + " of " + m.time.steps : "Task " + m.id + " · " + TYPES[m.type].label) + " · " + plan.taskText(m).toLowerCase();
+    return (ticked.length && step ? "Step " + step + " of " + m.time.steps : "Task " + m.id + " · " + TYPES[m.type].label) + " · " + plan.taskText(m).toLowerCase()
+      + (m.short && !ticked.length ? ", or " + plan.mins(m.short.minutes) + " if you know it" : "");
   }
 
   function heroEl(nxt) {
@@ -541,12 +545,13 @@
   function viewLevel(id) {
     const l = G.levels.find((x) => String(x.id) === String(id));
     if (!l || !l.unlocked) return h("div", { class: "view" }, centerCard(medal("lock", "calm"), h("h1", null, "This level is locked"), h("a", { class: "btn", href: "#/roadmap" }, "Back to the roadmap")));
+    const lifts = l.missions.filter((m) => m.short && !m.short.shown);
     const rows = l.missions.map((m) => {
       const t = TYPES[m.type];
       const inner = [
         tile(m.status === "locked" ? "lock" : t.icon, "t-" + m.type),
         h("span", { class: "row-text" }, h("span", { class: "row-title" }, m.title), h("span", { class: "row-meta" }, m.id + " · " + t.label + (m.skill === t.label ? "" : " · " + m.skill))),
-        h("span", { class: "task-time" }, m.status === "done" ? null : plan.mins(m.time.left)),
+        h("span", { class: "task-time" }, m.status === "done" ? null : plan.mins(m.time.left), m.short && !m.short.shown ? h("small", null, "or " + plan.mins(m.short.minutes)) : null),
         h("span", { class: "task-xp" }, "+" + m.xp + " XP"),
         h("span", { class: "row-end" }, m.status === "done" ? stars(m.stars) : m.status === "open" ? ICON("arrow") : h("span", { class: "sr" }, "locked")),
       ];
@@ -557,6 +562,7 @@
     return h("div", { class: "view lv" + l.id },
       banner(l, h("a", { class: "back", href: "#/roadmap" }, "← Roadmap"), h("h1", null, l.name), h("p", null, l.blurb),
         windows(l), h("div", { class: "chips" }, chip(null, "Level " + l.id), l.stage ? chip("users", l.stage) : null, chip("book", l.book), l.done ? null : chip("clock", "About " + plan.work(l.missions.reduce((a, m) => a + m.time.left, 0)) + " left"))),
+      lifts.length ? nudgeEl("rocket", "Do you know some ", lifts.some((m) => m.short.kind === "python") ? "Python or SQL" : "SQL", " already? " + (lifts.length === 1 ? "One task here has" : lifts.length + " tasks here have") + " a short way: solve one small problem in about 5 minutes instead of the whole task.") : null,
       h("ol", { class: "task-list" }, rows));
   }
 
@@ -604,6 +610,7 @@
     } catch (e) { toast(e.message, "bad"); }
   }
   const timeChip = (m) => { const text = plan.taskText(m), c = text && chip("clock", text); if (c) c.id = "task-time"; return c; };
+  const followed = (m) => m.status === "done" && !(m.short && !m.short.built);     // with the short way, nobody did the steps
   function guideEl(m, toc) {
     const el = md(m.body);
     el.querySelectorAll(".can-watch").forEach((box, n) => FILM.attach(box, m.id + "/" + n, () => api("/api/missions/" + m.id + "/watch/" + n)));
@@ -621,7 +628,7 @@
       const badge = h("span", { class: "gstep-n", "aria-hidden": "true" });
       const label = h("span");
       const tick = h("button", { type: "button", class: "step-tick" }, h("span", { class: "tickbox", "aria-hidden": "true" }, ICON("check")), label);
-      entry.done = () => m.status === "done" || ticked.includes(p.n);
+      entry.done = () => followed(m) || ticked.includes(p.n);
       const paint = () => {
         const on = entry.done();
         p.node.classList.toggle("done", on);
@@ -635,12 +642,30 @@
         paint();
         saveSteps(m, ticked);
       });
+      p.node.id = "step-" + p.n;
+      if (m.short && !m.short.shown && m.short.steps.some((x) => x.n === p.n)) $("h3", p.node).append(h("span", { class: "badge b-active" }, "Missing in your last try"));
       p.node.prepend(badge);
       if (m.status !== "done") p.node.append(tick);
       p.node.classList.toggle("last", p === steps[steps.length - 1]);
       paint();
     });
     return el;
+  }
+
+  // From another page to one step of a guide. The story is on the way there, so it counts as read.
+  let jump = null;
+  function toStep(id, n) {
+    localStorage.setItem(seenKey(id), "1");
+    jump = { id, n };
+    if (location.hash !== "#/task/" + id) { location.hash = "#/task/" + id; return; }
+    render();
+    land();
+  }
+  function land() {
+    if (!jump || parseRoute().arg !== jump.id) return;
+    const at = document.getElementById("step-" + jump.n);
+    jump = null;
+    if (at) at.scrollIntoView({ block: "start" });
   }
 
   // ------------------------------------------------------------ task
@@ -665,13 +690,15 @@
     } else if (chat.finished) {
       if (m.clarify) add(clarifyResult(m), "help", "What you found out");
       if (done && m.debrief.length) {
-        main.append(h("section", { class: "card done-card" }, h("h2", { class: "card-title", style: "margin:0" }, "You finished this task"), h("div", { class: "chat compact" }, m.debrief.map(msgEl))));
+        main.append(h("section", { class: "card done-card" }, h("h2", { class: "card-title", style: "margin:0" }, m.short ? "You showed that you know this" : "You finished this task"), h("div", { class: "chat compact" }, m.debrief.map(msgEl)),
+          m.short ? [h("h3", null, "Take these with you"), show.keepEl(m)] : null));
       }
+      if (m.short && !done) add(show.card(m), "rocket", "The short way");
       if (m.body) main.append(h("section", { class: "card" }, guideEl(m, toc)));
       if (m.objectives.length) {
         add(h("section", { class: "card" }, h("h2", { class: "card-title" }, "Acceptance criteria"),
-          h("ul", { class: "criteria" + (done ? " done" : "") }, m.objectives.map((o) => h("li", null, h("span", { class: "box", "aria-hidden": "true" }, ICON("check")), mdInline(o))))),
-        "target", "Acceptance criteria", () => done);
+          h("ul", { class: "criteria" + (followed(m) ? " done" : "") }, m.objectives.map((o) => h("li", null, h("span", { class: "box", "aria-hidden": "true" }, ICON("check")), mdInline(o))))),
+        "target", "Acceptance criteria", () => followed(m));
       }
       if (m.questions) add(questionsPanel(m), "help", "Questions", () => m.questions.every((q) => q.given !== undefined));
       if (m.type === "field" || m.type === "sql") add(checkPanel(m), "play", "Checks", () => done);
@@ -829,7 +856,7 @@
         h("h2", { class: "card-title" }, "Questions"),
         h("span", { class: "badge " + (left ? "b-active" : "b-done") }, left ? (qs.length - left) + " of " + qs.length + " answered" : "All answered")),
       h("p", { class: "muted small" }, m.status === "done" && left
-        ? "Optional: you finished this task before these questions existed. They're still good practice."
+        ? (m.short ? "Optional: you took the short way. The questions are about your own database and your own files." : "Optional: you finished this task before these questions existed. They're still good practice.")
         : "Questions about your own work. A wrong answer costs nothing: read the tip and try again.")));
     qs.forEach((q, i) => p.append(questionEl(m, q, i, qs.length)));
     return p;
@@ -1324,6 +1351,7 @@
     badgeEl: (a) => h("p", { class: "lc-badge" }, ICON(MEDALS[a.id] || "trophy"), h("span", null, "Badge: ", h("strong", null, a.name), " · " + a.desc)),
   };
   const live = LIVE(kit), ads = JOBS(kit), plan = PLAN(kit);
+  const show = SHOW({ ...kit, task: findMission, next: nextOpen, toStep, reward: showReward, desk: live.desk, runEl: live.runEl, dropDraft: live.dropDraft });
 
   // ------------------------------------------------------------ help: setup doctor + frequent problems
   const doc = { busy: false, result: null };
@@ -1537,7 +1565,7 @@
             if (!confirm("Bring back " + tasksText(G.backup.tasks) + " from " + fmtDateTime(G.backup.at) + "? The progress you have now will be backed up in its place.")) return;
             try {
               const r = await api("/api/restore", {});
-              live.forget(); ads.forget(); plan.forget();
+              live.forget(); ads.forget(); plan.forget(); show.forget();
               rv.last = null;
               await refresh();
               toast("Your progress is back: " + tasksText(r.tasks) + " done.", "good");
@@ -1547,7 +1575,7 @@
             if (!confirm("Start again from day one? Your progress is backed up first, so you can bring it back on this page.")) return;
             try {
               await api("/api/reset", {});
-              live.forget(); ads.forget(); plan.forget();
+              live.forget(); ads.forget(); plan.forget(); show.forget();
               Object.keys(localStorage).filter((k) => /^pl-(seen|steps)-/.test(k)).forEach((k) => localStorage.removeItem(k));
               rv.last = null;
               location.hash = "#/roadmap";
@@ -1570,13 +1598,14 @@
     spy = null;
     const r = parseRoute();
     document.querySelectorAll(".nav a").forEach((a) => {
-      const on = a.dataset.tab === r.view || (a.dataset.tab === "roadmap" && (r.view === "level" || r.view === "task" || r.view === "plan"));
+      const on = a.dataset.tab === r.view || (a.dataset.tab === "roadmap" && (r.view === "level" || r.view === "task" || r.view === "show" || r.view === "plan"));
       a.classList.toggle("active", on);
       on ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
     });
     let v;
     if (r.view === "level") v = viewLevel(r.arg);
     else if (r.view === "task") v = viewTask(r.arg);
+    else if (r.view === "show") v = show.view(r.arg);
     else if (r.view === "wiki") v = viewWiki();
     else if (r.view === "review") v = viewReview();
     else if (r.view === "oncall") v = viewOncall();
@@ -1599,7 +1628,7 @@
     if (!G || (!now && Date.now() - lastSign < 60000)) return;
     lastSign = Date.now();
     const r = parseRoute();
-    api("/api/here", { task: r.view === "task" ? r.arg : null }).then((x) => plan.week(x.week)).catch(() => {});
+    api("/api/here", { task: r.view === "task" || r.view === "show" ? r.arg : null }).then((x) => plan.week(x.week)).catch(() => {});
   }
   for (const e of ["pointerdown", "keydown", "scroll", "focus"]) addEventListener(e, () => here(), { passive: true });
 
@@ -1608,7 +1637,7 @@
     const moved = location.hash !== lastHash;
     lastHash = location.hash;
     here(true);
-    const go = () => { render(); if (moved) window.scrollTo(0, 0); };
+    const go = () => { render(); if (moved) window.scrollTo(0, 0); land(); };
     // The browser blends the old page into the new one, and the big picture at the top changes its shape.
     if (!moved || calm() || document.hidden || !document.startViewTransition) { go(); return; }
     const t = document.startViewTransition(go);

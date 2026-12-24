@@ -13,7 +13,7 @@ from datashift.content.experience import ITEMS
 from datashift.content.interview import COMPANIES
 
 WEB = REPO / "datashift" / "web"
-SCRIPTS = ("app.js", "guide.js", "film.js", "art.js", "chart.js", "icons.js", "live.js", "rounds.js", "jobs.js", "plan.js")
+SCRIPTS = ("app.js", "guide.js", "film.js", "art.js", "chart.js", "icons.js", "live.js", "rounds.js", "jobs.js", "plan.js", "show.js")
 
 
 def read(name: str) -> str:
@@ -32,7 +32,7 @@ class WebTest(unittest.TestCase):
         self.assertGreater(len(ICONS), 40)
         used = set(re.findall(r'data-icon="([\w-]+)"', read("index.html")))
         used |= {x["icon"] for x in ITEMS} | {x["icon"] for c in CASES for x in c["slots"]}
-        for name in ("app.js", "guide.js", "film.js", "live.js", "rounds.js", "jobs.js", "plan.js"):
+        for name in ("app.js", "guide.js", "film.js", "live.js", "rounds.js", "jobs.js", "plan.js", "show.js"):
             for found in re.findall(r'(?:ICON|tile|medal|nudgeEl)\("([\w-]+)"|icon: "([\w-]+)"|button\("[^"]*", "[^"]*", "([\w-]+)"', read(name)):
                 used.add("".join(found))
         self.assertGreater(len(used), 25)
@@ -48,7 +48,7 @@ class WebTest(unittest.TestCase):
         rooms = re.findall(r"^    // (\d+) · .*\n    \(\) =>", art, re.M)
         self.assertEqual([int(n) for n in rooms], [lvl["id"] for lvl in LEVELS])
         places = re.findall(r"^    (\w+): \(\) => base\(", art, re.M)
-        self.assertEqual(set(places), set(re.findall(r'pageHead\("(\w+)"', read("app.js") + read("live.js") + read("rounds.js") + read("jobs.js") + read("plan.js"))))
+        self.assertEqual(set(places), set(re.findall(r'pageHead\("(\w+)"', read("app.js") + read("live.js") + read("rounds.js") + read("jobs.js") + read("plan.js") + read("show.js"))))
         for wall in [f".lv{n}" for n in rooms] + [f".at-{p}" for p in places]:
             self.assertRegex(css, rf"(?m)^{re.escape(wall)} \{{[^}}]*--wall: #", wall)
 
@@ -93,6 +93,11 @@ class WebTest(unittest.TestCase):
             wanted = re.search(r"const \{([^}]*)\} = kit;", read(page)).group(1)
             for name in re.findall(r"[\w$]+", wanted) + re.findall(r"kit\.(\w+)", read(page)):
                 self.assertRegex(given + ",", rf"(?<![\w$]){re.escape(name)}\s*[,:]", f"{page}: {name}")
+
+        wanted = re.search(r"const \{([^}]*)\} = kit;", read("show.js")).group(1)
+        own = re.search(r"SHOW\(\{ \.\.\.kit, (.*?) \}\);", read("app.js")).group(1)
+        for name in re.findall(r"[\w$]+", wanted):
+            self.assertRegex(given + ", " + own + ",", rf"(?<![\w$]){re.escape(name)}\s*[,:]", f"show.js: {name}")
 
     def test_every_part_of_an_interview_has_a_picture(self):
         drawn = set(re.findall(r"^    (\w+): \(\) => rect\(0, 0, 320, 150", read("art.js"), re.M))

@@ -1,4 +1,5 @@
 """Live coding: runs the player's answer to an interview problem, and tries the situations that a good candidate asks about.
+The short ways through tasks that start from zero (content/shortcuts.py) are problems of the same kind.
 
 SQL runs in a DuckDB in memory that behaves like Postgres where it matters, with the small tables of one company. It can't open files.
 Python runs like in the terminal: in a process of its own, in an empty folder, and the game stops it after a few seconds.
@@ -20,11 +21,13 @@ from collections import Counter
 from decimal import Decimal
 from pathlib import Path
 
-from ..content.interview import COMPANY_BY_ID, PROBLEM
+from ..content import interview, shortcuts
 from .base import Report
 from .python_task import Run, _code, _error, run_python
 from .sqlgrade import _close
 
+PROBLEM = {**interview.PROBLEM, **shortcuts.PROBLEM}
+COMPANY_BY_ID = {**interview.COMPANY_BY_ID, **shortcuts.COMPANY_BY_ID}
 SECONDS = 5            # for one run of SQL, and for one run of a Python file with all its calls
 ROWS = 100             # lines of a result that the page shows
 MOST_ROWS = 5000       # more lines than this are never the right answer
@@ -189,7 +192,7 @@ def _expected(pid: str, case: int) -> tuple:
         with database(p["company"], p["asks"][case]["add"] if case >= 0 else "") as con:
             return tuple(_in_place(p["columns"], query(con, p["solution"])))
     space: dict = {}
-    exec(p["solution"], space)  # noqa: S102 - our own solution from content/interview.py
+    exec(p["solution"], space)  # noqa: S102 - our own solution from the content folder
     calls = p["examples"] if case < 0 else [_args(p["asks"][case])]
     return tuple(plain(space[p["call"]](*args)) for args in calls)
 
@@ -240,6 +243,10 @@ def _short(error: str) -> str:
 
 def _with_question(wrong: str, ask: dict, asked: bool, name: str) -> str:
     """What's different, why it probably happened, and the question that would have told the player before."""
+    if not wrong.endswith((".", "?", "!")):
+        wrong += "."
+    if "q" not in ask:      # a short way: nobody was there to ask, and the page names the step of the guide
+        return f"{wrong} {ask['miss']}"
     question = f"{name} told you: “{ask['a']}”" if asked else f"You could have asked {name}: “{ask['q']}”"
     return f"{wrong} {ask['miss']} {question}"
 

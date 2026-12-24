@@ -80,7 +80,8 @@ def _new_plan() -> dict:
 def _new_save() -> dict:
     return {"version": 1, "coffee": START_COFFEE, "completed": {}, "hints": {}, "fails": {},
             "quiz": {}, "puzzle": {}, "boss": {}, "clarify": {}, "questions": {}, "titles": [], "review": _new_review(),
-            "oncall": _new_oncall(), "interview": _new_interview(), "live": _new_live(), "jobs": _new_jobs(), "plan": _new_plan()}
+            "oncall": _new_oncall(), "interview": _new_interview(), "live": _new_live(), "jobs": _new_jobs(), "plan": _new_plan(),
+            "short": {}}    # shortcut.py: {task: {"tries", "steps"}}, how the last try went for a task that isn't done yet
 
 
 def _read_save(path) -> dict:
@@ -352,14 +353,15 @@ def _unlocked_achievements(s: dict) -> set[str]:
 
 # ------------------------------------------------------------------ completing
 
-def _complete(s: dict, m: dict) -> dict:
-    """Mark a mission done and return the reward summary shown in the game."""
+def _complete(s: dict, m: dict, shown: dict | None = None) -> dict:
+    """Mark a mission done and return the reward summary shown in the game.
+    `shown` is for a player who took the short way and proved that they know it: what the colleague says to that."""
     from . import plan      # it needs this module, too
     minutes = plan.finished(s, m["id"])
     before_rank = rank_of(xp_total(s))["index"]
     before_ach = _unlocked_achievements(s)
     stars = _stars(s, m)
-    s["completed"][m["id"]] = {"stars": stars, "at": dt.datetime.now().isoformat(timespec="seconds")}
+    s["completed"][m["id"]] = {"stars": stars, "at": dt.datetime.now().isoformat(timespec="seconds"), **({"shown": True} if shown else {})}
     s["coffee"] += m["coffee"]
     if m.get("reward_title") and m["reward_title"] not in s["titles"]:
         s["titles"].append(m["reward_title"])
@@ -382,8 +384,8 @@ def _complete(s: dict, m: dict) -> dict:
         "codex": m.get("codex", {}).get("title"),
         "title_earned": m.get("reward_title"),
         "achievements": [{"id": a["id"], "name": a["name"], "desc": a["desc"]} for a in new_ach],
-        "debrief": [_line(l) for l in m.get("debrief", [])],
-        "next": nxt,
+        "debrief": [shown] if shown else [_line(l) for l in m.get("debrief", [])],
+        "next": nxt, "shown": bool(shown),
     }
 
 
@@ -428,6 +430,8 @@ def verify(mid: str) -> dict:
             reward = _complete(s, m)
         elif not rep.passed:
             s["fails"][mid] = s["fails"].get(mid, 0) + 1
+        elif s["completed"][mid].get("shown"):
+            s["completed"][mid]["built"] = True     # the short way was enough, but now the real files are there, too
         save(s)
         return {"report": rep.to_dict(), "reward": reward}
 
@@ -989,6 +993,12 @@ def interview_finish() -> dict:
 
 # ------------------------------------------------------------------ portfolio
 
+def built(s: dict, mid: str) -> bool:
+    """Done in the player's own project. A task that they only showed they know leaves no files, so it's not for the portfolio."""
+    c = s["completed"].get(mid)
+    return bool(c) and (not c.get("shown") or bool(c.get("built")))
+
+
 def _portfolio_md(s: dict) -> str:
     xp = xp_total(s)
     lines = [
@@ -1000,7 +1010,7 @@ def _portfolio_md(s: dict) -> str:
         f"- **Tasks done:** {len(s['completed'])} of {len(MISSIONS)}", "",
     ]
     for lvl in LEVELS:
-        done = [m for m in lvl["missions"] if m["id"] in s["completed"] and PORTFOLIO.get(m["id"])]
+        done = [m for m in lvl["missions"] if built(s, m["id"]) and PORTFOLIO.get(m["id"])]
         if not done:
             continue
         lines += [f"## {lvl['name']}", "", f"*{lvl['topic']}*", ""]
@@ -1062,7 +1072,7 @@ def _portfolio_md(s: dict) -> str:
 def write_portfolio() -> dict:
     with LOCK:
         s = load()
-        if not any(PORTFOLIO.get(mid) for mid in s["completed"]):
+        if not any(PORTFOLIO.get(mid) and built(s, mid) for mid in s["completed"]):
             raise GameError("Finish a Build or SQL task first. Then there's something to show.")
         text = _portfolio_md(s)
         (ROOT / "PORTFOLIO.md").write_text(text, encoding="utf-8")
@@ -1121,7 +1131,7 @@ def _line(l) -> dict:
 
 
 def _public_mission(s: dict, m: dict, speed: float | None = None) -> dict:
-    from . import plan
+    from . import plan, shortcut
     mid = m["id"]
     done = mid in s["completed"]
     owned = s["hints"].get(mid, [])
@@ -1139,6 +1149,11 @@ def _public_mission(s: dict, m: dict, speed: float | None = None) -> dict:
         "fails": s["fails"].get(mid, 0),
         "time": plan.of_task(s, m, speed),
     }
+    short = shortcut.public(s, m)
+    if short:
+        out["short"] = short
+        if short["shown"]:
+            out["debrief"] = [short["thanks"]]
     if "sql" in m:
         out["sql"] = m["sql"]
     if m.get("clarify"):

@@ -79,6 +79,7 @@
 .at-help { --wall: #8a6420; }
 .at-jobs { --wall: #4d4a78; }
 .at-plan { --wall: #274b8f; }
+.at-lift { --wall: #7c2f3b; }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -1540,6 +1541,43 @@ a.pn-floor:hover :is(.pn-name, .pn-when) { background: color-mix(in srgb, var(--
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.18s; }
 
 /* ================================================================ smaller windows: the game often stands next to VS Code */
+/* ================================================================ the short way: the lift */
+.sh-card { display: flex; align-items: stretch; gap: 24px; padding: 0; overflow: hidden; }
+.sh-pic { flex: none; width: 216px; min-height: 178px; background: #7c2f3b; position: relative; overflow: hidden; }
+.sh-pic svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sh-text { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 10px; padding: 22px 26px 22px 0; }
+.sh-text h2 { font-size: 1.4rem; }
+.sh-text .btn { margin-top: 4px; }
+.sh-min { font-weight: 500; opacity: 0.75; }
+.lift-l, .lift-r { transition: transform 0.7s cubic-bezier(0.3, 0.8, 0.3, 1); }
+.sh-card:hover .lift-l { transform: translateX(-15px); }
+.sh-card:hover .lift-r { transform: translateX(15px); }
+.sh-steps { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 8px; }
+.sh-steps button { width: 100%; display: flex; align-items: center; gap: 13px; text-align: left; padding: 9px 14px 9px 10px; border: 1.5px solid var(--line-2); border-radius: 13px; background: var(--surface); color: var(--text); font-weight: 600; cursor: pointer; }
+.sh-steps button:hover { border-color: var(--gold-edge); background: var(--gold-soft); }
+.sh-steps button > span:nth-child(2) { flex: 1; min-width: 0; }
+.sh-steps .ico { flex: none; width: 18px; height: 18px; color: var(--faint); }
+.sh-n { flex: none; width: 31px; height: 31px; border-radius: 50%; display: grid; place-items: center; background: var(--gold); color: #3b2600; font: 800 1rem/1 var(--display); }
+.sh-missing { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.sh-missing h2 { font-size: 1.22rem; }
+.sh-view .banner { min-height: 172px; }
+.sh-keep { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 18px; }
+.sh-keep li { display: flex; gap: 16px; }
+.sh-keep li > div { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.sh-keep .md { width: 100%; }
+.sh-more { display: inline-flex; align-items: center; gap: 6px; padding: 2px 0; border: 0; background: none; color: var(--brand-ink); font-weight: 600; font-size: 0.92rem; cursor: pointer; }
+.sh-more:hover { text-decoration: underline; }
+.sh-more .ico { width: 15px; height: 15px; }
+.sh-take { display: flex; flex-direction: column; gap: 8px; }
+.sh-next { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; }
+.sh-next > div:nth-child(2) { flex: 1 1 260px; min-width: 0; }
+.sh-next h2 { font-size: 1.28rem; }
+.gstep h3 .badge { font-family: var(--sans); }
+.task-time small { display: block; color: var(--gold-ink); font-size: 0.82rem; font-weight: 600; }
+.pn-lift { display: inline-flex; margin-left: 48px; font-size: 0.86rem; font-weight: 600; }
+.pn-fit .pn-lift { padding: 3px 10px 5px 6px; gap: 7px; color: var(--gold-ink); }
+.pn-lift .ico { width: 15px; height: 15px; }
+
 @media (max-width: 1320px) {   /* the guide and its commands need the width, so the steps move to a strip at the top */
   .task-layout { display: flex; flex-direction: column; align-items: stretch; }
   .task-side { display: contents; }
@@ -1773,6 +1811,10 @@ a.pn-floor:hover :is(.pn-name, .pn-when) { background: color-mix(in srgb, var(--
   .modal-art { height: 140px; }
   .modal-body { padding: 18px 20px 24px; }
   .modal-actions { padding: 2px 20px 22px; }
+  .sh-card { flex-direction: column; gap: 0; padding: 0; }
+  .sh-pic { width: 100%; min-height: 158px; }
+  .sh-text { padding: 18px 18px 20px; }
+  .sh-keep li { flex-direction: column; gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; transition: none !important; }

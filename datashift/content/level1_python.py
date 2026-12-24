@@ -38,8 +38,6 @@ PYTHON_TASKS = [
 
             The examples in these three tasks are short, so **type them yourself**. It's slower than copying, but that's how they stay in your head.
 
-            *You know Python already?* Write the script from step 7, answer the **Questions**, and go on.
-
             ## Step 1. Turn on the project's Python
 
             **Why:** the folder `.venv` holds a Python that belongs only to this project, with every library that your scripts will need. It's called a **virtual environment**. You turn it on once in every new terminal.

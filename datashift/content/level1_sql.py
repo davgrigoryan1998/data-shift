@@ -27,8 +27,6 @@ WARMUP = [
 
             Run every example below yourself, in DBeaver. Reading SQL feels easy; writing it is where you learn. Queries that start with `SELECT` only read data, so you can't break anything.
 
-            *Do you know SQL already?* Go straight to the **Questions** card at the bottom.
-
             ## Step 1. Open an SQL editor
 
             **Where:** in DBeaver. Click your `playline` connection in the list on the left, then use the menu **SQL Editor → New SQL script**. An empty page opens. You write queries there.

@@ -173,7 +173,7 @@
         sheet.examples.map((x) => h("p", { class: "lc-example" }, h("code", null, x.call), h("span", null, "→"), h("code", null, x.gives))));
     }
 
-    // `on.run` and `on.submit` get the code and give back what stands under the editor.
+    // `on.run` and `on.submit` get the code and give back what stands under the editor. Without `asks`, there's nobody to ask.
     function makeDesk(sheet, who, asks, on) {
       const out = h("div", { class: "lc-out", "aria-live": "polite" });
       const d = { sheet, out, busy: false };
@@ -182,6 +182,7 @@
       let shown = asks.some((a) => a.asked);
       for (const a of asks) if (a.asked) talk.append(youSay(a.q), say(who, a.a));
       function drawAsks() {
+        if (!asks.length) return;
         const open = asks.filter((a) => !a.asked);
         askBox.replaceChildren(...(!open.length ? [h("p", { class: "small muted" }, "You've asked everything that " + first(who) + " can answer.")]
           : !shown ? [h("p", { class: "small muted" }, "What isn't clear yet? Think of your own questions first."),
@@ -218,7 +219,7 @@
       out.append(h("p", { class: "lc-empty" }, sheet.kind === "sql" ? "Run shows the result of your query on the tables that you see. Hand in also tries it with data that you don't see."
         : "Run calls your function with the example. Hand in also tries other values."));
       d.root = h("div", { class: "lc-desk" },
-        h("div", { class: "lc-left" }, h("section", { class: "card lc-talk" }, talk, wantsEl(sheet), askBox), sheet.tables ? tablesEl(sheet.tables) : null),
+        h("div", { class: "lc-left" }, h("section", { class: "card lc-talk" }, talk, wantsEl(sheet), asks.length ? askBox : null), sheet.tables ? tablesEl(sheet.tables) : null),
         h("div", { class: "lc-right" }, h("section", { class: "lc-pad" },
           h("div", { class: "lc-pad-bar" }, h("span", { class: "code-name" }, ICON(KIND[sheet.kind].icon), KIND[sheet.kind].name, h("span", { class: "lc-like" }, sheet.kind === "sql" ? "works like PostgreSQL" : "3, without extra packages")),
             h("span", { class: "lc-buttons" }, runBtn, sendBtn)),
@@ -521,6 +522,7 @@
         if (what === "coding" || what === "code" || what === "screen") return codingView();
         return listed() ? rounds.hub(L.all, resumeCoding()) : waiting();
       },
+      desk: makeDesk, runEl, dropDraft,      // for the short way (show.js)
       forget() { rounds.forget(); L.all = L.p = L.desk = L.screen = L.end = L.win = null; stopClock(); },
     };
   };

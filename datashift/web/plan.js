@@ -69,7 +69,8 @@
         if (!P.now) { list.replaceChildren(h("p", { class: "muted small" }, "The game picks what fits: cards, an alert, and the next steps of your task.")); return; }
         list.replaceChildren(P.now.items.length ? h("ol", null, P.now.items.map((x) => h("li", null, h("a", { href: x.kind === "task" ? "#/task/" + x.id : "#/" + x.kind },
           tile({ review: "refresh", oncall: "bell", interview: "mic" }[x.kind] || TYPES[x.type].icon, x.kind === "task" ? "t-" + x.type : ""),
-          h("span", { class: "pn-fit-text" }, h("strong", null, x.title), h("small", null, x.text)), h("span", { class: "pn-min" }, mins(x.minutes))))))
+          h("span", { class: "pn-fit-text" }, h("strong", null, x.title), h("small", null, x.text)), h("span", { class: "pn-min" }, mins(x.minutes))),
+          x.short ? h("a", { class: "pn-lift", href: "#/show/" + x.id }, ICON("rocket"), h("span", null, "You know this? Show it in " + mins(x.short))) : null)))
           : h("p", { class: "muted small" }, "Everything is done for today. Take the evening off, or practise for an ", h("a", { href: "#/interview" }, "interview"), "."));
       };
       async function ask(minutes) {
@@ -161,6 +162,8 @@
           D.moved ? nudgeEl("clock", "When you made this plan on " + dayMonth(D.moved.day) + ", its last day was " + when(D.moved.end, true) + ". Now it's " + when(D.end, true) + (D.moved.days > 0 ? ". That happens to every plan. The dates count from today again, so there's nothing to catch up on." : ". You're faster than your plan!")) : null,
           D.real ? h("div", { class: "pn-real" }, nudgeEl("chart", "In your last " + D.real.weeks + " full weeks, you worked about " + work(D.real.minutes) + " a week. " + (D.real.end ? "With that, the course ends " + when(D.real.end, true) + "." : "A smaller plan that you keep is worth more than a big one.")),
             D.real.hours !== D.hours ? h("button", { type: "button", class: "btn", onclick: () => choose(D.real.hours) }, "Plan with " + plural(D.real.hours, "hour")) : null) : null,
+          D.short ? h("div", { class: "pn-real" }, nudgeEl("rocket", "Level " + D.short.level + " teaches " + D.short.topics.join(" and ") + " from zero. If you know that already, take the short way in " + plural(D.short.tasks, "task") + ": " + mins(D.short.minutes) + " instead of " + work(D.short.minutes + D.short.saves) + ". Then Level " + D.short.level + " is done " + when(D.short.done, true) + "."),
+            h("a", { class: "btn", href: D.short.next ? "#/show/" + D.short.next : "#/level/" + D.short.level }, D.short.next ? "Try the first one" : "Look at them")) : null,
         ].filter(Boolean));
 
         const levels = game().levels, at = next ? next.id : null;

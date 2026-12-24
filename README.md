@@ -44,6 +44,14 @@ python -m datashift
 - **Stars** (1–3) are your review score for each task. Hints and mistakes cost stars.
 - **Coffee ☕** buys hints: "ask a senior".
 
+## You know some of it already?
+
+Level 1 starts from zero, and six of its tasks teach the first Python and SQL, about an hour each. If you know a topic, take the lift: **Show what you know** on the page of the task gives you one small problem, five to eight minutes. When your answer is right, the task is done, with all its XP.
+
+- Your answer is also checked with data that you don't see: a cancelled bet, a player without any deposits, a day without bets.
+- If it doesn't work out, you lose nothing. The game names the steps of the guide that explain what was missing, and usually it's one or two of them.
+- These tasks have no file in your project, so they aren't in your portfolio. You can still do them on your real tables later.
+
 ## Daily review
 
 Every finished task unlocks a few **review cards**: short new questions about its ideas. The game uses spaced repetition: a card you know comes back after 3, 7, 14 and 30 days, and a card you miss comes back tomorrow. Up to 10 cards a day, about five minutes.
@@ -129,7 +137,7 @@ data-shift/
 - Your own stories (Interview → Your experience) are private: they're only in the game's save file (`.datashift/save.json`), which Git ignores, and they never go into `PORTFOLIO.md`. A recording of your voice stays in the memory of the page until you leave it.
 - Your job ads are in the same file, and just as private: which company you write to is nobody else's business. The game reads them on your computer and sends nothing to the internet.
 - The game counts how long you work: it notices when you click, scroll or type on its own pages, and nothing else. These minutes stay in the save file, too.
-- The interview practice runs what you type in its editor. SQL runs in a database in memory that can't open files, and Python runs in an empty temporary folder. Both are stopped after five seconds.
+- The interview practice and "Show what you know" run what you type in their editor. SQL runs in a database in memory that can't open files, and Python runs in an empty temporary folder. Both are stopped after five seconds.
 - Level 9 runs your own `project/pipeline.py`, on copies of your files in a temporary folder. The game stops it after a minute.
 - Level 10 works with your own repository next to this folder, `../fan-shop-pipeline`. The game reads it, and runs your pipeline and your tests in temporary copies. For the last three tasks, it also opens two public addresses, without any login: the list of runs of your repository on GitHub, and your published page.
 - Level 11 starts an S3-compatible storage (RustFS) and Apache Spark in Docker, on your own computer only: all ports are bound to `127.0.0.1`. No account, no credit card, no bill. The checks only read, or try doors in a way that changes nothing.
