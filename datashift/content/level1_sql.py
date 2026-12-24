@@ -54,7 +54,7 @@ WARMUP = [
 
             ## Step 3. Keep only some rows: WHERE
 
-            ```sql
+            ```sql watch
             SELECT username, country
             FROM players
             WHERE country = 'Finland'
@@ -62,6 +62,8 @@ WARMUP = [
             ```
 
             *You should see:* five players, all from Finland.
+
+            **What does the database do with it?** Press the yellow button **Watch it run** on the example. It plays the query step by step, and you see which rows `WHERE` throws out. Look at the order: the database starts with `FROM`, and `SELECT` comes near the end. The film plays on a few small tables, so its rows are not the ones that you see in DBeaver.
 
             Text goes in **single quotes**. With double quotes, Postgres looks for a *column* with that name and answers `column "Finland" does not exist`. Capital letters count too: `'finland'` finds nobody.
 
@@ -87,7 +89,7 @@ WARMUP = [
 
             ## Step 5. Sort: ORDER BY
 
-            ```sql
+            ```sql watch
             SELECT name, min_stake
             FROM games
             ORDER BY min_stake DESC
@@ -100,7 +102,7 @@ WARMUP = [
 
             An open bet has no result yet, so its `settled_at` is empty. An empty value is called **NULL**. It means "unknown", so nothing is ever *equal* to it, and `=` doesn't work. Use `IS NULL` or `IS NOT NULL`:
 
-            ```sql
+            ```sql watch
             SELECT bet_id, status, settled_at
             FROM bets
             WHERE settled_at IS NOT NULL
@@ -192,7 +194,7 @@ WARMUP = [
 
             ## Step 2. One number per group
 
-            ```sql
+            ```sql watch
             SELECT category, count(*) AS games
             FROM games
             GROUP BY category
@@ -221,7 +223,7 @@ WARMUP = [
 
             `WHERE` removes **rows** before the piles are made. `HAVING` removes **whole piles** afterwards, so it can use `count()` and `sum()`:
 
-            ```sql
+            ```sql watch
             SELECT category, count(*) AS games
             FROM games
             WHERE min_stake < 5            -- first: only games with a small minimum stake
@@ -265,7 +267,7 @@ WARMUP = [
             "**Steps 5–6:** Maya's query is saved in `sql/1.S2_bets_by_status.sql`.",
             "**Step 7:** you've answered the questions.",
         ],
-        "sql": {"file": "sql/1.S2_bets_by_status.sql", "columns": ["status", "bets", "total_stake"]},
+        "sql": {"file": "sql/1.S2_bets_by_status.sql", "watch": True, "columns": ["status", "bets", "total_stake"]},
         "check": checks.bets_by_status,
         "questions": [
             {"id": "avgcancelled", "kind": "number", "q": "What's the **average stake** of the **cancelled** bets? Round it to 2 decimals.", "unit": "euros",
@@ -354,7 +356,7 @@ WARMUP = [
 
             **Where:** in your SQL editor in DBeaver.
 
-            ```sql
+            ```sql watch
             SELECT b.bet_id, p.username, p.country, b.stake
             FROM bets b
             JOIN players p ON p.player_id = b.player_id
@@ -369,7 +371,7 @@ WARMUP = [
 
             First the join adds the columns you need, then you group as usual. Which category has the most bets?
 
-            ```sql
+            ```sql watch
             SELECT g.category, count(*) AS bets, round(avg(b.stake), 2) AS avg_stake
             FROM bets b
             JOIN games g ON g.game_id = b.game_id
@@ -396,11 +398,24 @@ WARMUP = [
             - `count(b.bet_id)` counts only the rows where `bet_id` isn't empty. Anna gets 0. Right.
             - `sum(b.stake)` for Anna is empty, not 0. `coalesce(sum(b.stake), 0)` means "the sum, or 0 if it's empty".
 
+            Here are both counts next to each other:
+
+            ```sql watch
+            SELECT p.username, count(*) AS wrong, count(b.bet_id) AS bets
+            FROM players p
+            LEFT JOIN bets b ON b.player_id = p.player_id
+            GROUP BY p.username
+            ORDER BY bets
+            LIMIT 5;
+            ```
+
+            Press **Watch it run** and follow Anna from the join to the count. In your own database, maybe every player has made a bet already. Then both columns are the same in DBeaver, and the mistake waits there until the first player without a bet arrives.
+
             ## Step 5. Prepare a step first: WITH
 
             Say you want to know, for each sign-up channel, how many **big** bets (100 or more) its players made. First pick the big bets and give them a name, then use that name like a table:
 
-            ```sql
+            ```sql watch
             WITH big_bets AS (
                 SELECT bet_id, player_id
                 FROM bets
@@ -450,7 +465,7 @@ WARMUP = [
             "**Step 6:** Daniel's list, with every player in it, is saved in `sql/1.S3_deposits_per_player.sql`.",
             "**Step 7:** you've answered the questions.",
         ],
-        "sql": {"file": "sql/1.S3_deposits_per_player.sql", "columns": ["player_id", "username", "deposits", "total_deposited"]},
+        "sql": {"file": "sql/1.S3_deposits_per_player.sql", "watch": True, "columns": ["player_id", "username", "deposits", "total_deposited"]},
         "check": checks.deposits_per_player,
         "questions": [
             {"id": "rows", "kind": "number", "q": "On paper: there are **4 players**. One has 3 bets, one has 1 bet, and two have no bets. How many rows does `players LEFT JOIN bets` give?", "unit": "rows",

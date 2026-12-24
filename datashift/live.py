@@ -10,7 +10,7 @@ import datetime as dt
 import random
 import time
 
-from . import game
+from . import game, watchsql
 from .checks import livecode
 from .content import MISSIONS
 from .content.interview import COMPANIES, COMPANY_BY_ID, PROBLEM, PROBLEMS, STEPS
@@ -215,6 +215,24 @@ def run(pid: str, code: str) -> dict:
     """The Run button. It changes nothing in the game."""
     _problem(pid)
     return livecode.try_out(pid, _code(code))
+
+
+def film(pid: str, code: str) -> dict:
+    """What every part of the query does to the rows of the tables that the player sees."""
+    p = livecode.PROBLEM[pid]
+    if p["kind"] != "sql":
+        raise GameError("Only SQL can be played like this.")
+    return watchsql.watch(_code(code), p["company"])
+
+
+def watch(pid: str, code: str) -> dict:
+    """The film for the practice. In a technical screen, there's nobody who shows you your mistake."""
+    _problem(pid)
+    with LOCK:
+        screen = _screen(load())
+    if screen and pid in screen["problems"]:
+        raise GameError("Not in a technical screen. After it, you can watch your answers.")
+    return film(pid, code)
 
 
 def _rewards(before: tuple[int, set], s: dict) -> dict:

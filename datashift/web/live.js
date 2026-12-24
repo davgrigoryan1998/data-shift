@@ -173,7 +173,12 @@
         sheet.examples.map((x) => h("p", { class: "lc-example" }, h("code", null, x.call), h("span", null, "→"), h("code", null, x.gives))));
     }
 
-    // `on.run` and `on.submit` get the code and give back what stands under the editor. Without `asks`, there's nobody to ask.
+    // The film of a query, or what's wrong with it. The text of the query is a copy: you can go on writing while it plays.
+    const fence = (code, kind) => md("```" + kind + "\n" + code + "\n```");
+    const filmEl = (code, res, state) => res.error ? runEl(res) : [FILM.open(fence(code.trim(), "sql"), res, state)];
+
+    // `on.run` and `on.submit` get the code and give back what stands under the editor. With `on.watch`, there's a button for the film of a query.
+    // Without `asks`, there's nobody to ask.
     function makeDesk(sheet, who, asks, on) {
       const out = h("div", { class: "lc-out", "aria-live": "polite" });
       const d = { sheet, out, busy: false };
@@ -201,28 +206,30 @@
 
       const runBtn = h("button", { class: "btn", type: "button", title: "Ctrl + Enter", onclick: () => work("run") }, ICON("play"), "Run");
       const sendBtn = h("button", { class: "btn primary", type: "button", title: "Ctrl + Shift + Enter", onclick: () => work("submit") }, ICON("check"), "Hand in");
+      const watchBtn = sheet.kind === "sql" && on.watch ? h("button", { class: "btn", type: "button", title: "See what every part of your query does to the rows", onclick: () => work("watch") }, ICON("eye"), "Watch it run") : null;
+      const buttons = { run: runBtn, watch: watchBtn, submit: sendBtn };
       async function work(what) {
         if (d.busy) return;
         d.busy = true;
-        const btn = what === "run" ? runBtn : sendBtn;
-        runBtn.disabled = sendBtn.disabled = true;
+        const btn = buttons[what];
+        for (const b of Object.values(buttons)) if (b) b.disabled = true;
         btn.classList.add("busy");
         try {
           const parts = await on[what](d.ed.value(), d);
           if (parts) out.replaceChildren(...parts);
         } catch (e) { toast(e.message, "bad"); }
         d.busy = false;
-        runBtn.disabled = sendBtn.disabled = false;
+        for (const b of Object.values(buttons)) if (b) b.disabled = false;
         btn.classList.remove("busy");
       }
       d.ed = editor(sheet.kind, draft(sheet.id) ?? sheet.start, { run: () => work("run"), submit: () => work("submit"), change: (t) => keepDraft(sheet.id, t) });
-      out.append(h("p", { class: "lc-empty" }, sheet.kind === "sql" ? "Run shows the result of your query on the tables that you see. Hand in also tries it with data that you don't see."
+      out.append(h("p", { class: "lc-empty" }, sheet.kind === "sql" ? "Run shows the result of your query on the tables that you see." + (watchBtn ? " Watch it run shows what every part of it does to the rows." : "") + " Hand in also tries it with data that you don't see."
         : "Run calls your function with the example. Hand in also tries other values."));
       d.root = h("div", { class: "lc-desk" },
         h("div", { class: "lc-left" }, h("section", { class: "card lc-talk" }, talk, wantsEl(sheet), asks.length ? askBox : null), sheet.tables ? tablesEl(sheet.tables) : null),
         h("div", { class: "lc-right" }, h("section", { class: "lc-pad" },
           h("div", { class: "lc-pad-bar" }, h("span", { class: "code-name" }, ICON(KIND[sheet.kind].icon), KIND[sheet.kind].name, h("span", { class: "lc-like" }, sheet.kind === "sql" ? "works like PostgreSQL" : "3, without extra packages")),
-            h("span", { class: "lc-buttons" }, runBtn, sendBtn)),
+            h("span", { class: "lc-buttons" }, runBtn, watchBtn, sendBtn)),
           d.ed.el), out));
       return d;
     }
@@ -237,6 +244,7 @@
       startClock(p.running.seconds, p.minutes * 60, false);
       const d = makeDesk(p.sheet, p.company, p.asks, {
         run: async (code) => runEl(await api("/api/live/problem/" + p.id + "/run", { code })),
+        watch: async (code) => filmEl(code, await api("/api/live/problem/" + p.id + "/watch", { code: code.trim() })),
         submit: async (code) => {
           const res = await api("/api/live/problem/" + p.id + "/submit", { code });
           if (!res.solved) return [reportEl(res.report)];
@@ -323,11 +331,15 @@
     // After a problem: your answer next to ours, the idea, and what an interviewer asks next.
     function debriefEl(p) {
       const d = p.debrief, who = p.company;
-      const fence = (code) => md("```" + p.kind + "\n" + code + "\n```");
+      const answerEl = (title, code) => {      // the same film for both of them, so you can see where they part
+        const root = fence(code.trim(), p.kind);
+        if (p.kind === "sql") FILM.attach(root.querySelector(".code-box"), p.id + "/" + title, () => api("/api/live/problem/" + p.id + "/watch", { code: code.trim() }));
+        return h("section", null, h("h2", null, title), root);
+      };
       const answer = h("div", { class: "lc-then-a", hidden: true }, md(d.then.a));
       const show = h("button", { class: "btn small-btn", type: "button", onclick: () => { answer.hidden = false; show.remove(); } }, ICON("eye"), "Compare with a good answer");
       return [
-        h("div", { class: "lc-answers" + (d.answer ? "" : " one") }, d.answer ? h("section", null, h("h2", null, "Your answer"), fence(d.answer)) : null, h("section", null, h("h2", null, "One good answer"), fence(d.solution))),
+        h("div", { class: "lc-answers" + (d.answer ? "" : " one") }, d.answer ? answerEl("Your answer", d.answer) : null, answerEl("One good answer", d.solution)),
         h("section", { class: "card" }, h("h2", { class: "card-title" }, "How to think about it"), md(d.why),
           h("p", { class: "small muted lc-learn" }, "This idea is called ", h("strong", null, d.pattern.charAt(0).toLowerCase() + d.pattern.slice(1)), ". ", d.task.done ? "You've learned it in task " : "The course teaches it in task ",
             d.task.done ? h("a", { href: "#/task/" + d.task.id }, d.task.id + " " + d.task.title) : h("strong", null, d.task.id + " " + d.task.title), ".")),
@@ -522,7 +534,7 @@
         if (what === "coding" || what === "code" || what === "screen") return codingView();
         return listed() ? rounds.hub(L.all, resumeCoding()) : waiting();
       },
-      desk: makeDesk, runEl, dropDraft,      // for the short way (show.js)
+      desk: makeDesk, runEl, filmEl, dropDraft,      // for the short way (show.js), and for the player's own files (app.js)
       forget() { rounds.forget(); L.all = L.p = L.desk = L.screen = L.end = L.win = null; stopClock(); },
     };
   };

@@ -4,7 +4,7 @@ from .level1_git import GIT_TASK
 from .level1_python import PYTHON_TASKS
 from .level1_sql import WARMUP
 
-OLD_QUERY = """```sql
+OLD_QUERY = """```sql watch
 -- Revenue report from the old freelancer.
 -- Maya says it shows much more money than our bank account.
 SELECT p.country,
@@ -919,7 +919,7 @@ LEVEL = {
                 Detectives don't guess, they test. Fix **one bug at a time**, and check the numbers after each fix.
 
                 1. **Run the old query** in DBeaver and write down Malta's GGR. That's your "before" number.
-                2. **Count rows, not money.** How many bets does Malta have in the window? Compare with the old query's `bet_count`. If the old number is much bigger, the joins are multiplying rows. Remove the table you don't need, and watch the count drop.
+                2. **Count rows, not money.** How many bets does Malta have in the window? Compare with the old query's `bet_count`. If the old number is much bigger, the joins are multiplying rows: press **Watch it run** on the old query, and look at what happens to a single bet. Remove the table you don't need, and watch the count drop.
                 3. **Check what's added up.** GGR is stakes minus payouts, and only for settled bets. Change the `SUM`, add the status filter, and run it again.
                 4. **Check the time window.** `now()` is today, but your data might end on another day. Find the newest `placed_at` first, and count 30 days back from there.
                 5. **Check what's missing.** Is every country there, even one without bets in the window? An inner join drops them. Start from `players` and use a `LEFT JOIN`, with the bets already filtered in a `WITH` block, like in task 1.S3, step 5.
@@ -931,7 +931,7 @@ LEVEL = {
                 "Answer the questions in the game: tick every bug in the old query.",
                 "Press **Run checks**. The game runs your file on your own database and compares the result with the correct answer.",
             ],
-            "sql": {"file": "sql/1.7_ggr.sql", "columns": ["country", "ggr", "bet_count"]},
+            "sql": {"file": "sql/1.7_ggr.sql", "watch": True, "columns": ["country", "ggr", "bet_count"]},
             "check": checks.revenue_report,
             "questions": [
                 {"id": "bugs", "kind": "multi", "q": "Tick **every** bug in the old query.",
@@ -1033,7 +1033,7 @@ LEVEL = {
 
                 Try it with games first. In your SQL editor in DBeaver:
 
-                ```sql
+                ```sql watch
                 WITH per_game AS (
                     SELECT g.category, g.name, count(*) AS bets
                     FROM bets b
@@ -1114,7 +1114,7 @@ LEVEL = {
                 "**Steps 2–4:** `sql/1.8_top_players.sql` returns the top three players of every country, with their turnover, share and rank.",
                 "**Step 5:** you've answered the questions in the game.",
             ],
-            "sql": {"file": "sql/1.8_top_players.sql", "columns": ["country", "player_id", "username", "turnover", "share_pct", "rank_in_country"]},
+            "sql": {"file": "sql/1.8_top_players.sql", "watch": True, "columns": ["country", "player_id", "username", "turnover", "share_pct", "rank_in_country"]},
             "check": checks.top_players,
             "questions": [
                 {"id": "top_share", "kind": "number", "unit": "%", "placeholder": "e.g. 4.25",

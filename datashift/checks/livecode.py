@@ -21,13 +21,13 @@ from collections import Counter
 from decimal import Decimal
 from pathlib import Path
 
-from ..content import interview, shortcuts
+from ..content import interview, sample, shortcuts
 from .base import Report
 from .python_task import Run, _code, _error, run_python
 from .sqlgrade import _close
 
 PROBLEM = {**interview.PROBLEM, **shortcuts.PROBLEM}
-COMPANY_BY_ID = {**interview.COMPANY_BY_ID, **shortcuts.COMPANY_BY_ID}
+COMPANY_BY_ID = {**interview.COMPANY_BY_ID, **shortcuts.COMPANY_BY_ID, "sample": sample.SAMPLE}
 SECONDS = 5            # for one run of SQL, and for one run of a Python file with all its calls
 ROWS = 100             # lines of a result that the page shows
 MOST_ROWS = 5000       # more lines than this are never the right answer
@@ -50,12 +50,15 @@ class NoAnswer(Exception):
 
 # ---------------------------------------------------------------- SQL
 
-def database(company: str, add: str = ""):
-    """The tables of a company in a new database. `add` is a situation that isn't in the data that the player sees."""
+def database(company: str, add: str = "", calm: bool = False):
+    """The tables of a company in a new database. `add` is a situation that isn't in the data that the player sees.
+    With `calm`, equal rows come in the same order every time, because only one thread works on them."""
     import duckdb  # imported here so the game still starts if it's missing
     con = duckdb.connect(":memory:")
     for setting in LIKE_POSTGRES:
         con.execute(setting)
+    if calm:
+        con.execute("SET threads = 1")
     c = COMPANY_BY_ID[company]
     for table, columns in c["tables"].items():
         con.execute(f"CREATE TABLE {table} ({', '.join(columns)})")

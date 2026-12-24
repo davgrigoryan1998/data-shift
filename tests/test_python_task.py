@@ -325,7 +325,7 @@ class RunnerTest(unittest.TestCase):
 class WatchTest(unittest.TestCase):
     """Watch it run: the film shows what really happens."""
 
-    FILMS = [(mid, n, code) for mid in ("1.P1", "1.P2", "1.P3") for n, code in enumerate(watch.examples(MISSIONS[mid]["body"]))]
+    FILMS = [(mid, n, code) for mid in ("1.P1", "1.P2", "1.P3") for n, (_, code) in enumerate(watch.examples(MISSIONS[mid]["body"]))]
 
     def test_every_example_ends_like_the_real_thing(self):
         self.assertEqual([(mid, n) for mid, n, _ in self.FILMS], [("1.P1", 0), ("1.P2", 0), ("1.P2", 1), ("1.P3", 0), ("1.P3", 1)])

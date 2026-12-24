@@ -171,7 +171,7 @@ class RealPostgresTest(unittest.TestCase):
         self.assertEqual(len(self.ask(blocks("1.G", "sql")[0])), 8)
 
         # 1.7: the old report runs, and the game doesn't accept it.
-        save_query("1.7", content.OLD_QUERY.replace("```sql", "").replace("```", ""))
+        save_query("1.7", content.OLD_QUERY.replace("```sql watch", "").replace("```", ""))
         self.assertEqual(self.ask((ROOT / "sql/1.7_ggr.sql").read_text())[0][0], "Malta")
         self.assertFalse(level1.revenue_report({}).passed)
 

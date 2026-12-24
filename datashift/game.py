@@ -13,6 +13,7 @@ from .content import COMPANY, LEVELS, MISSIONS, NPCS
 from .content.oncall import ONCALL
 from .content.portfolio import PORTFOLIO
 from .paths import BACKUP_DIR, ROOT, SAVE_DIR, SAVE_FILE
+from . import watchsql
 from .watch import examples, film
 
 LOCK = threading.RLock()
@@ -437,14 +438,34 @@ def verify(mid: str) -> dict:
 
 
 def watch(mid: str, n: int) -> dict:
-    """Example number n in the guide of a task, line by line: what Python does, and what it remembers."""
+    """Example number n in the guide of a task, step by step: what Python does with every line, or the database with every part of a query."""
     m = _mission(mid)
     with LOCK:
         _require_open(load(), m)
     found = examples(m.get("body", ""))
     if not 0 <= n < len(found):
         raise GameError("There's no example with this number.")
-    return {"steps": film(found[n])}
+    lang, code = found[n]
+    return watchsql.watch(code, "sample") if lang == "sql" else {"steps": film(code)}
+
+
+def watch_file(mid: str) -> dict:
+    """The player's own query, from the file of the task, on the small example tables. It's read again every time."""
+    m = _mission(mid)
+    if not m.get("sql", {}).get("watch"):
+        raise GameError("The game can't play the query of this task.")
+    with LOCK:
+        _require_open(load(), m)
+    path = ROOT / m["sql"]["file"]
+    if not path.is_file():
+        raise GameError(f"There's no file {m['sql']['file']} yet. Save your query there first.")
+    if path.stat().st_size > 20_000:
+        raise GameError("That file is far too long for one query.")
+    try:
+        sql = path.read_text(encoding="utf-8-sig").strip().replace("\r\n", "\n")
+    except UnicodeDecodeError:
+        raise GameError("The game can't read this file. Save it in VS Code with the encoding UTF-8.") from None
+    return {"sql": sql, **watchsql.watch(sql, "sample")}
 
 
 def _boss_strike(s: dict, m: dict) -> dict:

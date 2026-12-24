@@ -66,6 +66,13 @@ def run(mid: str, code: str) -> dict:
     return livecode.try_out(_pid(mid), live._code(code))
 
 
+def watch(mid: str, code: str) -> dict:
+    """The film of the query on the desk."""
+    with LOCK:
+        _way(load(), mid)
+    return live.film(_pid(mid), code)
+
+
 def submit(mid: str, code: str) -> dict:
     """Check the answer. When it's right, the task is done. When it isn't, the player hears which steps explain it."""
     with LOCK:

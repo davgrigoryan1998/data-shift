@@ -5,7 +5,7 @@
   "use strict";
 
   window.SHOW = function (kit) {
-    const { h, md, mdInline, api, tile, medal, pageHead, centerCard, reportEl, toast, plural, reload, render, task, next, toStep, reward, desk, runEl, dropDraft } = kit;
+    const { h, md, mdInline, api, tile, medal, pageHead, centerCard, reportEl, toast, plural, reload, render, task, next, toStep, reward, desk, runEl, filmEl, dropDraft } = kit;
 
     // id: the open problem. el: its page, which stays the same while you write. asking: the problem that's on its way
     const S = { id: null, el: null, asking: null };
@@ -48,6 +48,7 @@
     function build(m, p) {
       const d = desk(p.sheet, p.who, [], {
         run: async (code) => runEl(await api("/api/short/" + m.id + "/run", { code })),
+        watch: async (code) => filmEl(code, await api("/api/short/" + m.id + "/watch", { code: code.trim() })),
         submit: async (code) => {
           const res = await api("/api/short/" + m.id + "/submit", { code });
           if (res.reward) {

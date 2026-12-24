@@ -22,9 +22,9 @@ from functools import lru_cache
 FILE = "<example>"
 
 
-def examples(guide: str) -> list[str]:
-    """The code blocks of a guide that can be watched: ```python watch."""
-    return re.findall(r"^```python watch\n(.*?)^```", guide, re.S | re.M)
+def examples(guide: str) -> list[tuple[str, str]]:
+    """The code blocks of a guide that can be watched, ```python watch and ```sql watch: [(language, code)]"""
+    return re.findall(r"^```(python|sql) watch\n(.*?)^```", guide, re.S | re.M)
 
 
 def _text(v) -> str:

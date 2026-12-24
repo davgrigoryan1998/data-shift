@@ -13,7 +13,7 @@ from datashift.content.experience import ITEMS
 from datashift.content.interview import COMPANIES
 
 WEB = REPO / "datashift" / "web"
-SCRIPTS = ("app.js", "guide.js", "film.js", "art.js", "chart.js", "icons.js", "live.js", "rounds.js", "jobs.js", "plan.js", "show.js")
+SCRIPTS = ("app.js", "guide.js", "film.js", "sqlfilm.js", "art.js", "chart.js", "icons.js", "live.js", "rounds.js", "jobs.js", "plan.js", "show.js")
 
 
 def read(name: str) -> str:

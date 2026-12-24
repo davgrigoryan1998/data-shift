@@ -99,7 +99,7 @@
   // ------------------------------------------------------------ state
   let G = null;
   const ui = {
-    reports: {}, wrong: {}, nudges: {},
+    reports: {}, wrong: {}, nudges: {}, films: {},
     place: {}, locked: {}, flash: {}, explains: {}, selected: {},
     typing: {}, busy: false,
     qTried: {}, qMsg: {}, qTicks: {}, qNum: {}, again: {},
@@ -768,6 +768,26 @@
   const runButton = (cls, text, onclick) => h("button", { class: "btn big " + cls + (ui.busy ? " busy" : ""), type: "button", disabled: ui.busy || null, onclick },
     ICON(ui.busy ? "refresh" : "play"), ui.busy ? "Checking…" : text);
 
+  // The film of the query in the player's own file. It stays open, at the same step, when the page is drawn again.
+  function watchFileEl(m) {
+    const place = h("div", { class: "lc-out" });
+    const label = h("span"), btn = h("button", { class: "btn small-btn", type: "button", onclick: () => press() }, ICON("eye"), label);
+    const draw = () => {
+      const f = ui.films[m.id];
+      label.textContent = f ? "Close the film" : "Watch my query run";
+      btn.setAttribute("aria-expanded", String(!!f));
+      place.replaceChildren(...(f ? live.filmEl(f.film.sql, f.film, f.state) : []));
+    };
+    async function press() {
+      if (ui.films[m.id]) { delete ui.films[m.id]; draw(); return; }
+      btn.disabled = true;
+      try { ui.films[m.id] = { film: await api("/api/missions/" + m.id + "/watch-file"), state: { at: 0 } }; draw(); } catch (e) { toast(e.message, "bad"); }
+      btn.disabled = false;
+    }
+    draw();
+    return h("div", { class: "sf-own" }, h("p", { class: "muted" }, "Is the result not what you want? The game can play your file step by step, on a few small example tables."), btn, place);
+  }
+
   function checkPanel(m) {
     const p = h("section", { class: "card checks" }, h("h2", { class: "card-title" }, "Checks"));
     if (m.sql) {
@@ -784,6 +804,7 @@
         return res;
       })),
       m.fails ? h("span", { class: "muted small" }, plural(m.fails, "failed run") + ". That's normal, it's how you learn.") : null));
+    if (m.sql && m.sql.watch) p.append(watchFileEl(m));
     p.append(reportEl(ui.reports[m.id]));
     const rep = ui.reports[m.id];
     if (rep && !rep.passed && rep.checks.some((c) => !c.ok && /database|docker|\.env|postgres|connect/i.test(c.label))) {
@@ -1351,7 +1372,7 @@
     badgeEl: (a) => h("p", { class: "lc-badge" }, ICON(MEDALS[a.id] || "trophy"), h("span", null, "Badge: ", h("strong", null, a.name), " · " + a.desc)),
   };
   const live = LIVE(kit), ads = JOBS(kit), plan = PLAN(kit);
-  const show = SHOW({ ...kit, task: findMission, next: nextOpen, toStep, reward: showReward, desk: live.desk, runEl: live.runEl, dropDraft: live.dropDraft });
+  const show = SHOW({ ...kit, task: findMission, next: nextOpen, toStep, reward: showReward, desk: live.desk, runEl: live.runEl, filmEl: live.filmEl, dropDraft: live.dropDraft });
 
   // ------------------------------------------------------------ help: setup doctor + frequent problems
   const doc = { busy: false, result: null };

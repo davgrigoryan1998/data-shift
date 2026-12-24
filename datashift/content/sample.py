@@ -1,0 +1,37 @@
+"""Playline in small: the tables under "Watch it run" for SQL.
+
+The player's own database has thousands of rows, far too many to follow with your eyes. These tables have the same columns, and few rows,
+but one of every kind that matters: Anna never made a bet (she's the one from the guide of 1.S3), Greta never paid anything in, Hugo only got
+a bonus, and his only bet is more than 30 days old. The dates move with the calendar, so "the last 30 days" works, too."""
+
+SAMPLE = {
+    "id": "sample",
+    "tables": {
+        "players": ["player_id INTEGER", "username TEXT", "country TEXT", "signup_channel TEXT"],
+        "games": ["game_id INTEGER", "name TEXT", "category TEXT", "min_stake NUMERIC(10,2)"],
+        "bets": ["bet_id INTEGER", "player_id INTEGER", "game_id INTEGER", "stake NUMERIC(10,2)", "payout NUMERIC(10,2)", "status TEXT", "placed_at TIMESTAMP", "settled_at TIMESTAMP"],
+        "transactions": ["transaction_id INTEGER", "player_id INTEGER", "amount NUMERIC(10,2)", "type TEXT", "created_at TIMESTAMP"],
+    },
+    "notes": {},
+    "data": """
+        INSERT INTO players VALUES
+          (1, 'anna', 'Malta', 'organic'), (2, 'ben', 'Finland', 'affiliate'), (3, 'carla', 'Spain', 'social_ads'), (4, 'david', 'Malta', 'referral'),
+          (5, 'emma', 'Sweden', 'organic'), (6, 'felix', 'Finland', 'organic'), (7, 'greta', 'Finland', 'affiliate'), (8, 'hugo', 'Spain', 'social_ads');
+        INSERT INTO games VALUES
+          (1, 'Premier League', 'football', 1.00), (2, 'Dragon Gold', 'slots', 0.10), (3, 'Wimbledon', 'tennis', 1.00), (4, 'Royal Roulette', 'roulette', 0.50),
+          (5, 'La Liga', 'football', 1.00), (6, 'Viking Reels', 'slots', 0.20), (7, 'Lucky Sevens', 'slots', 0.50), (8, 'Blackjack Pro', 'blackjack', 5.00);
+        INSERT INTO bets SELECT bet_id, player_id, game_id, stake, payout, status, current_date - days + placed::TIME, current_date - days + settled::TIME FROM (VALUES
+          (101, 8, 1, 35.00, 0, 'lost', 45, '18:00', '20:00'), (102, 2, 1, 10.00, 0, 'lost', 9, '18:05', '20:10'), (103, 2, 2, 5.00, 12.50, 'won', 9, '18:20', '18:21'),
+          (104, 3, 1, 20.00, 0, 'lost', 8, '19:00', '21:00'), (105, 4, 3, 120.00, 0, 'lost', 7, '13:30', '16:10'), (106, 5, 2, 2.50, 0, 'lost', 7, '22:15', '22:16'),
+          (107, 6, 1, 15.00, 33.00, 'won', 6, '17:45', '20:00'), (108, 2, 5, 30.00, 0, 'lost', 6, '20:40', '22:45'), (109, 7, 6, 1.00, 0, 'lost', 5, '09:10', '09:11'),
+          (110, 4, 1, 50.00, 95.00, 'won', 5, '18:30', '20:30'), (111, 3, 2, 4.00, 4.00, 'cancelled', 4, '12:00', '12:05'), (112, 6, 7, 8.00, 0, 'lost', 4, '21:20', '21:21'),
+          (113, 2, 1, 100.00, 0, 'lost', 3, '18:00', '20:00'), (114, 7, 4, 12.50, 25.00, 'won', 3, '23:05', '23:06'), (115, 5, 5, 25.00, 0, 'lost', 2, '20:15', '22:10'),
+          (116, 4, 2, 6.00, 0, 'lost', 2, '22:30', '22:31'), (117, 6, 6, 3.00, 0, 'open', 1, '08:00', NULL), (118, 2, 8, 150.00, 0, 'open', 1, '08:30', NULL),
+          (119, 3, 1, 40.00, 0, 'open', 1, '09:00', NULL)
+        ) AS b(bet_id, player_id, game_id, stake, payout, status, days, placed, settled);
+        INSERT INTO transactions SELECT transaction_id, player_id, amount, type, current_date - days + TIME '10:00' FROM (VALUES
+          (1, 1, 50.00, 'deposit', 12), (2, 2, 100.00, 'deposit', 11), (3, 3, 25.00, 'deposit', 10), (4, 3, 10.00, 'bonus', 10), (5, 4, 200.00, 'deposit', 9), (6, 5, 30.00, 'deposit', 8),
+          (7, 6, 15.00, 'deposit', 7), (8, 2, 20.00, 'withdrawal', 6), (9, 2, 40.50, 'deposit', 4), (10, 8, 5.00, 'bonus', 4), (11, 4, 80.00, 'withdrawal', 3), (12, 6, 20.00, 'deposit', 2)
+        ) AS t(transaction_id, player_id, amount, type, days);
+    """,
+}

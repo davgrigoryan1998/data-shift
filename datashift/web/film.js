@@ -1,5 +1,6 @@
-/* "Watch it run": plays an example from a guide, line by line. The server runs the example once and sends every step (see watch.py).
-   The code stays the same text all the time, so you can still copy it: the marks lie under and over it. */
+/* "Watch it run": plays an example, step by step. The server runs it once and sends every step (see watch.py and watchsql.py).
+   The code stays the same text all the time, so you can still copy it: the marks lie under and over it.
+   For Python, a step is a line, and the stage shows what Python remembers. For SQL, a step is a part of the query (see sqlfilm.js). */
 (function () {
   "use strict";
 
@@ -50,19 +51,34 @@
         el("pre", "f-screen" + (step.screen ? "" : " f-nothing"), step.screen.trimEnd() || "Nothing yet")));
   }
 
+  // The stage for Python: a light on the line that runs, and under the code everything that Python remembers
+  function lines(box, { steps }) {
+    const code = box.querySelector("pre code");
+    const line = el("i", "f-line");
+    const veils = code.textContent.split("\n").map((_, i) => { const v = el("i", "f-veil"); v.style.setProperty("--n", i); return v; });
+    const marks = [line, ...veils], states = steps.map(stateEl);
+    marks.forEach((m) => m.setAttribute("aria-hidden", "true"));
+    code.append(...marks);
+    return {
+      el: el("div", "f-states", ...states),
+      name: (i) => "Line " + steps[i].line,
+      show(i) {
+        states.forEach((s, n) => s.classList.toggle("on", n === i));
+        line.style.setProperty("--n", steps[i].line - 1);
+        veils.forEach((v, n) => v.classList.toggle("on", steps[i].skip.includes(n + 1)));
+      },
+      remove: () => marks.forEach((m) => m.remove()),
+    };
+  }
+
   // ------------------------------------------------------------ the player
   const plain = (markdown) => markdown.replace(/[`*]/g, "");
   const reading = (markdown) => 1000 + 270 * plain(markdown).split(" ").length;   // milliseconds to read a sentence without hurry
 
-  function player(box, steps, state) {
-    const code = box.querySelector("pre code");
-    const line = el("i", "f-line");
-    const veils = code.textContent.split("\n").map((_, i) => { const v = el("i", "f-veil"); v.style.setProperty("--n", i); return v; });
-    const marks = [line, ...veils];
-    marks.forEach((m) => m.setAttribute("aria-hidden", "true"));
-    code.append(...marks);
-
-    const states = steps.map(stateEl), says = steps.map((s) => text("p", "f-say", s.say));
+  function player(box, film, state) {
+    const steps = film.steps, sql = !!steps[0].view;
+    const stage = sql ? SQLFILM(box, film, (i) => { stop(); show(i); }) : lines(box, film);
+    const says = steps.map((s) => text("p", "f-say", s.say));
     const live = el("p", "sr");
     live.setAttribute("aria-live", "polite");
     const count = el("span", "f-count");
@@ -93,38 +109,37 @@
     function show(i) {
       state.at = Math.max(0, Math.min(steps.length - 1, i));
       if (state.at === shown) return;
-      const s = steps[state.at];
-      if (shown >= 0) { states[shown].classList.remove("on"); says[shown].classList.remove("on"); }
+      if (shown >= 0) says[shown].classList.remove("on");
       shown = state.at;
-      states[shown].classList.add("on");
       says[shown].classList.add("on");
-      line.style.setProperty("--n", s.line - 1);
-      veils.forEach((v, n) => v.classList.toggle("on", s.skip.includes(n + 1)));
+      stage.show(shown);
+      const name = stage.name(shown);
       slider.value = shown + 1;
       slider.style.setProperty("--done", (100 * shown) / (steps.length - 1) + "%");
-      slider.setAttribute("aria-valuetext", "Step " + (shown + 1) + ": line " + s.line);
+      slider.setAttribute("aria-valuetext", "Step " + (shown + 1) + ": " + name);
       count.textContent = shown + 1 + " of " + steps.length;
       back.disabled = shown === 0;
       next.lastChild.textContent = shown === steps.length - 1 ? "Again" : "Next";
-      live.textContent = "Line " + s.line + ". " + plain(s.say);
+      live.textContent = name + ". " + plain(steps[shown].say);
     }
     slider.addEventListener("input", () => { stop(); show(slider.value - 1); });
 
-    const film = el("div", "film",
-      el("div", "f-states", ...states),
+    const root = el("div", "film",
+      stage.el,
       el("div", "f-says", ...says),
-      el("div", "f-controls", back, next, play, slider, count), live);
+      el("div", "f-controls", back, next, play, sql ? null : slider, count), stage.note, live);
+    root.setAttribute("aria-live", "off");      // under an editor, the film lies in a box that reads out everything new
     const keys = (e) => {
-      if (e.target === slider || !["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+      if (e.target === slider || e.target.scrollWidth > e.target.clientWidth || !["ArrowLeft", "ArrowRight"].includes(e.key)) return;
       e.preventDefault();
       stop();
       show(state.at + (e.key === "ArrowRight" ? 1 : -1));
     };
-    film.addEventListener("keydown", keys);
-    box.append(film);
+    root.addEventListener("keydown", keys);
+    box.append(root);
     box.classList.add("filming");
     show(state.at);
-    return { next, close() { stop(); film.remove(); marks.forEach((m) => m.remove()); box.classList.remove("filming"); } };
+    return { next, close() { stop(); root.remove(); stage.remove(); box.classList.remove("filming"); } };
   }
 
   // ------------------------------------------------------------ the button on an example
@@ -136,8 +151,7 @@
       if (on) { close(); return; }
       btn.disabled = true;
       try {
-        const { steps } = await load();
-        opened[key] = { steps, at: 0 };
+        opened[key] = { film: await load(), at: 0 };
         open();
         on.next.focus({ preventScroll: true });
       } catch (e) {
@@ -146,7 +160,7 @@
       btn.disabled = false;
     });
     const open = () => {
-      on = player(box, opened[key].steps, opened[key]);
+      on = player(box, opened[key].film, opened[key]);
       btn.replaceChildren(ICON("x"), el("span", null, "Close"));
       btn.setAttribute("aria-expanded", "true");
     };
@@ -162,5 +176,13 @@
     if (opened[key]) open();
   }
 
-  window.FILM = { attach };
+  // Without a button: the film of a query that the player wrote. `root` is the text of the query, dressed like a guide. `state` remembers the step.
+  function open(root, film, state) {
+    const box = root.querySelector(".code-box");
+    box.classList.add("can-watch");
+    player(box, film, state || { at: 0 });
+    return root;
+  }
+
+  window.FILM = { attach, open, el, text };
 })();

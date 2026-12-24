@@ -185,6 +185,11 @@ def watch(mid: str, n: int):
     return _call(game.watch, mid, n)
 
 
+@app.get("/api/missions/{mid}/watch-file")
+def watch_file(mid: str):
+    return _call(game.watch_file, mid)
+
+
 @app.get("/api/doctor")
 def doctor():
     from .checks.doctor import diagnose
@@ -247,6 +252,11 @@ def short_run(mid: str, body: CodeIn):
     return _call(shortcut.run, mid, body.code)
 
 
+@app.post("/api/short/{mid}/watch")
+def short_watch(mid: str, body: CodeIn):
+    return _call(shortcut.watch, mid, body.code)
+
+
 @app.post("/api/short/{mid}/submit")
 def short_submit(mid: str, body: CodeIn):
     return _call(shortcut.submit, mid, body.code)
@@ -280,6 +290,11 @@ def live_ask(pid: str, body: AskIn):
 @app.post("/api/live/problem/{pid}/run")
 def live_run(pid: str, body: CodeIn):
     return _call(live.run, pid, body.code)
+
+
+@app.post("/api/live/problem/{pid}/watch")
+def live_watch(pid: str, body: CodeIn):
+    return _call(live.watch, pid, body.code)
 
 
 @app.post("/api/live/problem/{pid}/submit")
