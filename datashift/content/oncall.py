@@ -692,6 +692,64 @@ ONCALL = [
                  "Pull requests don't work on Fridays"],
      "answer": 1,
      "explain": "A skipped test counts as green. The robot can't see that. This is what the second pair of eyes is for: when a test is changed or skipped, ask for the reason."},
+    {"id": "oc-public-bucket", "after": "11.3", "difficulty": 2, "npc": "daniel", "title": "A link that opens for everybody",
+     "text": md("""
+        A partner needs one report from our bucket. To be quick, somebody added this to the bucket's policy:
+
+        ```json
+        {"Effect": "Allow", "Principal": "*",
+         "Action": "s3:GetObject",
+         "Resource": "arn:aws:s3:::playline-lake/*"}
+        ```
+
+        The partner is happy. Why isn't Daniel?
+     """),
+     "options": ["The report is too big", "`Principal: *` and `/*` mean: everybody on the internet can read every file, also the players' data", "The partner can now delete files", "S3 gets slower"],
+     "answer": 1,
+     "explain": "Take it out first, and then look in the log who has read what. To share one file, use a **presigned URL**: a link to one object that stops working after an hour."},
+    {"id": "oc-lake-gb", "after": "11.4", "difficulty": 2, "npc": "maya", "title": "The $3,000 question",
+     "text": md("""
+        One query costs $30, and it ran 100 times yesterday:
+
+        ```sql
+        SELECT * FROM events
+        WHERE CAST(event_time AS DATE) = '2027-03-01'
+        LIMIT 100
+        ```
+
+        The table is partitioned by `day`. What do you change first?
+     """),
+     "options": ["`LIMIT 100` to `LIMIT 10`", "The filter: `WHERE day = '2027-03-01'`, and only the columns that are needed", "Add an index on `event_time`", "Run it only 50 times"],
+     "answer": 1,
+     "explain": "The filter is right, but it's on the wrong column. `event_time` is **inside** the files, so the engine has to open all of them. `day` is in their path."},
+    {"id": "oc-driver-oom", "after": "11.5", "difficulty": 2, "npc": "sam", "title": "100 workers, one full memory",
+     "text": md("""
+        My Spark job dies after 20 minutes with `java.lang.OutOfMemoryError` on the **driver**. The workers are fine. The last lines are:
+
+        ```python
+        rows = events.where("event_type = 'bet'").collect()
+        total = sum(r["amount"] for r in rows)
+        ```
+     """),
+     "options": ["Add 100 more workers", "Let Spark calculate the sum: `.agg(F.sum(\"amount\"))`. `collect()` brings every row to one computer", "Read the events twice", "Use CSV and not Parquet"],
+     "answer": 1,
+     "explain": "The workers can add up billions of rows, and send back one number each. Only `collect()` a result that's small."},
+    {"id": "oc-null-key", "after": "11.6", "difficulty": 3, "npc": "sam", "title": "99 percent done, for an hour",
+     "text": md("""
+        The job joins `bets` with `affiliates` on `affiliate_id`. 199 of 200 tasks take 15 seconds, and the last one takes an hour. In the Spark UI, its **Shuffle Read** is 60 GB. The others have 200 MB.
+
+        What do you look at first?
+     """),
+     "options": ["How many workers we can add", "Which `affiliate_id` has the most rows. Probably it's an empty value like 0 or -1, which many bets have", "The version of Spark", "The network"],
+     "answer": 1,
+     "explain": "Count the rows per key. If most bets came without an affiliate, take them out before the join, and add them again afterwards."},
+    {"id": "oc-overwrite-self", "after": "11.B", "difficulty": 3, "npc": "sam", "title": "Compact it in place?",
+     "text": md("""
+        I want to save space. So my compaction reads `events_live/` and writes the big files back to the **same** folder, with `mode("overwrite")`. What do you think?
+     """),
+     "options": ["Good idea, it saves money", "Don't: `overwrite` empties the folder first. If the job stops in the middle, the events are gone", "It works, but only with CSV", "Only do it at night"],
+     "answer": 1,
+     "explain": "Write to a new place, compare the counts, and only then delete the old files. Spark even refuses to overwrite a path that it's reading from. Table formats like **Iceberg** and **Delta Lake** solve this for you."},
     {"id": "oc-backfill-all", "after": "2.B", "difficulty": 3, "npc": "maya", "title": "A one-row fix, a three-hour job",
      "text": md("""
         Sam fixed 12 bets from last March. The team re-runs the full lake rebuild, which takes three hours and rewrites five years of files. During the rebuild, the dashboard shows half-empty months.

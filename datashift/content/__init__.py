@@ -1,5 +1,5 @@
 """All game content: levels, missions, colleagues, review cards."""
-from . import level0, level1, level2, level3, level4, level5, level6, level7, level8, level9, level10
+from . import level0, level1, level2, level3, level4, level5, level6, level7, level8, level9, level10, level11
 from .review import REVIEW
 
 COMPANY = {"name": "Playline", "tagline": "Online sportsbook & casino"}
@@ -19,7 +19,7 @@ NPCS = {
 FUTURE: list[dict] = []
 
 LEVELS = [level0.LEVEL, level1.LEVEL, level2.LEVEL, level3.LEVEL, level4.LEVEL, level5.LEVEL, level6.LEVEL, level7.LEVEL,
-          level8.LEVEL, level9.LEVEL, level10.LEVEL] + [
+          level8.LEVEL, level9.LEVEL, level10.LEVEL, level11.LEVEL] + [
     {**f, "missions": [], "sealed": True, "blurb": "Coming soon. This level opens in a later update."} for f in FUTURE
 ]
 

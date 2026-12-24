@@ -139,6 +139,20 @@ REAL_ERRORS = {
         "fatal: not a git repository",
     "warning: in the working copy of 'README.md', LF will be replaced by CRLF the next time Git touches it":
         "Git warns LF will be replaced",
+    # Level 11: the lake and Spark
+    'botocore.exceptions.EndpointConnectionError: Could not connect to the endpoint URL: "http://127.0.0.1:9000/"': "Could not connect to the endpoint",
+    "_duckdb.IOException: IO Error: Could not connect to server error for HTTP GET to 'http://127.0.0.1:9000/playline-lake/?encoding-type=url'": "Could not connect to the endpoint",
+    "botocore.exceptions.ClientError: An error occurred (SignatureDoesNotMatch) when calling the ListObjectsV2 operation: The request signature we calculated does not match": "The lake says SignatureDoesNotMatch",
+    "botocore.exceptions.ClientError: An error occurred (InvalidAccessKeyId) when calling the ListObjectsV2 operation: The Access Key Id you provided does not exist": "The lake says SignatureDoesNotMatch",
+    "botocore.errorfactory.AccessDenied: An error occurred (AccessDenied) when calling the GetObject operation: Access Denied": "AccessDenied or HTTP 403",
+    "_duckdb.HTTPException: HTTP Error: HTTP GET error reading 's3://playline-lake/players/players.parquet' (HTTP 403 Forbidden)\n\nAccessDenied: Access Denied": "AccessDenied or HTTP 403",
+    "botocore.errorfactory.NoSuchBucket: An error occurred (NoSuchBucket) when calling the ListObjectsV2 operation: The specified bucket does not exist": "NoSuchBucket",
+    '_duckdb.IOException: IO Error: No files found that match the pattern "s3://playline-lake/evnts/*/*.parquet"': "DuckDB says No files found",
+    'Exception in thread "main" java.lang.RuntimeException: [unresolved dependency: org.apache.hadoop#hadoop-aws;3.5.0: not found]': "Spark stops with unresolved",
+    "python3: can't open file '/cloud/jobs/nofile.py': [Errno 2] No such file or directory": "Spark can't find my file",
+    "pyspark.errors.exceptions.captured.AnalysisException: [PATH_NOT_FOUND] Path does not exist: s3a://playline-lake/evnts. SQLSTATE: 42K03": "Spark says PATH_NOT_FOUND",
+    "AnalysisException: [UNRESOLVED_COLUMN.WITH_SUGGESTION] A column, variable, or function parameter with name `dayy` cannot be resolved. Did you mean": "Spark says UNRESOLVED_COLUMN",
+    ": java.nio.file.AccessDeniedException: s3a://playline-lake/events: org.apache.hadoop.fs.s3a.auth.NoAuthWithAWSException: No AWS Credentials provided by": "Spark can't open the lake",
 }
 
 
@@ -159,7 +173,7 @@ class HelpTest(unittest.TestCase):
                 self.assertEqual(x["a"].count("**") % 2, 0)
                 for e in x.get("e", []):
                     re.compile(e)
-                for task in re.findall(r"\btask (\d\.\w+)", x["a"]):
+                for task in re.findall(r"\btask (\d+\.\w+)", x["a"]):
                     self.assertIn(task, MISSIONS)
 
     def test_real_errors_find_their_answer(self):

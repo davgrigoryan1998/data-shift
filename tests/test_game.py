@@ -166,6 +166,9 @@ class GameTest(unittest.TestCase):
             self.assertIn(m["skill"], game.SKILLS, m["id"])
             for q in m.get("quiz", []):
                 self.assertTrue(0 <= q["answer"] < len(q["options"]), (m["id"], q["id"]))
+            if m["type"] == "lore":     # a lesson is finished with its quiz, and nothing else
+                self.assertGreaterEqual(len(m.get("quiz", [])), 3, m["id"])
+                self.assertNotIn("questions", m, m["id"])
             for r in m.get("puzzle", []):
                 for it in r["items"]:
                     self.assertIn(it["answer"], r["categories"], (m["id"], it["id"]))

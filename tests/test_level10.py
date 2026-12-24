@@ -484,7 +484,7 @@ class ContentTest(unittest.TestCase):
         total = sum(m["xp"] for m in MISSIONS.values())
         last = game.RANKS[-1][0]
         self.assertGreaterEqual(total, last)
-        self.assertLess(total - MISSIONS["10.B"]["xp"], last)
+        self.assertLess(total - MISSIONS[list(MISSIONS)[-1]]["xp"], last)
 
     def test_every_bug_is_a_real_one(self):
         """The impostor without a bug follows the brief, and every bug in the list is in its code."""

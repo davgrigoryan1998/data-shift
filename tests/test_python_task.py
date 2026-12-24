@@ -69,6 +69,18 @@ def players_script() -> str:
     return "\n\n".join([top, make, main])
 
 
+class ErrorTest(unittest.TestCase):
+    def test_the_line_that_says_what_went_wrong(self):
+        """DuckDB writes more lines below its error, and the last one is only a row of ^."""
+        duck = ("Traceback (most recent call last):\n  File \"live_bets.py\", line 24, in <module>\n    connect().execute(q)\n    ~~~~~~~^^^\n"
+                "_duckdb.HTTPException: HTTP Error: HTTP GET error (HTTP 403 Forbidden)\n\nAccessDenied: Access Denied\n\nLINE 4:     FROM read_parquet(\n     ^^^^^\x1b[0m\n")
+        self.assertEqual(task.why(task.Run(1, "", duck, False), "pipelines/live_bets.py"),
+                         "Python stopped in line 24: `_duckdb.HTTPException: HTTP Error: HTTP GET error (HTTP 403 Forbidden)`")
+        colours = 'Traceback (most recent call last):\n  File \x1b[35m"a.py"\x1b[0m, line \x1b[35m2\x1b[0m, in <module>\n    x\n\x1b[1;35mNameError\x1b[0m: \x1b[35mname \'x\' is not defined\x1b[0m\n'
+        self.assertIn("NameError: name 'x' is not defined", task.why(task.Run(1, "", colours, False), "a.py"))
+        self.assertIn("line 2", task.why(task.Run(1, "", colours, False), "a.py"))
+
+
 class GuideTest(unittest.TestCase):
     def setUp(self):
         helpers.fresh_root("practice")

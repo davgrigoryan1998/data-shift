@@ -47,6 +47,7 @@
     box: '<path d="M12 3 4 7v10l8 4 8-4V7l-8-4z"/><path d="m4 7 8 4 8-4M12 11v10"/>',
     rocket: '<path d="M12 3c4 2.5 5 7 4 12H8c-1-5 0-9.5 4-12z"/><path d="M8 11c-2.5 1-3.5 3-3.5 6L8 15M16 11c2.5 1 3.5 3 3.5 6L16 15M10.5 18.5 12 21l1.5-2.5"/><circle cx="12" cy="9.5" r="1.5"/>',
     scissors: '<circle cx="6" cy="7" r="2.5"/><circle cx="6" cy="17" r="2.5"/><path d="M8 8.5 20 17M8 15.5 20 7"/>',
+    key: '<circle cx="8" cy="15.5" r="4.5"/><path d="M11.3 12.2 20 3.5M16.5 7l3 3M13.8 9.7l2 2"/>',
     waves: '<path d="M3 8c2-2 4-2 6 0s4 2 6 0 4-2 6 0M3 13c2-2 4-2 6 0s4 2 6 0 4-2 6 0M3 18c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/>',
     branch: '<circle cx="6" cy="12" r="2"/><circle cx="18" cy="5" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="18" cy="19" r="2"/><path d="M8 12h8M8 11c4 0 4-5.5 8-6M8 13c4 0 4 5.5 8 6"/>',
     table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9.5h18M3 15h18M10 9.5V20"/>',

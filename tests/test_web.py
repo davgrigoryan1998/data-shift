@@ -48,6 +48,21 @@ class WebTest(unittest.TestCase):
         for wall in [f".lv{n}" for n in rooms] + [f".at-{p}" for p in places]:
             self.assertRegex(css, rf"(?m)^{re.escape(wall)} \{{[^}}]*--wall: #", wall)
 
+    def test_the_scripts_only_call_what_exists(self):
+        """One wrong name in a drawing stops the whole game, and no other test starts a browser."""
+        known = {"if", "for", "while", "switch", "return", "catch", "function", "typeof", "of", "in", "async", "await"}
+        browser = {"fetch", "setTimeout", "clearTimeout", "setInterval", "clearInterval", "requestAnimationFrame", "cancelAnimationFrame", "matchMedia",
+                   "parseInt", "parseFloat", "isNaN", "encodeURIComponent", "decodeURIComponent", "addEventListener", "getComputedStyle", "getSelection", "scrollTo", "alert", "confirm"}
+        everywhere = {n for name in SCRIPTS + ("md.js",) for n in re.findall(r"window\.(\w+) = ", read(name))}
+        total = 0
+        for name in SCRIPTS + ("md.js",):
+            code = re.sub(r"""//[^\n"'`]*$|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'""", "", read(name), flags=re.M | re.S)
+            made = set(re.findall(r"(?:const|let|var|function\*?)\s+(\w+)", code)) | set(re.findall(r"[,(\[{]\s*(\w+)(?=\s*[,)\]}=])", code)) | set(re.findall(r",\s*(\w+) = ", code)) | set(re.findall(r"(\w+) =>", code))
+            called = {n for n in re.findall(r"(?<![.\w\\])([a-zA-Z_]\w*)\(", code) if not n[0].isupper()}
+            total += len(called)
+            self.assertEqual(called - made - known - browser - everywhere, set(), name)
+        self.assertGreater(total, 100)
+
     def test_everyone_who_writes_has_a_portrait(self):
         faces = set(re.findall(r"^    (\w+): \{ bg: ", read("art.js"), re.M))
         self.assertEqual(faces, set(NPCS) - {"system"} | {"you"})   # "system" lines are only a channel and a time

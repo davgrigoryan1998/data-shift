@@ -10,3 +10,6 @@ python-dotenv>=1.0
 # Files and the data lake (Level 2): the game's checks use them too
 duckdb>=1.1
 pyarrow>=17
+
+# Your cloud storage (Level 11): Amazon's library for S3
+boto3>=1.35

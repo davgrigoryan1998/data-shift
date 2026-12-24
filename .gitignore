@@ -15,12 +15,13 @@ __pycache__/
 # Data files you generate later (Parquet, CSV dumps...)
 data/
 
-# Files that dbt and Airflow write themselves
+# Files that dbt, Airflow and Spark write themselves
 dbt/target/
 dbt/logs/
 dbt/dbt_packages/
 dbt/.user.yml
 airflow/logs/
+cloud/logs/
 
 # Editors and OS
 .vscode/

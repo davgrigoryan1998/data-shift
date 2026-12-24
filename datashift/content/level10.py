@@ -1126,6 +1126,7 @@ LEVEL = {
                 ("priya", "You know that new people here now copy *your* project when they start something? No pressure 😄"),
                 ("lena", "When you started this level, nobody here dared to change anything. Now a robot says yes or no in one minute. You did that. You can take data from any source, build with it, prove that it's right, and ship it. **You're ready.** 🎉"),
                 ("lena", "Put the link to your project in your CV, and practice with the mock interview on your Career page. Then apply, even if you don't have everything on the list. Almost nobody does."),
+                ("lena", "And while you wait for the answers: many job ads also say \"cloud\" and \"Spark\". There's one more floor above us, and it has no walls. ☁️"),
             ],
             "reward_title": "Release Captain",
         },

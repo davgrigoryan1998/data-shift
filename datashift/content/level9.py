@@ -744,7 +744,7 @@ LEVEL = {
                 ("maya", "The numbers were there at noon, and they were right. Nobody in the meeting even knew that there was a problem. Perfect."),
                 ("jonas", "And I couldn't break it. Again. I'm a little proud of you, but don't tell anybody."),
                 ("lena", "You started this level with an empty folder and a page of rules. Nobody showed you how. You looked, you asked, you built it, you proved it, and you repaired it. **That's the job**, and now you've done it alone. 🎉"),
-                ("lena", "There's one more thing that teams ask for: can you change it next month without breaking it? For that, you need tests, a robot, and a home for your project where everybody can see it. That's your last level."),
+                ("lena", "There's one more thing that teams ask for: can you change it next month without breaking it? For that, you need tests, a robot, and a home for your project where everybody can see it. That's your next level."),
             ],
             "reward_title": "Project Owner",
         },

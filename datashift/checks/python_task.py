@@ -1,6 +1,6 @@
 """Tasks 1.P1 to 1.P3: the player's first Python scripts.
 
-Only these checks and the ones of Level 9 run the player's own code. It runs like in the terminal: in a process of its own,
+Only these checks and the ones of Levels 9 to 11 run the player's own code. It runs like in the terminal: in a process of its own,
 with the project's Python. The game stops it after a few seconds, so a loop that never ends can't block it.
 """
 from __future__ import annotations
@@ -23,6 +23,7 @@ from .level1 import COUNTRIES
 
 BET, BETS, PLAYERS = "practice/bet.py", "practice/bets.py", "practice/players.py"
 SECONDS = 6            # a practice script needs far less than one second
+COLOURS = r"\x1b\[[\d;]*m"
 MOST = 500_000         # characters. A script that prints more than this is in a loop that never ends
 
 
@@ -37,7 +38,8 @@ class Run(NamedTuple):
 
 def run_python(*args: str, cwd: Path | None = None, seconds: float | None = None, exe: Path | None = None) -> Run:
     """Run the project's Python in the project folder (or in `cwd`), the way the player does it. `exe` is another project's Python."""
-    env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONDONTWRITEBYTECODE": "1"}   # no __pycache__ in the player's folders
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONDONTWRITEBYTECODE": "1",   # no __pycache__ in the player's folders
+           "PYTHON_COLORS": "0", "NO_COLOR": "1"}   # and no colour codes in the text of an error
     p = subprocess.Popen([str(exe or sys.executable), *args], cwd=cwd or ROOT, env=env, stdin=subprocess.DEVNULL,
                          stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     texts: dict[str, bytes] = {"out": b"", "err": b""}
@@ -77,9 +79,21 @@ def _last_line(text: str) -> str:
     return next((line for line in reversed(text.splitlines()) if line.strip()), "")
 
 
+def _error(text: str) -> str:
+    """The line of a traceback that says what went wrong. It's the first one after the code, and usually the last one of all.
+    Some libraries, like DuckDB, write more lines below it."""
+    lines = re.sub(COLOURS, "", text).splitlines()
+    code = max((i for i, line in enumerate(lines) if re.match(r'\s+File "', line)), default=None)
+    if code is not None:
+        for line in lines[code + 1:]:
+            if re.match(r"[A-Za-z_][\w.]*(: |$)", line):
+                return line
+    return _last_line("\n".join(lines))
+
+
 def _in_the_way(run: Run, name: str) -> str | None:
     """A file of the player with the name of a standard module, like practice/random.py, if it's the reason for the error."""
-    what, folder = _last_line(run.err), Path(name).parent
+    what, folder = _error(run.err), Path(name).parent
     for f in sorted((ROOT / folder).glob("*.py")):
         module = re.escape(f.stem)
         if f.stem in sys.stdlib_module_names and f.name != Path(name).name and (
@@ -96,12 +110,12 @@ def why(run: Run, name: str) -> str:
     mine = _in_the_way(run, name)
     if mine:
         return f"Your folder has a file `{mine}`. `import {mine[:-3]}` opens it, and not Python's own toolbox. Give your file another name."
-    what = _last_line(run.err)
+    what = _error(run.err)
     if not what:
         return "It ended too early, with `exit()`. Delete that line: a script ends by itself after its last line."
     if what.startswith("EOFError"):
         return "The script waits for somebody to type something. The game can't do that: give the values names at the top, without `input()`."
-    lines = re.findall(r'File "[^"\n]*' + re.escape(Path(name).name) + r'", line (\d+)', run.err)
+    lines = re.findall(r'File "[^"\n]*' + re.escape(Path(name).name) + r'", line (\d+)', re.sub(COLOURS, "", run.err))
     return (f"Python stopped in line {lines[-1]}: " if lines else "Python stopped: ") + _code(what)
 
 

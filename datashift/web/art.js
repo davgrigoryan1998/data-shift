@@ -2,7 +2,7 @@
    Plain SVG made by hand, so the game needs no image files and works offline.
 
    ART.face(who)        a portrait (64 x 64)
-   ART.room(place)      the room of a level (0 to 10), or of a page ("review", "help"...). 360 x 150, the floor starts at y = 126
+   ART.room(place)      the room of a level (0 to 11), or of a page ("review", "help"...). 360 x 150, the floor starts at y = 126
    ART.city(levels)     the office tower: every level is a floor, every task is a window */
 (function () {
   "use strict";
@@ -94,6 +94,8 @@
   const plant = (x, y, s) => group(x, y, s, shape("M0-16C-16-18-20-32-18-40-6-38 0-28 0-16zM0-16C16-18 20-32 18-40 6-38 0-28 0-16zM0-14C-7-26-6-40 0-50 6-40 7-26 0-14z", "#46c98f") +
     shape("M0-14C-16-12-24-20-26-27-13-28-3-24 0-14zM0-14C16-12 24-20 26-27 13-28 3-24 0-14z", "#2fa873") + shape("M-10-14h20l-3 14H-7z", "#f0d9b8"));
   const crate = (x, y, w, h, c) => rect(x, y, w, h, c, 2) + rect(x, y, w, h * 0.28, "#fff", 2, 'opacity=".16"') + rect(x + w / 2 - 2, y, 4, h, "#000", 0, 'opacity=".12"');
+  // a cloud, 46 wide, with its flat side at y = 8
+  const puff = (c, o) => shape("M-19 8c-9 0-11-13-1-15 1-9 13-12 18-5 6-8 19-5 19 4 10 0 11 16 1 16z", c, o < 1 ? 'opacity="' + o + '"' : "");
   const LED = ["#5ff0b4", "#5ff0b4", "#5ff0b4", GOLD, "#ff7d6b"];
 
   const ROOMS = [
@@ -239,6 +241,24 @@
       rect(-3000, 108, 6600, 6, "#aab4cf", 1) + rect(-3000, 114, 6600, 8, "#2b3350") + times(12, (i) => circ(-14 + i * 34, 118, 4.6, "#8f98b8") + circ(-14 + i * 34, 118, 1.7, "#232a3f")) +
       // this one has to go back
       '<g transform="rotate(-7 70 134)">' + crate(54, 124, 30, 21, "#b98a4c") + circ(69, 135, 7, "#f2637e") + line("M66.4 132.4l5.2 5.2M71.6 132.4l-5.2 5.2", "#fff", 1.8) + "</g>",
+    // 11 · Into the Cloud: buckets on a cloud, a door for one key, and four workers. One of them has a mountain on the table
+    () => base("#3d86bd", "#3479ad", "#d9ecf7") + circ(180, 6, 34, "#ffe9a8", 'opacity=".22"') + circ(180, 6, 20, "#ffe9a8", 'opacity=".5"') +
+      [[60, 16, 0.8, 0.5], [286, 22, 1, 0.45], [150, 34, 0.55, 0.35], [226, 12, 0.5, 0.3]].map(([x, y, s, o]) => group(x, y, s, puff("#fff", o))).join("") +
+      // the lake: three buckets full of files
+      group(62, 124, 1.9, puff("#f4fafe", 1)) +
+      [[14, 82, "#2fd08f"], [50, 76, GOLD], [86, 82, "#ff8a4c"]].map(([x, y, c]) =>
+        times(4, (i) => rect(x + 4 + i * 5.6, y - 13 + noise(x + i) * 6, 7, 16, ["#fff", "#e6f1fa", "#fff", "#d3e6f5"][i], 1) + rect(x + 5.4 + i * 5.6, y - 9 + noise(x + i) * 6, 4, 1.4, c, 0.5)) +
+        shape("M" + x + " " + y + "h31l-4 30h-23z", c) + rect(x - 1.5, y - 2, 34, 5, "#fff", 2.5, 'opacity=".85"') + shape("M" + (x + 4) + " " + (y + 9) + "h23l-.7 5h-21.6z", "#000", 'opacity=".12"')).join("") +
+      // the door that opens for one key only
+      group(158, 125, 1.05, puff("#f4fafe", 1)) + rect(137, 52, 42, 70, "#1f3f63", 4) + rect(141, 56, 34, 66, "#2f6fd0", 3) + rect(145, 61, 26, 20, "#5b95ea", 2) + rect(145, 86, 26, 30, "#5b95ea", 2) +
+      circ(158, 97, 6.4, "#14243f") + shape("M155.4 98h5.2l1.8 9h-8.8z", "#14243f") +
+      group(192, 74, 1, '<circle r="6.4" fill="none" stroke="' + GOLD + '" stroke-width="3.4"/>' + line("M0 6.4V26M0 19h6M0 25h7.4", GOLD, 3.4), 'class="glow"') +
+      // the workers: a small pile for three of them, and a mountain for the fourth
+      group(280, 128, 2.3, puff("#f4fafe", 1)) + rect(206, 104, 150, 5, "#f7f1e6", 2) + rect(212, 109, 5, 16, "#c9b48c") + rect(345, 109, 5, 16, "#c9b48c") +
+      [[220, "#5ff0b4"], [246, "#5ff0b4"], [272, "#5ff0b4"], [299, "#ff7d6b"]].map(([x, c], i) =>
+        line("M" + x + " 76v-6", "#1f3f63", 1.6) + circ(x, 69, 2.4, c, 'class="led"') + rect(x - 9, 75, 18, 14, "#f1f5fb", 4.5) + rect(x - 6.4, 78, 12.8, 7, "#14243f", 2.6) + circ(x - 2.8, 81.5, 1.4, c) + circ(x + 2.8, 81.5, 1.4, c) + rect(x - 7.5, 90, 15, 14, "#b9cfe2", 3) +
+        (i < 3 ? rect(x - 6, 97, 6, 7, GOLD, 1) + rect(x + 0.6, 97, 6, 7, "#e0a43c", 1) + rect(x - 2.6, 90.4, 6, 7, "#ffdb8a", 1) : "")).join("") +
+      times(21, (i) => { const r = Math.floor((Math.sqrt(8 * i + 1) - 1) / 2), k = i - r * (r + 1) / 2; return rect(328 - r * 4 + k * 8 - 3.6, 62 + r * 7, 7.4, 6.6, [GOLD, "#e0a43c", "#ffdb8a"][(i * 7) % 3], 1); }),
   ];
 
   // ------------------------------------------------------------ the other places in the building, one for each page
