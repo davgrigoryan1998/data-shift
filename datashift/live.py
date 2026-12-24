@@ -212,9 +212,18 @@ def ask(pid: str, n: int) -> dict:
 
 
 def run(pid: str, code: str) -> dict:
-    """The Run button. It changes nothing in the game."""
+    """The Run button. It changes nothing in the game. In a technical screen, an error is only the message of the database, like in a real one."""
     _problem(pid)
-    return livecode.try_out(pid, _code(code))
+    out = livecode.try_out(pid, _code(code))
+    if _on_screen(pid):
+        out.pop("why", None)
+    return out
+
+
+def _on_screen(pid: str) -> bool:
+    with LOCK:
+        screen = _screen(load())
+    return bool(screen) and pid in screen["problems"]
 
 
 def film(pid: str, code: str) -> dict:
@@ -228,9 +237,7 @@ def film(pid: str, code: str) -> dict:
 def watch(pid: str, code: str) -> dict:
     """The film for the practice. In a technical screen, there's nobody who shows you your mistake."""
     _problem(pid)
-    with LOCK:
-        screen = _screen(load())
-    if screen and pid in screen["problems"]:
+    if _on_screen(pid):
         raise GameError("Not in a technical screen. After it, you can watch your answers.")
     return film(pid, code)
 

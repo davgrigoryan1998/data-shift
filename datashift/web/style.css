@@ -722,6 +722,21 @@ pre.code code { display: block; width: max-content; min-width: 100%; background:
 .r-label { font-weight: 500; }
 .r-detail { font-size: 0.9rem; color: var(--muted); overflow-wrap: anywhere; }
 
+/* an error of the database in plain words */
+.why { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.why p { margin: 0; overflow-wrap: anywhere; }
+.why-code { position: relative; padding: 10px 0; border-radius: 13px; border: 1px solid var(--line); background: var(--surface); font: 0.88rem/1.75 var(--mono); overflow-x: auto; }
+.why-line { display: flex; gap: 14px; width: max-content; min-width: 100%; padding: 0 16px 0 0; color: var(--muted); }
+.why-line.here { color: var(--ink); background: color-mix(in srgb, var(--bad) 9%, transparent); }
+.why-n { flex: none; width: 44px; text-align: right; color: var(--muted); user-select: none; }
+.why-line code { padding: 0; border: 0; background: none; color: inherit; font: inherit; white-space: pre; }
+.why-line mark { color: inherit; background: color-mix(in srgb, var(--bad) 26%, transparent); border-radius: 4px; box-shadow: 0 2px 0 var(--bad); }
+.why-fix { display: flex; gap: 10px; padding: 11px 14px; border-radius: 13px; background: var(--brand-soft); }
+.why-fix .ico { flex: none; width: 18px; height: 18px; margin-top: 3px; color: var(--brand-ink); }
+.why-fix > span { min-width: 0; }
+.why .why-said { font-size: 0.86rem; color: var(--muted); margin-bottom: -4px; }
+.r-text .why { padding-top: 8px; }
+
 /* questions with answers to choose */
 .quiz, .questions { display: flex; flex-direction: column; gap: 26px; }
 .question { display: flex; flex-direction: column; gap: 12px; }

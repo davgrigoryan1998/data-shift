@@ -22,6 +22,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from ..content import interview, sample, shortcuts
+from ..sqlerrors import explain, tables_of
 from .base import Report
 from .python_task import Run, _code, _error, run_python
 from .sqlgrade import _close
@@ -45,7 +46,14 @@ LIKE_POSTGRES = [
 
 
 class NoAnswer(Exception):
-    """The code couldn't give a result. The message says why, for the player."""
+    """The code couldn't give a result. The message says why, for the player. `why` explains an error of the database."""
+
+    def __init__(self, text: str, why: dict | None = None) -> None:
+        super().__init__(text)
+        self.why = why
+
+    def to_dict(self) -> dict:
+        return {"error": str(self), **({"why": self.why} if self.why else {})}
 
 
 # ---------------------------------------------------------------- SQL
@@ -98,7 +106,7 @@ def query(con, sql: str) -> tuple[list[str], list[tuple]]:
             raise NoAnswer("This practice database can't add up intervals. Turn each one into seconds first: `sum(extract(epoch FROM …))`.") from exc
         if text.startswith("Out of Memory"):
             raise NoAnswer("The result is far too big. Is there a join without its condition?") from exc
-        raise NoAnswer(text) from exc
+        raise NoAnswer(text, explain(sql, text, tables_of(con))) from exc
     finally:
         timer.cancel()
 
@@ -207,7 +215,7 @@ def _grade_sql(p: dict, code: str, asked: set[int], name: str) -> Report:
         with database(p["company"]) as con:
             mine = query(con, code)
     except NoAnswer as exc:
-        rep.fail("Your query gives the right columns", _short(str(exc)))
+        rep.fail("Your query gives the right columns", _short(str(exc)), exc.why)
         return rep
     rows = _in_place(columns, mine)
     listed = ", ".join(f"`{c}`" for c in columns)
@@ -437,7 +445,7 @@ def try_out(pid: str, code: str) -> dict:
             with database(p["company"]) as con:
                 columns, rows = query(con, code)
         except NoAnswer as exc:
-            return {"error": str(exc)}
+            return exc.to_dict()
         return {"columns": columns, "rows": [[shown(v) for v in r] for r in rows[:ROWS]],
                 "total": f"{MOST_ROWS}+" if len(rows) > MOST_ROWS else len(rows)}
     if not code.strip():

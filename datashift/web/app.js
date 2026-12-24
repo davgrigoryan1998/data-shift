@@ -756,6 +756,20 @@
   }
 
   // ------------------------------------------------------------ checks
+  // An error of the database in plain words: the place in the query, what's wrong there, and how to fix it (sqlerrors.py). What the database
+  // says itself always stands below, because at work it's often all you get.
+  function whyEl(why, said) {
+    const place = why.lines.length ? h("div", { class: "why-code", tabindex: "0", role: "group", "aria-label": "The place in your query" }, why.lines.map((l) => h("div", { class: "why-line" + (l.to ? " here" : "") },
+      h("span", { class: "why-n" }, l.n), h("code", null, l.to ? [l.text.slice(0, l.from), h("mark", null, l.text.slice(l.from, l.to) || " "), l.text.slice(l.to)] : l.text)))) : null;
+    if (place) requestAnimationFrame(() => {        // on a phone, the place can be far to the right
+      const m = place.querySelector("mark");
+      if (m.offsetLeft + m.offsetWidth > place.clientWidth - 12) place.scrollLeft = m.offsetLeft - 60;
+    });
+    return h("div", { class: "why" }, place,
+      why.what ? h("p", null, mdInline(why.what)) : null,
+      why.fix ? h("p", { class: "why-fix" }, ICON("wrench"), h("span", null, mdInline(why.fix))) : null,
+      h("p", { class: "why-said" }, "The database says:"), h("pre", { class: "lc-plain", tabindex: "0" }, said));
+  }
   function reportEl(rep) {
     if (!rep) return document.createTextNode("");
     const passed = rep.checks.filter((c) => c.ok).length;
@@ -763,7 +777,7 @@
       h("p", { class: "report-sum" }, rep.passed ? "All checks passed" : passed + " of " + rep.checks.length + " checks passed",
         h("span", { class: "wins", "aria-hidden": "true" }, rep.checks.map((c) => h("i", { class: c.ok ? "done" : "" })))),
       h("ul", null, rep.checks.map((c) => h("li", { class: c.ok ? "ok" : "bad" }, mark(c.ok),
-        h("span", { class: "r-text" }, h("span", { class: "r-label" }, mdInline(c.label)), c.detail ? h("span", { class: "r-detail" }, mdInline(c.detail)) : null)))));
+        h("span", { class: "r-text" }, h("span", { class: "r-label" }, mdInline(c.label)), c.why ? whyEl(c.why, c.detail) : c.detail ? h("span", { class: "r-detail" }, mdInline(c.detail)) : null)))));
   }
   const runButton = (cls, text, onclick) => h("button", { class: "btn big " + cls + (ui.busy ? " busy" : ""), type: "button", disabled: ui.busy || null, onclick },
     ICON(ui.busy ? "refresh" : "play"), ui.busy ? "Checking…" : text);
@@ -1367,7 +1381,7 @@
 
   // ------------------------------------------------------------ interview practice: the pages are in live.js
   const kit = {
-    $, h, md, mdInline, api, chip, tile, medal, face, mark, pageHead, centerCard, nudgeEl, explainEl, reportEl, promoEl, toast, confetti, plural, fmtDate, render, sureBtn, copyText, TYPES,
+    $, h, md, mdInline, api, chip, tile, medal, face, mark, pageHead, centerCard, nudgeEl, explainEl, reportEl, whyEl, promoEl, toast, confetti, plural, fmtDate, render, sureBtn, copyText, TYPES,
     reload: refresh, game: () => G, after: (level) => plan.after(level),
     badgeEl: (a) => h("p", { class: "lc-badge" }, ICON(MEDALS[a.id] || "trophy"), h("span", null, "Badge: ", h("strong", null, a.name), " · " + a.desc)),
   };

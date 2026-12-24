@@ -462,10 +462,14 @@ def watch_file(mid: str) -> dict:
     if path.stat().st_size > 20_000:
         raise GameError("That file is far too long for one query.")
     try:
-        sql = path.read_text(encoding="utf-8-sig").strip().replace("\r\n", "\n")
+        text = path.read_text(encoding="utf-8-sig")
     except UnicodeDecodeError:
         raise GameError("The game can't read this file. Save it in VS Code with the encoding UTF-8.") from None
-    return {"sql": sql, **watchsql.watch(sql, "sample")}
+    sql = text.strip()
+    out = {"sql": sql, **watchsql.watch(sql, "sample")}
+    for line in out.get("why", {}).get("lines", []):       # the page shows the line numbers of the file
+        line["n"] += text[:len(text) - len(text.lstrip())].count("\n")
+    return out
 
 
 def _boss_strike(s: dict, m: dict) -> dict:

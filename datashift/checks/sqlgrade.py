@@ -12,6 +12,7 @@ from collections import Counter
 from decimal import Decimal
 
 from ..paths import ROOT
+from ..sqlerrors import explain, tables_of
 from .base import Report, DatabaseError, connect
 
 
@@ -56,7 +57,7 @@ def _load(rep: Report, rel_path: str) -> str | None:
     if not rep.check(f"Query file found at `{rel_path}`", path.exists(),
                      "" if path.exists() else "Save your query in this file (create the folder if needed), then verify again."):
         return None
-    sql = path.read_text(encoding="utf-8-sig").strip()
+    sql = path.read_text(encoding="utf-8-sig").rstrip()        # empty lines at the top stay, so that an error has the right line
     if not rep.check("The file has a query", bool(sql), "" if sql else "The file is empty."):
         return None
     return sql
@@ -173,7 +174,7 @@ def grade(rel_path: str, reference: str, expected_cols: list[str], *, ordered: b
         try:
             mine = _run(conn, sql)
         except Exception as exc:  # noqa: BLE001
-            rep.fail("Your query runs", _first_line(exc))
+            rep.fail("Your query runs", _first_line(exc), explain(sql, exc, tables_of(conn)))
             return rep
     rep.check("Your query runs", True, f"{len(mine[1])} rows returned")
     _compare(rep, ref, mine, expected_cols, ordered, key)
@@ -243,7 +244,7 @@ def grade_warehouse(rel_path: str, reference: str, expected_cols: list[str], *, 
     try:
         mine = _run_duck(con, sql)
     except Exception as exc:  # noqa: BLE001
-        rep.fail("Your query runs in the warehouse", _first_line(exc))
+        rep.fail("Your query runs in the warehouse", _first_line(exc), explain(sql, exc, tables_of(con)))
         return rep
     finally:
         con.close()
@@ -274,7 +275,7 @@ def grade_lake(rel_path: str, reference: str, expected_cols: list[str], *, order
     try:
         mine = _run_duck(con, sql)
     except Exception as exc:  # noqa: BLE001
-        rep.fail("Your query runs in DuckDB", _first_line(exc))
+        rep.fail("Your query runs in DuckDB", _first_line(exc), explain(sql, exc))
         return rep
     finally:
         con.close()

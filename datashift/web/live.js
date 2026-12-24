@@ -6,7 +6,7 @@
   "use strict";
 
   window.LIVE = function (kit) {
-    const { $, h, md, mdInline, api, chip, tile, medal, face, mark, pageHead, centerCard, nudgeEl, explainEl, reportEl, promoEl, badgeEl, toast, confetti, plural, fmtDate, reload, render, sureBtn } = kit;
+    const { $, h, md, mdInline, api, chip, tile, medal, face, mark, pageHead, centerCard, nudgeEl, explainEl, reportEl, whyEl, promoEl, badgeEl, toast, confetti, plural, fmtDate, reload, render, sureBtn } = kit;
 
     // all: the list of problems. p: the open problem, with its clock or its solution. win: how the last one went. desk: where you write.
     // screen: the technical screen that's going on. end: how the last one went.
@@ -134,7 +134,7 @@
     const plainBox = (text, cls) => h("pre", { class: "lc-plain" + (cls ? " " + cls : ""), tabindex: "0" }, text);
     function runEl(res) {
       const out = [];
-      if (res.error) out.push(h("p", { class: "lc-label bad" }, ICON("x"), "That didn't work"), plainBox(res.error.replace(/`/g, ""), "bad"));
+      if (res.error) out.push(h("p", { class: "lc-label bad" }, ICON("x"), "That didn't work"), res.why ? whyEl(res.why, res.error) : plainBox(res.error.replace(/`/g, ""), "bad"));
       else if (res.columns) {
         const n = res.total;
         out.push(h("p", { class: "lc-label" }, ICON("eye"), n === 0 ? "No lines" : (n === 1 ? "1 line" : n + " lines") + (res.rows.length < n || n === "5000+" ? ", here are the first " + res.rows.length : "")),

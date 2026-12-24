@@ -240,7 +240,7 @@ def incident_prove(ctx) -> Report:
         try:
             cols, got = sqlgrade._run_duck(con, sql)
         except Exception as exc:  # noqa: BLE001 - whatever is wrong with the player's query
-            rep.fail("Your query runs in the warehouse", sqlgrade._first_line(exc))
+            rep.fail("Your query runs in the warehouse", sqlgrade._first_line(exc), sqlgrade.explain(sql, exc, sqlgrade.tables_of(con)))
             return rep
     if not rep.check("It returns one row with `bets` and `other_day`", len(got) == 1 and {"bets", "other_day"} <= set(cols),
                      "" if len(got) == 1 and {"bets", "other_day"} <= set(cols) else f"Found {len(got)} rows with: {', '.join(cols)}"):

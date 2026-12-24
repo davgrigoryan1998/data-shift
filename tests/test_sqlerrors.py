@@ -1,0 +1,447 @@
+"""SQL errors in plain words: the right place, the right reason, and never a wrong promise.
+
+The messages of DuckDB are real. The messages of PostgreSQL stand in MESSAGES, and RealPostgresTest compares them with a real one
+(set DATASHIFT_DOCKER=1)."""
+import json
+import os
+import random
+import unittest
+from types import SimpleNamespace
+from unittest import mock
+
+from tests import helpers
+from datashift import game, live, sqlerrors, watchsql
+from datashift.checks import base, level8, livecode, sqlgrade
+from datashift.checks.livecode import NoAnswer
+from datashift.content.sample import SAMPLE
+from datashift.paths import ROOT
+
+TABLES = {t: [c.split()[0] for c in columns if c.split()[0].islower()] for t, columns in SAMPLE["tables"].items()}
+
+# A wrong query, the place that the page marks, and a part of both sentences.
+QUERIES = [
+    # typing mistakes
+    ("SELCT * FROM players", "SELCT", "no word `SELCT`", "Write `SELECT`"),
+    ("SELECT * FORM players", "FORM", "no word `FORM`", "Write `FROM`"),
+    ("SELECT username, FORM players", "FORM", "no word `FORM`", "Write `FROM`"),
+    ("SELECT * FROM players WEHRE country = 'Malta'", "WEHRE", "no word `WEHRE`", "Write `WHERE`"),
+    ("SELECT * FROM bets GROUPBY status", "GROUPBY", "no word `GROUPBY`", "Write `GROUP BY`"),
+    ("SELECT count(*) FILTRE (WHERE stake > 5) FROM bets", "FILTRE", "no word `FILTRE`", "Write `FILTER`"),
+    # quotes
+    ("SELECT * FROM players WHERE country = \"Malta\"", '"Malta"', "Double quotes are for the names of columns", "`'Malta'`"),
+    ("SELECT * FROM players WHERE country = 'Malta", "'Malta", "no quote at its end", "second `'`"),
+    ("SELECT * FROM players WHERE country = ‘Malta’", "‘Malta’", "doesn't know the quotes", "`'Malta'`"),
+    ("SELECT * FROM players WHERE username = 'O'Neil'", "'O'Neil", "ends the text too early", "`'O''Neil…`"),
+    ("SELECT * FROM bets WHERE status = won", "won", "no column `won`", "`'won'`"),
+    ("SELECT * FROM bets WHERE status LIKE won%", "won%", "is a text", "`LIKE 'won%'`"),
+    ("SELECT date_trunc(month, placed_at) FROM bets", "month", "needs a text", "`'month'`"),
+    ("SELECT * FROM bets WHERE placed_at::date = 2026-12-01", "2026-12-01", "2026 minus 12 minus 1", "`'2026-12-01'`"),
+    # names
+    ("SELECT usernme FROM players", "usernme", "no column `usernme`", "`username`?"),
+    ("SELECT p.usernme FROM players p", "p.usernme", "`usernme` in `players`", "`p.username`?"),
+    ("SELECT p.stake FROM players p JOIN bets b ON b.player_id = p.player_id", "p.stake", "`p` is the table `players`", "write `b.stake`"),
+    ("SELECT stake FROM players", "stake", "column of `bets`", "`JOIN`"),
+    ("SELECT xyz FROM games", "xyz", "no column `xyz`", "`games` has `game_id`"),
+    ("SELECT player_id FROM players p JOIN bets b ON b.player_id = p.player_id", "player_id", "More than one", "`p.player_id` or `b.player_id`"),
+    ("SELECT g.name FROM players p", "g.name", "no `g` in the `FROM`", "`JOIN`"),
+    ("SELECT players.username FROM players p", "players.username", "a short name: `p`", "Write `p.username`"),
+    ("SELECT * FROM player", "player", "no table `player`", "`players`?"),
+    ("SELECT username", "username", "has no `FROM`", "`FROM players`"),
+    ("SELECT *", None, "has no `FROM`", "Write `FROM`"),
+    ("WITH a AS (SELECT player_id FROM bets) SELECT a.stake FROM a", "a.stake", "doesn't have a column `stake`", "to the `SELECT` of `a`"),
+    ("WITH a AS (SELECT * FROM a) SELECT * FROM a", "a", "reads from itself", "`WITH RECURSIVE a AS (…)`"),
+    ("WITH a AS (SELECT * FROM b), b AS (SELECT 1 AS x) SELECT * FROM a", "b", "not ready here yet", "stand before it"),
+    # GROUP BY, HAVING, and windows
+    ("SELECT country, username, count(*) FROM players GROUP BY country", "username", "`GROUP BY country` makes one row", "`max(username)`"),
+    ("SELECT country, count(*) FROM players", "country", "`count(*)` makes one row out of all the rows", "add `GROUP BY country`"),
+    ("SELECT country FROM players WHERE count(*) > 2 GROUP BY country", "count(*)", "`WHERE` looks at single rows", "`HAVING`"),
+    ("SELECT status, sum(stake) AS total\nFROM bets\nWHERE total > 9\nGROUP BY status", "total", "`total` is made from many rows", "`sum(stake)`"),
+    ("SELECT status, count(*) AS n FROM bets GROUP BY status, n", "n", "`n` is made from a whole pile", "Delete it"),
+    ("SELECT bet_id FROM bets HAVING stake > 5", "stake", "no `GROUP BY` here", "instead of `HAVING`"),
+    ("SELECT status FROM bets GROUP BY status HAVING stake > 5", "stake", "belongs to a single row", "before `GROUP BY`"),
+    ("SELECT bet_id FROM bets b JOIN players p ON count(*) = 1", "count(*)", "don't work in `ON`", "`WITH`"),
+    ("SELECT player_id FROM bets WHERE rank() OVER (ORDER BY stake) = 1", "rank() OVER (ORDER BY stake)", "run after `WHERE`", "`WITH` block"),
+    ("SELECT bet_id, rank() OVER (ORDER BY stake) AS r FROM bets WHERE r = 1", "r", "`r` comes from a function with `OVER`", "filter `r`"),
+    ("SELECT sum(count(*)) FROM bets", "count(*)", "inside of another one", "`WITH` block"),
+    ("SELECT country, count(*) FROM players GROUP BY 5", "5", "counted from 1", "Count the columns"),
+    # clauses, words and signs
+    ("SELECT country FROM players GROUP BY country WHERE country = 'Malta'", "WHERE", "before `GROUP BY`", "The order is always the same"),
+    ("SELECT * FROM bets LIMIT 5 ORDER BY stake", "ORDER", "before `LIMIT`", "The order is always the same"),
+    ("SELECT status, count(*) FROM bets GROUP status", "GROUP status", "`BY` is missing", "`GROUP BY status`"),
+    ("SELECT * FROM bets BY status", "BY", "a word is missing", "`GROUP BY`"),
+    ("SELECT * players", "players", "no `FROM`", "`FROM players`"),
+    ("SELECT * FROM bets status = 'won'", "status", "`WHERE` is missing", "conditions"),
+    ("SELECT * FROM bets b JOIN players p p.player_id = b.player_id", "p.player_id", "`ON` is missing", "belong together"),
+    ("SELECT * FROM bets b players p ON p.player_id = b.player_id", "players", "`JOIN` is missing", "`ON`"),
+    ("SELECT * FROM players p JOIN bets b WHERE b.stake > 5", "JOIN bets b", "no `ON`", "`JOIN bets b ON … = …`"),
+    ("SELECT *\nFROM players p\nJOIN bets b\nJOIN games g ON g.game_id = b.game_id\nWHERE p.country = 'Malta'", "JOIN bets b", "no `ON`", "`JOIN bets b ON … = …`"),
+    ("SELECT * FROM bets JOIN JOIN players p ON true", "JOIN JOIN", "twice", "Delete one"),
+    ("SELECT * FROM bets WHERE stake > 5 WHERE status = 'won'", "WHERE", "second `WHERE`", "`AND`"),
+    ("SELECT * FROM bets WHERE stake > 5 AND", "AND", "stops after `AND`", "delete `AND`"),
+    ("SELECT * FROM bets WHERE stake > 5 AND GROUP BY status", "AND GROUP", "After `AND`", "Delete `AND`"),
+    ("SELECT * FROM bets WHERE status = 'won' stake > 5", "stake", "`AND` or `OR`", "`AND` before `stake`"),
+    ("SELECT * FROM bets WHERE stake > 5, status = 'won'", ",", "aren't a list with commas", "`AND`"),
+    ("SELECT * FROM bets WHERE status 'won'", "status 'won'", "the sign is missing", "`status = 'won'`"),
+    ("SELECT * FROM bets WHERE coalesce(status 'won') = 'won'", "status 'won'", "a comma is missing", "always a comma"),
+    ("SELECT * FROM bets WHERE stake 5", "stake 5", "the sign is missing", "`stake = 5`"),
+    ("SELECT * FROM bets WHERE stake => 5", "=>", "no sign `=>`", "`>=`"),
+    ("SELECT * FROM bets WHERE stake =< 5", "=<", "no sign `=<`", "`<=`"),
+    ("SELECT * FROM bets WHERE stake > 5 && status = 'won'", "&&", "no sign `&&`", "`AND`"),
+    ("SELECT * FROM bets b WHERE 1 < b.stake < 5", "1 < b.stake < 5", "only compare two values", "`1 < b.stake AND b.stake < 5`"),
+    ("SELECT * FROM bets WHERE stake BETWEEN 5", "BETWEEN 5", "two values", "`BETWEEN 5 AND …`"),
+    ("SELECT * FROM bets WHERE stake IN 5, 6", "IN 5", "in brackets", "`IN (5, 10)`"),
+    ("SELECT * FROM bets WHERE stake IN 5", "IN 5", "in brackets", "`IN (5, 10)`"),
+    ("SELECT CASE WHEN stake > 5 THEN 'big' ELSE 'small' FROM bets", "CASE", "no `END`", "`END AS size`"),
+    ("SELECT CASE stake > 5 THEN 'a' END FROM bets", "CASE", "`WHEN` is missing", "`CASE WHEN stake > 5 THEN …`"),
+    ("SELECT sum(stake) OVER ORDER BY bet_id FROM bets", "OVER ORDER", "must be brackets", "`OVER (PARTITION BY … ORDER BY …)`"),
+    ("SELECT rank() (ORDER BY stake) FROM bets", "(ORDER", "`OVER` is missing", "`OVER (PARTITION BY … ORDER BY …)`"),
+    ("SELECT * FROM bets WHERE stake = SELECT max(stake) FROM bets", "= SELECT", "stands in brackets", "`= (SELECT …)`"),
+    ("SELECT * FROM players; WHERE country = 'Malta'", ";", "ends the query", "Delete that `;`"),
+    ("SELECT * FROM bets # all", "#", "doesn't start a comment", "`-- like this`"),
+    # commas, dots and brackets
+    ("SELECT p.username p.country FROM players p", "p.country", "a comma is missing", "always a comma"),
+    ("SELECT country count(*) FROM players GROUP BY country", "count(*)", "a comma is missing", "always a comma"),
+    ("SELECT status, count(*), AS n FROM bets GROUP BY status", ",", "too many", "Delete it"),
+    ("SELECT count(*) AS FROM bets", "AS FROM", "the new name is missing", "before `FROM`"),
+    ("SELECT .status FROM bets", ".status", "the name of the table is missing", "`p.status`"),
+    ("SELECT (stake + 1 FROM bets", "(", "nothing closes it", "before `FROM`"),
+    ("SELECT * FROM bets WHERE stake IN (5, 10", "(", "nothing closes it", "at the end"),
+    ("SELECT * FROM bets WHERE status IN ('won', 'lost' AND stake > 5", "(", "nothing closes it", "before `AND`"),
+    ("SELECT stake + 1) FROM bets", ")", "too many", "Delete it"),
+    ("SELECT * FROM bets b JOIN) players p ON b.player_id = p.player_id", ")", "too many", "Delete it"),       # nothing between the words: this was a crash
+    ("WITH a AS (SELECT 1 AS x) b AS (SELECT 2 AS y) SELECT * FROM a, b", "b", "a comma is missing", "always a comma"),
+    ("WITH a AS SELECT 1) SELECT * FROM a", "a AS SELECT", "no `(`", "`a AS (SELECT …)`"),
+    ("SELECT FROM bets", "SELECT FROM", "the columns are missing", "`*`"),
+    # functions, types and values
+    ("SELECT rond(stake, 2) FROM bets", "rond(stake, 2)", "no function `rond()`", "`round()`?"),
+    ("SELECT getdate()", "getdate()", "from another database", "`now()`"),
+    ("SELECT sum(status) FROM bets", "sum(status)", "needs numbers", "`x::numeric`"),
+    ("SELECT date_trunc('month', status) FROM bets", "date_trunc('month', status)", "needs a date", "`x::timestamp`"),
+    ("SELECT count(DISTINCT player_id, status) FROM bets", "count(DISTINCT player_id, status)", "only one column", "`count(DISTINCT (a, b))`"),
+    ("SELECT extract(year, placed_at) FROM bets", "extract(year,", "the word `FROM`", "`extract(year FROM …)`"),
+    ("SELECT placed_at + 1 FROM bets", "placed_at + 1", "a date with a time", "`placed_at + interval '1 day'`"),
+    ("SELECT stake + status FROM bets", "stake + status", "`status` is a text", "`status::numeric`"),
+    ("SELECT * FROM bets WHERE placed_at > now() - itnerval '1 day'", "itnerval", "no type `itnerval`", "`interval`?"),
+    ("SELECT * FROM bets WHERE placed_at > '2026-13-45'", "'2026-13-45'", "no such month", "First the year"),
+    ("SELECT * FROM bets WHERE placed_at > '2026-02-30'", "'2026-02-30'", "doesn't have this day", "First the year"),
+    ("SELECT * FROM bets WHERE stake = 'abc'", "'abc'", "needs a number", "no letters"),
+    ("SELECT * FROM players WHERE username", "username", "yes or no", "`username = 'anna'`"),
+    ("SELECT 1 / 0", "1 / 0", "divided by 0", "`nullif(x, 0)`"),
+    # more than one query
+    ("SELECT 1 UNION SELECT 1, 2", "UNION", "the same number of columns", "`NULL`"),
+    ("SELECT * FROM bets WHERE stake = (SELECT stake FROM bets)", "(SELECT stake FROM bets)", "more than one row", "`IN` instead of `=`"),
+    ("SELECT * FROM bets WHERE stake = (SELECT stake, bet_id FROM bets LIMIT 1)", None, "more than one column", "one column"),
+    ("SELECT * FROM bets b JOIN players b ON b.player_id = b.player_id", None, "the same name here: `b`", "short name"),
+]
+
+# What only PostgreSQL says, or says in other words: the query, the message, the text at its position ("" is the end, None: no position), the mark and both sentences.
+MESSAGES = [
+    ("SELECT username, country, FROM players", 'syntax error at or near "FROM"', "FROM", ",", "too many", "Delete the comma"),
+    ("SELECT stake * 2 AS d FROM bets WHERE d > 20", 'column "d" does not exist', "d > 20", "d", "`WHERE` runs before `SELECT`", "`stake * 2`"),
+    ("SELECT country, count(*) AS n FROM players GROUP BY country HAVING n > 2", 'column "n" does not exist', "n > 2", "n", "`HAVING` runs before `SELECT`", "`count(*)`"),
+    ("SELECT stake * 2 AS d, d + 1 FROM bets", 'column "d" does not exist', "d + 1", "d", "the same `SELECT`", "`stake * 2`"),
+    ("SELECT status, sum(stake) AS total FROM bets WHERE total > 9 GROUP BY status", 'column "total" does not exist', "total > 9", "total", "made from many rows", "`sum(stake)`"),
+    ("SELECT bet_id, rank() OVER (ORDER BY stake) AS r FROM bets WHERE r = 1", 'column "r" does not exist', "r = 1", "r", "a function with `OVER`", "filter `r`"),
+    ("SELECT * FROM players WHERE country = \"Malta\"", 'column "Malta" does not exist', '"Malta"', '"Malta"', "Double quotes", "`'Malta'`"),
+    ("SELECT * FROM players WHERE \"Country\" = 'Malta'", 'column "Country" does not exist', '"Country"', '"Country"', "capital letters matter", "Write `country`"),
+    ("SELECT * FROM players WHERE country = Malta", 'column "malta" does not exist', "Malta", "Malta", "no column `Malta`", "`'Malta'`"),
+    ("SELECT p.usernme FROM players p", "column p.usernme does not exist", "p.usernme", "p.usernme", "`usernme` in `players`", "`p.username`?"),
+    ("SELECT player_id FROM players p JOIN bets b ON b.player_id = p.player_id", 'column reference "player_id" is ambiguous', "player_id FROM", "player_id", "More than one", "`p.player_id` or `b.player_id`"),
+    ("SELECT g.name FROM players p", 'missing FROM-clause entry for table "g"', "g.name", "g.name", "no `g`", "`JOIN`"),
+    ("SELECT players.username FROM players p", 'invalid reference to FROM-clause entry for table "players"', "players.username", "players.username", "a short name: `p`", "`p.username`"),
+    ("SELECT * FROM player", 'relation "player" does not exist', "player", "player", "no table `player`", "`players`?"),
+    ("SELECT country, username, count(*) FROM players GROUP BY country", 'column "players.username" must appear in the GROUP BY clause or be used in an aggregate function', "username", "username", "one row out of every pile", "`max(username)`"),
+    ("SELECT country FROM players WHERE count(*) > 2 GROUP BY country", "aggregate functions are not allowed in WHERE", "count(*)", "count(*)", "single rows", "`HAVING`"),
+    ("SELECT player_id FROM bets WHERE rank() OVER (ORDER BY stake) = 1", "window functions are not allowed in WHERE", "rank()", "rank()", "run after `WHERE`", "`WITH`"),
+    ("SELECT * FROM players WHERE username", "argument of WHERE must be type boolean, not type text", "username", "username", "yes or no", "`username = 'anna'`"),
+    ("SELECT * FROM bets WHERE stake", "argument of WHERE must be type boolean, not type numeric", "stake", "stake", "yes or no", "`stake > 0`"),
+    ("SELECT * FROM bets b WHERE b.status > 5", "operator does not exist: text > integer", "> 5", "b.status > 5", "`b.status` is a text", "`b.status::numeric`"),
+    ("SELECT * FROM bets b WHERE b.status = 5", "operator does not exist: text = integer", "= 5", "b.status = 5", "`b.status` is a text", "`'5'`"),
+    ("SELECT * FROM bets WHERE placed_at::date = 2026-12-01", "operator does not exist: date = integer", "= 2026", "2026-12-01", "2026 minus 12 minus 1", "`'2026-12-01'`"),
+    ("SELECT * FROM bets WHERE stake => 5", 'syntax error at or near "=>"', "=>", "=>", "no sign `=>`", "`>=`"),
+    ("SELECT * FROM bets WHERE stake =< 5", "operator does not exist: numeric =< integer", "=<", "=<", "no sign `=<`", "`<=`"),
+    ("SELECT * FROM bets WHERE status == 'won'", "operator does not exist: text == unknown", "==", "==", "a single `=`", "Delete one"),
+    ("SELECT * FROM bets b WHERE 1 < b.stake < 5", 'syntax error at or near "<"', "< 5", "1 < b.stake < 5", "only compare two values", "`1 < b.stake AND b.stake < 5`"),
+    ("SELECT * FROM bets WHERE (stake > 5) && (status = 'won')", "operator does not exist: boolean && boolean", "&&", "&&", "no sign `&&`", "`AND`"),
+    ("SELECT * FROM bets WHERE stake > 5 && status = 'won'", 'syntax error at or near "="', "= 'won'", "&&", "no sign `&&`", "`AND`"),
+    ("SELECT * FROM bets WHERE stake = 'abc'", 'invalid input syntax for type numeric: "abc"', "'abc'", "'abc'", "needs a number", "no letters"),
+    ("SELECT * FROM bets WHERE placed_at > '2026-02-30'", 'date/time field value out of range: "2026-02-30"', "'2026-02-30'", "'2026-02-30'", "doesn't have this day", "First the year"),
+    ("SELECT round(avg(stake)::double precision, 2) FROM bets", "function round(double precision, integer) does not exist", "round", "round(avg(stake)::double precision, 2)", "only works with exact numbers", "`round((…)::numeric, 2)`"),
+    ("SELECT ifnull(stake, 0) FROM bets", "function ifnull(numeric, integer) does not exist", "ifnull", "ifnull(stake, 0)", "from another database", "`coalesce(x, 0)`"),
+    ("SELECT * FROM bets WHERE status 'won'", 'type "status" does not exist', "status", "status 'won'", "the sign is missing", "`status = 'won'`"),
+    ("SELECT username FROM players UNION SELECT stake FROM bets", "UNION types text and numeric cannot be matched", "stake", "stake", "there's a text, and in the other one a number", "`x::text`"),
+    ("SELECT * FROM bets WHERE stake = (SELECT stake FROM bets)", "more than one row returned by a subquery used as an expression", None, "(SELECT stake FROM bets)", "more than one row", "`IN` instead of `=`"),
+    ("SELECT * FROM bets b JOIN players b ON true", 'table name "b" specified more than once', None, None, "the same name here: `b`", "short name"),
+    ("SELECT country, count(*) FROM players GROUP BY 5", "GROUP BY position 5 is not in select list", "5", "5", "counted from 1", "Count the columns"),
+    ("SELECT DISTINCT country FROM players ORDER BY username", "for SELECT DISTINCT, ORDER BY expressions must appear in select list", "username", "username", "After `DISTINCT`", "to the `SELECT`"),
+    ("SELECT * FROM bets WHERE stake > 5 AND", "syntax error at end of input", "", "AND", "stops after `AND`", "delete `AND`"),
+    ("SELECT * FROM players p JOIN bets b", "syntax error at end of input", "", "JOIN bets b", "no `ON`", "`JOIN bets b ON … = …`"),
+    ("SELECT * FROM players WHERE country = 'Malta", "unterminated quoted string at or near \"'Malta\"", "'Malta", "'Malta", "no quote at its end", "second `'`"),
+    ("SELECT * FROM order", 'syntax error at or near "order"', "order", "order", "a word of SQL itself", "`\"order\"`"),
+    ("SELECT `username` FROM players", 'syntax error at or near "`"', "`", "`username`", "from MySQL", "without them"),
+    ("SELECT [username] FROM players", 'syntax error at or near "["', "[", "[username]", "from SQL Server", "without them"),
+    ("SELECT TOP 5 username FROM players", 'syntax error at or near "5"', "5", "TOP 5", "from SQL Server", "`LIMIT 5`"),
+    ("SELECT * FROM bets WHERE stake BETWEEN 5", "syntax error at end of input", "", "BETWEEN 5", "two values", "`BETWEEN 5 AND …`"),
+    ("SELECT sum(stake FROM bets", 'syntax error at or near "FROM"', "FROM", "(", "nothing closes it", "before `FROM`"),
+    ("WITH a AS (SELECT 1 AS x), SELECT * FROM a", 'syntax error at or near "SELECT"', "SELECT *", ",", "no other block", "Delete the comma"),
+    ("WITH a AS (SELECT * FROM b), b AS (SELECT 1 AS x) SELECT * FROM a", 'relation "b" does not exist', "b)", "b", "not ready here yet", "stand before it"),
+    ("WITH a AS (SELECT * FROM a) SELECT * FROM a", 'relation "a" does not exist', "a)", "a", "reads from itself", "`WITH RECURSIVE a AS (…)`"),
+    ("CREATE TABLE x AS SELECT 1", "cannot execute CREATE TABLE AS in a read-only transaction", None, "CREATE", "only reads", "DBeaver"),
+    ("SELECT stake / (stake - stake) FROM bets", "division by zero", None, "stake / (stake - stake)", "divided by 0", "`nullif(x, 0)`"),
+]
+
+
+class Postgres(Exception):
+    """An error like psycopg makes it."""
+    def __init__(self, message: str, position: int | None, hint: str | None = None):
+        super().__init__(message)
+        self.diag = SimpleNamespace(message_primary=message, message_hint=hint, statement_position=None if position is None else str(position))
+
+
+def position(sql: str, at: str | None) -> int | None:
+    return None if at is None else sql.index(at) + 1 if at else len(sql) + 1
+
+
+def marked(why: dict) -> str | None:
+    """The text that the page marks, counted like in JavaScript."""
+    line = why["lines"][-1] if why["lines"] else None
+    return line and line["text"].encode("utf-16-le")[2 * line["from"]:2 * line["to"]].decode("utf-16-le")
+
+
+class SqlErrorsTest(unittest.TestCase):
+    def says(self, why: dict | None, mark: str | None, what: str, fix: str, sql: str) -> None:
+        self.assertIsNotNone(why, sql)
+        if mark is not None:
+            self.assertEqual(marked(why), mark, sql)
+        self.assertIn(what, why["what"], sql)
+        self.assertIn(fix, why["fix"], sql)
+
+    def test_what_duckdb_says(self):
+        with livecode.database("sample") as con:
+            for sql, mark, what, fix in QUERIES:
+                with self.subTest(sql):
+                    with self.assertRaises(NoAnswer) as said:
+                        livecode.query(con, sql)
+                    self.says(said.exception.why, mark, what, fix, sql)
+
+    def test_what_postgres_says(self):
+        for sql, message, at, mark, what, fix in MESSAGES:
+            with self.subTest(sql):
+                self.says(sqlerrors._explain(sql, Postgres(message, position(sql, at)), lambda: TABLES), mark, what, fix, sql)
+
+    def test_every_sentence_is_whole(self):
+        texts = []
+        with livecode.database("sample") as con:
+            for sql, *_ in QUERIES:
+                try:
+                    livecode.query(con, sql)
+                except NoAnswer as exc:
+                    texts += [exc.why["what"], exc.why["fix"]]
+        texts += [w[k] for sql, message, at, *_ in MESSAGES for w in [sqlerrors._explain(sql, Postgres(message, position(sql, at)), lambda: TABLES)] for k in ("what", "fix")]
+        for text in filter(None, texts):
+            self.assertRegex(text, r"^[A-Z`‘].*[.?]$")
+            self.assertEqual(text.count("`") % 2, 0, text)
+            self.assertNotIn("  ", text)
+
+    def test_the_same_query_without_the_mistake_can_be_read(self):
+        """A repair is only a promise if it works. These are the ones that the game writes out completely."""
+        case = sqlerrors.Case("", "", None, None)
+        for wrong, right in (("SELECT * FORM players", "SELECT * FROM players"), ("SELECT sum(stake FROM bets", "SELECT sum(stake) FROM bets"), ("SELECT * FROM bets WHERE stake 5", "SELECT * FROM bets WHERE stake = 5")):
+            self.assertIsNotNone(case.lost(wrong), wrong)
+            self.assertIsNone(case.lost(right), right)
+
+    def test_a_guess_that_does_not_help_is_not_shown(self):
+        sql = "SELECT * FROM bets ( ( stake [ + ] won"
+        why = sqlerrors._explain(sql, Postgres('syntax error at or near "stake"', sql.index("stake") + 1), lambda: TABLES)
+        self.assertIn("directly before it", why["what"])
+        self.assertEqual((why["fix"], marked(why)), ("", "stake"))
+
+    def test_broken_solutions_never_break_the_explanation(self):
+        """One small change in a good query, many times: no crash, and the place is always inside of the query."""
+        rnd = random.Random(7)
+        problems = [p for p in livecode.PROBLEM.values() if p["kind"] == "sql"]
+        explained = failed = 0
+        for p in rnd.sample(problems, 12):
+            with livecode.database(p["company"]) as con:
+                for _ in range(5):
+                    t = rnd.choice(sqlerrors.tokens(p["solution"]))
+                    sql = p["solution"][:t.a] + rnd.choice(["", f"{t.text} {t.text}", f"{t.text},", f"){t.text}", f"({t.text}"]) + p["solution"][t.b:]
+                    with mock.patch.object(livecode, "explain", sqlerrors._explain):        # an error in it would come out here
+                        try:
+                            livecode.query(con, sql)
+                            continue
+                        except NoAnswer as exc:
+                            why = exc.why
+                    failed += 1
+                    for line in why["lines"] if why else []:
+                        row = sql.split("\n")[line["n"] - 1]
+                        self.assertIn(line["text"].strip("…"), row, sql)
+                        self.assertTrue("to" not in line or 0 <= line["from"] < line["to"], sql)
+                    explained += bool(why and "gets lost" not in why["what"] and why["what"])
+        self.assertGreater(failed, 30)
+        self.assertGreater(explained / failed, 0.6)
+
+
+class PlaceTest(unittest.TestCase):
+    def test_the_line_and_the_one_before(self):
+        sql = "SELECT username\nFROM players\nWHERE country = Malta\nLIMIT 5"
+        why = sqlerrors._explain(sql, Postgres('column "malta" does not exist', sql.index("Malta") + 1), lambda: TABLES)
+        self.assertEqual(why["lines"], [{"n": 2, "text": "FROM players"}, {"n": 3, "text": "WHERE country = Malta", "from": 16, "to": 21}])
+
+    def test_letters_that_need_more_room(self):
+        sql = "SELECT '🎲🎲 é', usernme FROM players"
+        for error in (Postgres('column "usernme" does not exist', sql.index("usernme") + 1), None):
+            with self.subTest(postgres=bool(error)), livecode.database("sample") as con:
+                if not error:
+                    with self.assertRaises(NoAnswer) as said:
+                        livecode.query(con, sql)
+                why = sqlerrors._explain(sql, error or str(said.exception), lambda: TABLES)
+                self.assertEqual(marked(why), "usernme")
+                self.assertEqual(why["lines"][0]["from"], sql.index("usernme") + 2)        # JavaScript counts each dice as two
+
+    def test_a_long_line_is_cut_around_the_place(self):
+        sql = "SELECT " + ", ".join(f"stake AS stake_{i}" for i in range(40)) + ", usernme, " + ", ".join(f"payout AS payout_{i}" for i in range(40)) + " FROM bets"
+        with livecode.database("sample") as con, self.assertRaises(NoAnswer) as said:
+            livecode.query(con, sql)
+        why = said.exception.why
+        self.assertEqual(marked(why), "usernme")
+        self.assertLess(len(why["lines"][0]["text"]), 155)
+        self.assertRegex(why["lines"][0]["text"], "^….*…$")
+
+    def test_nothing_to_say(self):
+        for error in (Postgres("canceling statement due to statement timeout", None), "The disk is full", ValueError("no rows"), ""):
+            self.assertIsNone(sqlerrors.explain("SELECT 1", error, lambda: TABLES))
+        self.assertIsNone(sqlerrors.explain("-- only a comment", "Parser Error: syntax error at end of input"))
+
+    def test_an_unknown_error_has_at_least_its_place(self):
+        why = sqlerrors.explain("SELECT stake FROM bets", Postgres("the moon is too bright", 8), lambda: TABLES)
+        self.assertEqual((why["what"], why["fix"], marked(why)), ("", "", "stake"))
+
+    def test_a_broken_explanation_hides_nothing(self):
+        with mock.patch.object(sqlerrors.Case, "syntax", side_effect=IndexError), livecode.database("sample") as con, self.assertRaises(NoAnswer) as said:
+            livecode.query(con, "SELECT * FORM players")
+        self.assertIsNone(said.exception.why)
+        self.assertIn("syntax error at or near", str(said.exception))
+
+    def test_the_names_of_the_database(self):
+        def broken():
+            raise RuntimeError("the connection is gone")
+        sql = "SELECT usernme FROM players"
+        why = sqlerrors.explain(sql, Postgres('column "usernme" does not exist', 8), broken)
+        self.assertEqual(why["what"], "There's no column `usernme` in the tables of this query.")
+        hint = 'Perhaps you meant to reference the column "players.username".'
+        why = sqlerrors.explain(sql, Postgres('column "usernme" does not exist', 8, hint), broken)
+        self.assertEqual(why["fix"], "Do you mean `username`?")
+        why = sqlerrors.explain("SELECT Country FROM players", Postgres('column "country" does not exist', 8), lambda: {"players": ["Country"]})
+        self.assertEqual(why["fix"], 'Write it in double quotes: `"Country"`.')
+        asked = mock.Mock(return_value=TABLES)
+        sqlerrors.explain("SELECT 1 / 0", Postgres("division by zero", None), asked)
+        asked.assert_not_called()          # only when a sentence needs them
+
+
+class OnThePagesTest(unittest.TestCase):
+    WRONG = "SELECT player_id\nFROM bets\nWHERE status = won"
+
+    def setUp(self):
+        helpers.fresh_root("sql", "data")
+
+    def test_the_practice_explains_and_the_technical_screen_does_not(self):
+        pid = next(p["id"] for p in livecode.PROBLEM.values() if p["kind"] == "sql" and p["id"] in live.PROBLEM)
+        out = live.run(pid, "SELECT * FORM xyz")
+        self.assertIn("no word `FORM`", out["why"]["what"])
+        self.assertIn("syntax error", out["error"])
+        with mock.patch.object(live, "_screen", return_value={"problems": [pid]}):
+            self.assertEqual(set(live.run(pid, "SELECT * FORM xyz")), {"error"})
+        json.dumps(out)
+
+    def test_the_report_and_the_film(self):
+        pid = next(p["id"] for p in livecode.PROBLEM.values() if p["kind"] == "sql")
+        rep = livecode.grade(pid, "SELECT * FORM xyz").to_dict()
+        self.assertIn("no word `FORM`", rep["checks"][0]["why"]["what"])
+        self.assertIn("syntax error", rep["checks"][0]["detail"])
+        self.assertNotIn("why", livecode.grade(pid, "SELECT 1 AS x").to_dict()["checks"][0])
+        self.assertIn("`'won'`", watchsql.watch(self.WRONG, "sample")["why"]["fix"])
+        self.assertEqual(set(watchsql.watch("", "sample")), {"error"})
+
+    def test_the_lines_are_those_of_the_file(self):
+        mission = next(m for m in game.MISSIONS.values() if m.get("sql", {}).get("watch"))
+        (ROOT / mission["sql"]["file"]).write_text("\ufeff\n\n" + self.WRONG + "\n", encoding="utf-8")
+        with mock.patch.object(game, "_require_open"):
+            out = game.watch_file(mission["id"])
+        self.assertEqual([line["n"] for line in out["why"]["lines"]], [4, 5])
+        with livecode.database("sample") as con:
+            with mock.patch.object(sqlgrade, "_reference", return_value=([], [])), mock.patch.object(sqlgrade, "connect", return_value=con):
+                with mock.patch.object(sqlgrade, "_run", sqlgrade._run_duck):
+                    rep = sqlgrade.grade(mission["sql"]["file"], "", ["x"])
+        self.assertEqual([line["n"] for line in rep.items[-1]["why"]["lines"]], [4, 5])
+        self.assertEqual(marked(rep.items[-1]["why"]), "won")
+
+    def test_the_warehouse_has_schemas(self):
+        import duckdb
+        with duckdb.connect(str(sqlgrade.WAREHOUSE)) as con:
+            con.execute("CREATE SCHEMA raw; CREATE TABLE raw.bets (bet_id INTEGER, stake NUMERIC, status TEXT); CREATE TABLE raw.players (player_id INTEGER, username TEXT)")
+        for sql, what, fix in (
+                ("SELECT stak FROM raw.bets", "no column `stak`", "`stake`?"),
+                ("SELECT b.username FROM raw.bets b", "`b` is the table `raw.bets`", "`raw.players` has one"),
+                ("SELECT * FROM bets -- raw.", "no table `bets`", "Write `raw.bets`"),
+                ("SELECT * FROM raw.bet", "no table", "`raw.bets`?"),
+                ("SELECT username FROM raw.bets", "a column of `raw.players`", "`FROM raw.players`")):
+            with self.subTest(sql), mock.patch.object(sqlgrade, "_reference", return_value=([], [])):
+                (ROOT / "sql" / "x.sql").write_text(sql, encoding="utf-8")
+                item = sqlgrade.grade_warehouse("sql/x.sql", "", ["x"]).items[-1]
+                self.assertEqual(item["label"], "Your query runs in the warehouse")
+                self.assertIn(what, item["why"]["what"])
+                self.assertIn(fix, item["why"]["fix"])
+
+    def test_the_lake_and_the_incident(self):
+        (ROOT / "data" / "x.csv").write_text("bet_id,stake\n1,5\n", encoding="utf-8")
+        for sql, fix in (("SELECT stak FROM read_csv('data/x.csv') -- .parquet", "`stake`?"), ("SELECT b.stak FROM read_csv('data/x.csv') b -- .parquet", "`b.stake`?"), ("SELECT * FROM read_csv('data/x.csv') WHERE stake = 5 AND -- .parquet", "delete `AND`")):
+            with self.subTest(sql), mock.patch.object(sqlgrade, "_reference", return_value=([], [])):
+                (ROOT / "sql" / "x.sql").write_text(sql, encoding="utf-8")
+                self.assertIn(fix, sqlgrade.grade_lake("sql/x.sql", "", ["x"]).items[-1]["why"]["fix"])
+        (ROOT / "sql" / "8.B_brazil_days.sql").write_text(self.WRONG, encoding="utf-8")
+        with mock.patch.object(level8, "_wh", return_value=livecode.database("sample")), mock.patch.object(level8, "_fact", return_value="x"), mock.patch.object(level8, "_brazil", return_value=(1, 1)):
+            self.assertIn("`'won'`", level8.incident_prove({}).items[-1]["why"]["fix"])
+
+
+@unittest.skipUnless(os.environ.get("DATASHIFT_DOCKER"), "needs Docker: set DATASHIFT_DOCKER=1 to run it")
+class RealPostgresTest(unittest.TestCase):
+    """The messages above are really those of PostgreSQL 16, at the same places."""
+
+    @classmethod
+    def setUpClass(cls):
+        helpers.fresh_root("sql")
+        helpers.start_postgres(cls)
+        import psycopg
+        with psycopg.connect(**base.conn_params(), autocommit=True) as conn:
+            for table, columns in SAMPLE["tables"].items():
+                conn.execute(f"CREATE TABLE {table} ({', '.join(columns)})")
+            conn.execute(SAMPLE["data"])
+
+    def test_the_messages(self):
+        import psycopg
+        for sql, message, at, mark, what, fix in MESSAGES:
+            with self.subTest(sql), base.connect() as conn:
+                with self.assertRaises(psycopg.Error) as said:
+                    conn.execute(sql).fetchall()
+                diag = said.exception.diag
+                self.assertEqual((diag.message_primary, diag.statement_position), (message, None if at is None else str(position(sql, at))))
+                why = sqlerrors._explain(sql, said.exception, sqlerrors.tables_of(conn))
+                self.assertIn(what, why["what"])
+                self.assertIn(fix, why["fix"])
+
+    def test_the_queries_of_duckdb(self):
+        """Postgres says it in other words, but the reason stays the same."""
+        import psycopg
+        for sql, mark, what, fix in QUERIES:
+            with self.subTest(sql), base.connect() as conn:
+                with self.assertRaises(psycopg.Error) as said:
+                    conn.execute(sql).fetchall()
+                self.assertIn(marked(sqlerrors._explain(sql, said.exception, sqlerrors.tables_of(conn))) or "", sql)
+                why = sqlerrors._explain(sql, said.exception, sqlerrors.tables_of(conn))
+                self.assertIsNotNone(why, said.exception)
+                self.assertIn(what, why["what"], said.exception)
+
+
+if __name__ == "__main__":
+    unittest.main()

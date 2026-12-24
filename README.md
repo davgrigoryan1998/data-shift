@@ -62,6 +62,15 @@ A finished query only shows you its result, not what happened on the way. **Watc
 - In four tasks of Level 1, it also plays **your own file**, on a few small example tables. It never touches your database.
 - The first Python tasks have the same button: there, you see line by line what Python remembers.
 
+## When a query fails
+
+`syntax error at or near "WHERE"` is true, but it doesn't help much when you're new. So the game marks the exact place in your query, and says in plain words what's wrong and how to fix it, with the names of your own tables and columns.
+
+- It knows the typical mistakes: one comma too many, a `JOIN` without its `ON`, `"Malta"` instead of `'Malta'`, a column that isn't in the `GROUP BY`, a sum in `WHERE`, clauses in the wrong order, functions from MySQL or SQL Server, and many more.
+- A syntax error can have many reasons, so the game tries out its guesses: it repairs a copy of your query and checks that the database can read more of it now. If no guess helps, it only shows you the place.
+- What the database says itself always stands below. At work, that's often all you get, so read it every time.
+- You see it in the checks of your SQL files, in the interview practice, in "Show what you know" and under "Watch it run", but not during a technical screen. For errors in DBeaver, paste the message on the **Help** page.
+
 ## Daily review
 
 Every finished task unlocks a few **review cards**: short new questions about its ideas. The game uses spaced repetition: a card you know comes back after 3, 7, 14 and 30 days, and a card you miss comes back tomorrow. Up to 10 cards a day, about five minutes.

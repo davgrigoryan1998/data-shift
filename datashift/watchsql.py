@@ -35,6 +35,7 @@ STEPS = 40
 TESTS = 4            # conditions with a column of their own
 WIDE = 6             # with more columns than this, the ones that the query doesn't use stay out of the picture
 ROUNDS = 6           # of a recursion
+SECONDS = 20         # a film takes much less than a second, but not when the computer is busy with something else
 
 WORD = re.compile(r"""--[^\n]*|/\*.*?\*/|'(?:''|[^'])*'|"(?:""|[^"])*"|[A-Za-z_]\w*|[(),;]""", re.S)
 BEFORE_JOIN = {"NATURAL", "LEFT", "RIGHT", "FULL", "INNER", "OUTER", "CROSS", "SEMI", "ANTI", "ASOF", "POSITIONAL"}
@@ -252,6 +253,8 @@ class Film:
 
     # ------------------------------------------------------------ talking to DuckDB
     def rows(self, sql: str) -> tuple[list[str], list[tuple]]:
+        if self.over.is_set():        # the time can also run out between two queries
+            raise NoSteps("no time left")
         res = self.con.execute(sql)
         names, rows = [d[0] for d in res.description], res.fetchmany(MOST + 1)
         if len(rows) > MOST:
@@ -971,22 +974,24 @@ def watch(sql: str, company: str) -> dict:
     try:
         return {**film(sql, company), "note": NOTE if company == "sample" else ""}
     except NoAnswer as exc:
-        return {"error": str(exc)}
+        return exc.to_dict()
 
 
 def film(sql: str, company: str) -> dict:
     """The steps of a query on the small tables of a company. Raises NoAnswer, with a message for the player."""
+    import duckdb
     with livecode.database(company, calm=True) as con:
         livecode.query(con, sql)            # a query that doesn't run gets its message there
         over = threading.Event()
-        timer = threading.Timer(livecode.SECONDS, lambda: (over.set(), con.interrupt()))
+        timer = threading.Timer(SECONDS, lambda: (over.set(), con.interrupt()))
         timer.start()
         try:
             f = Film(con, sql, over)
             if len(json.loads(con.execute("SELECT json_serialize_sql(?::VARCHAR)", [sql]).fetchone()[0]).get("statements", [])) != 1:
                 raise NoAnswer("I can only show one query at a time, and it must be a `SELECT`. Put the others away for a moment.")
             return f.play(f.rows(sql)[1])
-        except (f.errors, NoSteps, RuntimeError) as exc:
-            raise NoAnswer("This query makes too many rows or steps for a film. Run it instead." if over.is_set() or isinstance(exc, NoSteps) else "The film of this query doesn't work. Run it instead.") from exc
+        except (duckdb.Error, NoSteps, RuntimeError) as exc:
+            raise NoAnswer("This film took too long. Is your computer busy with something else? Try it again, or run the query instead." if over.is_set() else
+                           "This query makes too many rows or steps for a film. Run it instead." if isinstance(exc, NoSteps) else "The film of this query doesn't work. Run it instead.") from exc
         finally:
             timer.cancel()

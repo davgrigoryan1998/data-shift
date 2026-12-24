@@ -1,8 +1,13 @@
 """Watch it run, for SQL: the film shows what really happens to the rows. Every step is compared with a query of its own."""
 import itertools
 import json
+import threading
 import unittest
 from collections import Counter
+from types import SimpleNamespace
+from unittest import mock
+
+import duckdb
 
 from tests import helpers
 from tests.test_server import HOST, request
@@ -159,6 +164,13 @@ class WhatItSaysTest(FilmCase):
         self.assertIn("the `LEFT JOIN` keeps it, with `NULL` in the columns of `bets`", left["say"])
         self.assertEqual([c["name"] for c in inner["view"]["cols"] if c["key"]], ["player_id", "player_id"])
         self.assertEqual({c["table"] for c in inner["view"]["cols"]}, {"players p", "bets b"})
+        full = one(lone.format("FULL") + " AND b.stake > 20", "FULL JOIN")
+        self.assertEqual(rows(full), {"": 8, "solo": 14})
+        self.assertIn("3 rows find nobody, but the `FULL JOIN` keeps them", full["say"])
+        self.assertIn("11 rows of `bets` have no partner on the left, and the `FULL JOIN` keeps them, too", full["say"])
+        for tables, says in (("players p, games g, bets b", [1]), ("players p CROSS JOIN games g, bets b", [2]), ("players p CROSS JOIN games g", [])):       # only once, and only for a comma
+            steps = film("SELECT p.username, g.name FROM " + tables)["steps"]
+            self.assertEqual([i for i, s in enumerate(steps) if "A comma in `FROM` does that" in s["say"]], says, tables)
         self.assertIn("8 × 8 = 64 rows", one("SELECT p.username FROM players p, games g", "FROM", 1)["say"])
 
     def test_the_bug_in_the_old_revenue_query(self):
@@ -268,6 +280,22 @@ class WhatItSaysTest(FilmCase):
 
 
 class LimitsTest(FilmCase):
+    def test_the_last_picture_is_the_real_result(self):
+        """If the film and the query don't agree, there's no film. Only when luck decides about the rows, another run may give others."""
+        def plays(sql: str, rows: list[tuple]) -> bool:
+            with livecode.database("sample", calm=True) as con:
+                try:
+                    return bool(watchsql.Film(con, sql).play(rows))
+                except watchsql.NoSteps:
+                    return False
+        for sql, luck in (("SELECT name FROM games ORDER BY name LIMIT 2", False), ("SELECT name FROM games", False), ("SELECT name FROM games LIMIT 2", True)):
+            with self.subTest(sql):
+                with livecode.database("sample", calm=True) as con:
+                    right = livecode.query(con, sql)[1]
+                self.assertTrue(plays(sql, right))
+                self.assertEqual(plays(sql, [("another game",)] * len(right)), luck)
+                self.assertFalse(plays(sql, right[1:]))
+
     def test_a_part_that_is_too_unusual_only_shows_its_result(self):
         for sql in ("SELECT DISTINCT ON (player_id) player_id, stake FROM bets ORDER BY player_id, stake DESC", "SELECT country, count(*) FROM players GROUP BY ROLLUP (country)",
                     "SELECT * FROM (VALUES (1, 'x'), (2, 'y')) AS v(a, b)"):
@@ -286,6 +314,16 @@ class LimitsTest(FilmCase):
                     film(sql)
                 self.assertIn(text, str(caught.exception))
         self.assertIn("error", watchsql.watch("SELECT nope", "sample"))
+
+    def test_a_busy_computer_is_not_the_fault_of_the_query(self):
+        class Late(threading.Event):
+            def is_set(self):
+                return True
+        late = SimpleNamespace(Event=Late, Timer=threading.Timer)
+        with mock.patch.object(watchsql, "threading", late):         # no time left between two queries
+            self.assertIn("took too long", watchsql.watch("SELECT * FROM bets", "sample")["error"])
+        with mock.patch.object(watchsql, "threading", late), mock.patch.object(watchsql.Film, "__init__", side_effect=duckdb.InterruptException("Interrupted!")):
+            self.assertIn("took too long", watchsql.watch("SELECT * FROM bets", "sample")["error"])      # or in the middle of the first one
 
     def test_big_tables_send_the_rows_that_stay(self):
         v = one("SELECT p.username FROM players p, bets b WHERE p.player_id = b.player_id", "WHERE")["view"]

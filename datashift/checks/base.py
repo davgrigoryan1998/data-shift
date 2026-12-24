@@ -28,8 +28,12 @@ class Report:
         self.items.append({"label": label, "ok": bool(ok), "detail": detail})
         return bool(ok)
 
-    def fail(self, label: str, detail: str = "") -> bool:
-        return self.check(label, False, detail)
+    def fail(self, label: str, detail: str = "", why: dict | None = None) -> bool:
+        """`why` is the explanation of a database error, from sqlerrors.py. `detail` is then the original message."""
+        self.check(label, False, detail)
+        if why:
+            self.items[-1]["why"] = why
+        return False
 
     @property
     def passed(self) -> bool:

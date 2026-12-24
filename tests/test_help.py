@@ -11,6 +11,30 @@ from datashift.content import MISSIONS
 
 # What the program printed -> the start of the entry's title (without the backticks) that must come up.
 REAL_ERRORS = {
+    "SQL Error [42803]: ERROR: column \"p.username\" must appear in the GROUP BY clause or be used in an aggregate function\n  Position: 18":
+        "column … must appear in the GROUP BY",
+    "SQL Error [42803]: ERROR: aggregate functions are not allowed in WHERE\n  Position: 36":
+        "aggregate functions are not allowed",
+    "SQL Error [42P20]: ERROR: window functions are not allowed in WHERE\n  Position: 40":
+        "aggregate functions are not allowed",
+    "SQL Error [42702]: ERROR: column reference \"player_id\" is ambiguous\n  Position: 8":
+        "column reference \"player_id\" is ambiguous",
+    "SQL Error [42P01]: ERROR: missing FROM-clause entry for table \"g\"\n  Position: 8":
+        "missing FROM-clause entry",
+    "SQL Error [42601]: ERROR: syntax error at or near \"FROM\"\n  Position: 27":
+        "syntax error at or near … in DBeaver",
+    "SQL Error [42883]: ERROR: operator does not exist: text > integer\n  Hint: No operator matches the given name and argument types. You might need to add explicit type casts.\n  Position: 33":
+        "operator does not exist",
+    "SQL Error [22P02]: ERROR: invalid input syntax for type numeric: \"abc\"\n  Position: 34":
+        "invalid input syntax",
+    "SQL Error [22008]: ERROR: date/time field value out of range: \"2026-13-45\"\n  Position: 38":
+        "invalid input syntax",
+    "SQL Error [42883]: ERROR: function round(double precision, integer) does not exist\n  Hint: No function matches the given name and argument types. You might need to add explicit type casts.\n  Position: 8":
+        "function round(double precision",
+    "SQL Error [22012]: ERROR: division by zero":
+        "division by zero",
+    "SQL Error [42703]: ERROR: column \"double_stake\" does not exist\n  Position: 60":
+        "SQL says column \"Malta\" does not exist",
     "DISM failed. No operation was performed.\nFailed to enable Windows component 'VirtualMachinePlatform' (exit code 3247440897)\nError code: Wsl/WSL_E_INSTALL_COMPONENT_FAILED":
         "wsl --install fails",
     "WSL2 is unable to start since virtualization is not enabled on this machine.\nPlease ensure the \"Virtual Machine Platform\" optional component is enabled and virtualization is turned on in your computer's firmware settings.\nEnable \"Virtual Machine Platform\" by running: wsl.exe --install --no-distribution":
