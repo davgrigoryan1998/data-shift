@@ -70,6 +70,20 @@
   const banner = (l, ...text) => roomTop(l.id, text);
   const pageHead = (place, title, lede, note) => roomTop(place,
     [h("h1", null, title), h("p", null, lede), note ? h("div", { class: "chips" }, chip(null, note)) : null]);
+  // A button that asks before it does something you can't take back.
+  function sureBtn(icon, text, sure, onclick) {
+    const show = (asks) => { b.classList.toggle("danger", asks); b.classList.toggle("ghost", !asks); b.replaceChildren(ICON(icon), asks ? sure : text); };
+    let asked = 0;
+    const b = h("button", { class: "btn ghost", type: "button", onclick: () => {
+      if (asked) { clearTimeout(asked); return onclick(); }
+      show(true);
+      asked = setTimeout(() => { asked = 0; show(false); }, 5000);
+    } }, ICON(icon), text);
+    return b;
+  }
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); toast("Copied."); } catch (e) { toast("The browser didn't let the game copy that.", "bad"); }
+  }
   const centerCard = (...kids) => h("section", { class: "card center-card" }, kids);
   // Your portrait, in a ring that closes as you come closer to the next job title.
   function ring(pct, from) {
@@ -1283,11 +1297,12 @@
   }
 
   // ------------------------------------------------------------ interview practice: the pages are in live.js
-  const live = LIVE({
-    $, h, md, mdInline, api, chip, tile, medal, face, mark, pageHead, centerCard, nudgeEl, explainEl, reportEl, promoEl, toast, confetti, plural, fmtDate, render,
+  const kit = {
+    $, h, md, mdInline, api, chip, tile, medal, face, mark, pageHead, centerCard, nudgeEl, explainEl, reportEl, promoEl, toast, confetti, plural, fmtDate, render, sureBtn, copyText,
     reload: refresh, game: () => G,
     badgeEl: (a) => h("p", { class: "lc-badge" }, ICON(MEDALS[a.id] || "trophy"), h("span", null, "Badge: ", h("strong", null, a.name), " · " + a.desc)),
-  });
+  };
+  const live = LIVE(kit), ads = JOBS(kit);
 
   // ------------------------------------------------------------ help: setup doctor + frequent problems
   const doc = { busy: false, result: null };
@@ -1425,7 +1440,7 @@
   const MEDALS = { "first-task": "flag", onboarded: "building", flawless: "star", "never-give-up": "mountain", bookworm: "book", fanout: "branch", windows: "table",
     incident: "siren", trusted: "shield", "self-made": "wrench", "lake-builder": "waves", "feed-cleaner": "sparkle", "safe-rerun": "refresh", "first-warehouse": "box",
     guardian: "bug", cohorts: "users", "cost-cutter": "scissors", star: "nodes", contract: "file", autopilot: "clock", pager: "bell", launch: "rocket", "no-guide": "map", owner: "box", unmasked: "search", released: "rocket", locksmith: "key", "fair-share": "users", "good-manners": "chat", "exactly-once": "waves", graduate: "trophy",
-    "streak-3": "flame", "streak-7": "flame", "sharp-memory": "bulb", "beat-the-clock": "clock", offer: "briefcase", architect: "nodes", storyteller: "chat" };
+    "streak-3": "flame", "streak-7": "flame", "sharp-memory": "bulb", "beat-the-clock": "clock", offer: "briefcase", architect: "nodes", storyteller: "chat", scout: "eye", "out-there": "target" };
 
   // A web of the skills. Each axis fills as you earn XP in that skill.
   function skillRadar(skills, max) {
@@ -1461,6 +1476,7 @@
         h("ol", { class: "ladder" }, p.ranks.map((r, i) => h("li", { class: p.rank.name === r.name ? "current" : p.xp >= r.xp ? "reached" : "", style: "--i:" + i, "aria-current": p.rank.name === r.name ? "step" : null },
           p.rank.name === r.name ? h("span", { class: "here face", "aria-hidden": "true", html: ART.face("you") }) : null,
           h("span", { class: "rung" }, r.name, h("small", null, num(r.xp) + " XP")), h("span", { class: "stair", "aria-hidden": "true" }))))),
+      ads.careerEl(),
       h("div", { class: "two" },
         h("section", { class: "card" }, h("h2", { class: "card-title" }, "Your portfolio"),
           h("p", { class: "muted" }, "The game writes ", h("code", null, "PORTFOLIO.md"), " in your project folder: what you built, with links to your own code. Commit it with your work, and anyone who opens your GitHub repo can see it."),
@@ -1493,14 +1509,14 @@
         h("ul", { class: "badges" }, p.achievements.map((a) => h("li", { class: a.on ? "on" : "" },
           medal(a.on ? MEDALS[a.id] || "trophy" : "lock", a.on ? "" : "off"), h("strong", null, a.name), h("span", { class: "small" }, a.desc), a.on ? null : h("span", { class: "sr" }, " (not yet)"))))),
       h("section", { class: "card" }, h("h2", { class: "card-title" }, "Start again"),
-        h("p", { class: "muted" }, "Takes the game back to day one. Your progress is backed up first, so you can bring it back here. Your code and your database stay as they are."),
+        h("p", { class: "muted" }, "Takes the game back to day one. Your progress is backed up first, so you can bring it back here. Your code, your database, your own stories and your job ads stay as they are."),
         G.backup ? h("p", { style: "margin: 10px 0" }, "Newest backup: " + tasksText(G.backup.tasks) + ", " + G.backup.xp + " XP, saved " + fmtDateTime(G.backup.at) + ".") : null,
         h("div", { class: "row-actions" },
           G.backup ? h("button", { class: "btn" + (p.missions_done ? "" : " primary"), type: "button", onclick: async () => {
             if (!confirm("Bring back " + tasksText(G.backup.tasks) + " from " + fmtDateTime(G.backup.at) + "? The progress you have now will be backed up in its place.")) return;
             try {
               const r = await api("/api/restore", {});
-              live.forget();
+              live.forget(); ads.forget();
               rv.last = null;
               await refresh();
               toast("Your progress is back: " + tasksText(r.tasks) + " done.", "good");
@@ -1510,7 +1526,7 @@
             if (!confirm("Start again from day one? Your progress is backed up first, so you can bring it back on this page.")) return;
             try {
               await api("/api/reset", {});
-              live.forget();
+              live.forget(); ads.forget();
               Object.keys(localStorage).filter((k) => /^pl-(seen|steps)-/.test(k)).forEach((k) => localStorage.removeItem(k));
               rv.last = null;
               location.hash = "#/roadmap";
@@ -1545,7 +1561,7 @@
     else if (r.view === "oncall") v = viewOncall();
     else if (r.view === "interview") v = r.arg === "talk" ? viewTalk() : live.view(r.arg);
     else if (r.view === "help") v = viewHelp();
-    else if (r.view === "career") v = viewCareer();
+    else if (r.view === "career") v = /^ads\b/.test(r.arg) ? ads.view(r.arg.slice(4)) : viewCareer();
     else v = viewRoadmap();
     if (location.hash !== renderedRoute) { v.classList.add("enter"); renderedRoute = location.hash; }
     const hadFocus = document.activeElement && document.activeElement.getAttribute("data-autofocus");

@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import game, live, rounds
+from . import game, jobs, live, rounds
 from .paths import WEB
 
 app = FastAPI(title="Data Shift", docs_url=None, redoc_url=None)
@@ -87,6 +87,24 @@ class SaidIn(BaseModel):
     seconds: int = 0
     ticks: list[bool] = []
     picks: list[int] = []
+
+
+class AdIn(BaseModel):
+    text: str = ""
+    example: bool = False
+
+
+class AdChangeIn(BaseModel):
+    title: str | None = None
+    company: str | None = None
+    url: str | None = None
+    status: str | None = None
+
+
+class YouIn(BaseModel):
+    years: int | None = None
+    skill: str | None = None
+    on: bool = True
 
 
 LOCAL_NAMES = {"localhost", "127.0.0.1", "::1"}
@@ -315,6 +333,37 @@ def experience_round_answer(body: SaidIn):
 @app.post("/api/experience/round/stop")
 def experience_round_stop():
     return _call(rounds.round_stop)
+
+
+# Real job ads. They're read here, on this computer, and stay in the save file.
+@app.get("/api/ads")
+def ads():
+    return jobs.overview()
+
+
+@app.post("/api/ads")
+def ads_add(body: AdIn):
+    return _call(jobs.add, body.text, body.example)
+
+
+@app.post("/api/ads/you")
+def ads_you(body: YouIn):
+    return _call(jobs.you, body.years, body.skill, body.on)
+
+
+@app.get("/api/ads/{n}")
+def ads_view(n: int):
+    return _call(jobs.view, n)
+
+
+@app.post("/api/ads/{n}")
+def ads_change(n: int, body: AdChangeIn):
+    return _call(jobs.change, n, body.title, body.company, body.url, body.status)
+
+
+@app.post("/api/ads/{n}/delete")
+def ads_delete(n: int):
+    return _call(jobs.delete, n)
 
 
 @app.post("/api/portfolio")

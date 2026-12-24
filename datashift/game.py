@@ -66,10 +66,15 @@ def _new_live() -> dict:
             "design": {"current": None, "done": {}}, "talk": {"background": None, "stories": {}, "current": None, "rounds": [], "heard": {}}}
 
 
+def _new_jobs() -> dict:
+    """Real job ads (jobs.py). "read" and "applied" keep counting when an ad is deleted."""
+    return {"ads": [], "next": 1, "years": None, "known": [], "read": 0, "applied": 0}
+
+
 def _new_save() -> dict:
     return {"version": 1, "coffee": START_COFFEE, "completed": {}, "hints": {}, "fails": {},
             "quiz": {}, "puzzle": {}, "boss": {}, "clarify": {}, "questions": {}, "titles": [], "review": _new_review(),
-            "oncall": _new_oncall(), "interview": _new_interview(), "live": _new_live()}
+            "oncall": _new_oncall(), "interview": _new_interview(), "live": _new_live(), "jobs": _new_jobs()}
 
 
 def _read_save(path) -> dict:
@@ -80,7 +85,21 @@ def _read_save(path) -> dict:
     s["oncall"] = {**_new_oncall(), **s.get("oncall", {})}
     s["interview"] = {**_new_interview(), **s.get("interview", {})}
     s["live"] = {**_new_live(), **s.get("live", {})}
+    s["jobs"] = {**_new_jobs(), **s.get("jobs", {})}
     return s
+
+
+def _keep_own_things(s: dict, new: dict) -> dict:
+    """What the player wrote or collected themselves isn't progress in the game: their stories and their job ads.
+    They go with them into a new game, and into an old one that they bring back."""
+    mine, there = s["live"]["talk"], new["live"]["talk"]
+    there["background"] = mine["background"] or there["background"]
+    for iid, x in mine["stories"].items():
+        if x.get("texts"):
+            there["stories"][iid] = {"texts": x["texts"], "ready": x["ready"], "paid": bool(there["stories"].get(iid, {}).get("paid"))}
+    if s["jobs"] != _new_jobs():
+        new["jobs"] = s["jobs"]
+    return new
 
 
 def load() -> dict:
@@ -106,7 +125,7 @@ def _backups() -> list:
 
 def _back_up(s: dict) -> None:
     """Keep a copy of this progress, unless there's nothing in it yet."""
-    if s == _new_save():
+    if {**s, "live": _new_live(), "jobs": _new_jobs()} == _new_save() and _keep_own_things(s, _new_save()) == s:
         return
     BACKUP_DIR.mkdir(parents=True, exist_ok=True)
     path = BACKUP_DIR / f"save-{dt.datetime.now():%Y%m%d-%H%M%S-%f}.json"
@@ -116,11 +135,12 @@ def _back_up(s: dict) -> None:
 def reset() -> dict:
     """Start again from zero. The old progress is backed up first: if that fails, nothing is reset."""
     with LOCK:
+        s = load()
         try:
-            _back_up(load())
+            _back_up(s)
         except OSError as exc:
             raise GameError(f"Your progress couldn't be backed up, so nothing was reset: {exc}") from exc
-        save(_new_save())
+        save(_keep_own_things(s, _new_save()))
         return {"ok": True, "backup": _backup_info()}
 
 
@@ -132,8 +152,9 @@ def restore() -> dict:
             raise GameError("There's no backup to bring back.")
         try:
             old = _read_save(found[-1])
-            _back_up(load())
-            save(old)
+            now = load()
+            _back_up(now)
+            save(_keep_own_things(now, old))
             found[-1].unlink()
         except (OSError, ValueError) as exc:
             raise GameError(f"The backup couldn't be brought back: {exc}") from exc
@@ -298,6 +319,10 @@ ACHIEVEMENTS = [
      "test": lambda s: sum((r.get("best") or 0) >= 85 for r in s["live"]["design"]["done"].values()) >= 2},
     {"id": "storyteller", "name": "Good stories", "desc": "Write six stories that are ready for an interview.",
      "test": lambda s: sum(bool(x.get("paid")) for x in s["live"]["talk"]["stories"].values()) >= 6},
+    {"id": "scout", "name": "Market research", "desc": "Read five real job ads with the game.",
+     "test": lambda s: s["jobs"]["read"] >= 5},
+    {"id": "out-there", "name": "Out there", "desc": "Apply for a real job.",
+     "test": lambda s: s["jobs"]["applied"] >= 1},
     {"id": "streak-3", "name": "Warming up", "desc": "Finish your daily review 3 days in a row.",
      "test": lambda s: s["review"]["streak"].get("best", 0) >= 3},
     {"id": "streak-7", "name": "A week of review", "desc": "Finish your daily review 7 days in a row.",
@@ -1138,7 +1163,7 @@ def _public_mission(s: dict, m: dict) -> dict:
 
 
 def payload() -> dict:
-    from . import live, rounds      # they need this module, too
+    from . import jobs, live, rounds      # they need this module, too
     with LOCK:
         s = load()
     xp = xp_total(s)
@@ -1167,6 +1192,7 @@ def payload() -> dict:
         "oncall": _oncall_payload(s),
         "interview": {k: s["interview"].get(k) for k in ("best", "best_total", "runs")},
         "live": {**live.summary(s), **rounds.summary(s)},
+        "jobs": jobs.summary(s),
         "portfolio_exists": (ROOT / "PORTFOLIO.md").exists(),
         "backup": _backup_info(),
         "player": {

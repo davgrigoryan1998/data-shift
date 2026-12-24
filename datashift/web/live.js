@@ -6,7 +6,7 @@
   "use strict";
 
   window.LIVE = function (kit) {
-    const { $, h, md, mdInline, api, chip, tile, medal, face, mark, pageHead, centerCard, nudgeEl, explainEl, reportEl, promoEl, badgeEl, toast, confetti, plural, fmtDate, reload, render } = kit;
+    const { $, h, md, mdInline, api, chip, tile, medal, face, mark, pageHead, centerCard, nudgeEl, explainEl, reportEl, promoEl, badgeEl, toast, confetti, plural, fmtDate, reload, render, sureBtn } = kit;
 
     // all: the list of problems. p: the open problem, with its clock or its solution. win: how the last one went. desk: where you write.
     // screen: the technical screen that's going on. end: how the last one went.
@@ -18,17 +18,6 @@
     const brandEl = (id) => h("span", { class: "lc-brand", "aria-hidden": "true", html: ART.brand(id) });
     const kindPill = (kind) => h("span", { class: "pill " + KIND[kind].cls }, ICON(KIND[kind].icon), KIND[kind].name);
     const backLink = (href, text) => h("a", { class: "back lc-back", href: href || "#/interview/coding" }, text || "← Live coding");
-    // A button that asks before it does something you can't take back.
-    function sureBtn(icon, text, sure, onclick) {
-      const show = (asks) => { b.classList.toggle("danger", asks); b.classList.toggle("ghost", !asks); b.replaceChildren(ICON(icon), asks ? sure : text); };
-      let asked = 0;
-      const b = h("button", { class: "btn ghost", type: "button", onclick: () => {
-        if (asked) { clearTimeout(asked); return onclick(); }
-        show(true);
-        asked = setTimeout(() => { asked = 0; show(false); }, 5000);
-      } }, ICON(icon), text);
-      return b;
-    }
     const go = (path) => { if (location.hash === path) render(); else location.hash = path; };
 
     // What you type is safe in this browser, also when the page is loaded again.
@@ -516,7 +505,7 @@
     const resumeEl = (text, href) => h("a", { class: "card lc-resume", href }, ICON("clock"), h("strong", null, text), h("span", { class: "btn small-btn" }, "Go on", ICON("arrow")));
 
     const rounds = ROUNDS({
-      ...kit, say, youSay, backLink, brandEl, first, clockText, sureBtn, go, waiting, resumeEl,
+      ...kit, say, youSay, backLink, brandEl, first, clockText, go, waiting, resumeEl,
       all: () => (listed() ? L.all : null), stale: () => { L.stale = true; },
     });
 

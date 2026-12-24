@@ -6,7 +6,7 @@
 
   window.ROUNDS = function (kit) {
     const { $, h, md, mdInline, api, tile, medal, face, mark, pageHead, centerCard, nudgeEl, promoEl, badgeEl, toast, confetti, plural, fmtDate, reload, render,
-      say, youSay, backLink, brandEl, first, clockText, sureBtn, go, waiting, resumeEl, all, stale } = kit;
+      say, youSay, backLink, brandEl, first, clockText, sureBtn, copyText, go, waiting, resumeEl, all, stale } = kit;
 
     // d: the open case. won: what the last round brought. slot, column: what the player is working on.
     // x: the stories and the conversations. said: the feedback to the last answer. end: how the last conversation went.
@@ -137,7 +137,8 @@
             inTime + " of " + problems + " solved in time", [A.due.length ? plural(A.due.length, "problem") + " due today" : "Open the editor", !!A.due.length]),
           card(4, "design", "#/interview/design", "Design round", "\"How would you build this?\" Ask, draw a pipeline, and say what happens when it breaks.", good, D.designs.length,
             good + " of " + D.designs.length + " good enough for the next round", ["Draw something", false])),
-        nudgeEl("bulb", "In real life, this is often three or four talks in two weeks. The first one is almost always about you, so start with your own stories, even if the rest feels more important."));
+        nudgeEl("bulb", "In real life, this is often three or four talks in two weeks. The first one is almost always about you, so start with your own stories, even if the rest feels more important."),
+        nudgeEl("briefcase", "Do you have a real job ad? ", h("a", { href: "#/career/ads" }, "Let the game read it"), ". Then you know what they'll ask about."));
     }
 
     // Only the newest message fades in. The others are drawn again with every click, and nobody should notice.
@@ -368,12 +369,9 @@
             h("span", { class: "lc-company-foot small" }, c.best === null ? "Not tried yet" : h("span", { class: c.best >= 4 ? "lc-good" : "" }, "Best: " + c.best + " of 6"), h("span", { class: "ro-go" }, "Sit down", ICON("arrow"))))))),
         X.translate.length ? h("section", { class: "card" }, h("h2", { class: "card-title" }, "How your work sounds to a data team"), h("p", { class: "muted" }, "It's the same work, only in their words. Use this when it's true for you."),
           h("dl", { class: "ro-translate" }, X.translate.map((t) => [h("dt", null, "\"" + t.said + "\""), h("dd", null, "\"" + t.better + "\"")]))) : null,
-        cv.length ? h("section", { class: "card" }, h("div", { class: "section-head" }, h("h2", { class: "card-title" }, "Lines for your CV"), h("button", { class: "btn small-btn", type: "button", onclick: () => copy(cv.map((i) => "- " + i.texts.cv.trim()).join("\n")) }, ICON("file"), "Copy them")),
+        cv.length ? h("section", { class: "card" }, h("div", { class: "section-head" }, h("h2", { class: "card-title" }, "Lines for your CV"), h("button", { class: "btn small-btn", type: "button", onclick: () => copyText(cv.map((i) => "- " + i.texts.cv.trim()).join("\n")) }, ICON("file"), "Copy them")),
           h("ul", { class: "ro-cv" }, cv.map((i) => h("li", null, i.texts.cv)))) : null,
         h("p", { class: "small muted" }, "What you write here is private. It's only on this computer, in the game's save file. Git ignores that file, and nothing from here goes into your portfolio. Still, leave out names of customers and secrets of your company: you wouldn't say them in an interview either."));
-    }
-    async function copy(text) {
-      try { await navigator.clipboard.writeText(text); toast("Copied."); } catch (e) { toast("The browser didn't let the game copy that.", "bad"); }
     }
 
     // ------------------------------------------------------------ writing one story

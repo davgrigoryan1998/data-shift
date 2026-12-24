@@ -69,6 +69,12 @@ Do you have an error message? Paste it into the box on the same page. The game k
   - **Live coding.** 40 short problems in SQL and Python at four companies, the way they come in a real technical interview: a short question, a few tables, a shared editor and a clock. Ask the interviewer what isn't clear, because the answer is checked with data that you don't see: ties, empty values, days without any data. After each problem, you see a good solution, how to think about it, and the question that usually comes next. Solved problems come back after a week, or after three days if you were slow.
     **Technical screens** put two SQL problems and one in Python on one clock, 20 to 40 minutes. Two of three, and you're through.
   - **Design round.** "How would you build this?" Four cases, about 30 minutes each: a daily report, payments for artists, a live map, one balance out of three systems. You have time for four questions, then you choose your tables, put a pipeline together, and answer what happens when it runs twice, when data comes late or when it grows. The questions depend on your design. At the end, you see what the interviewer wrote down, with a reason for every choice and one good way to explain it.
+- **📌 Job ads.** Paste a real job ad (Career → Job ads), and the game compares it with what you've done here and at work:
+  - What you can show already, with a sentence to say and the tasks that prove it. What you know something close to (you've built a warehouse with DuckDB, and they use Snowflake), with an honest sentence that never claims more. What comes in which level, and what the course doesn't teach.
+  - After which level the ad starts to fit you, the conditions (place, years, language, pay), what's between the lines ("dynamic environment"), questions to ask them, and lines for your CV from finished tasks.
+  - Where you are with each job. Ten days after you've applied, the game reminds you to write to them.
+  - What your own ads ask for most, next to a study of 6,877 ads from May 2026.
+  - It reads ads in English, and simple ones in Russian. The reader works with fixed rules, without AI, so press the marked words and check if it understood the ad.
 - **📄 Portfolio.** On the Career page, the game writes `PORTFOLIO.md`: what you built, with links to your own code. Commit it with your work.
 
 ## Roadmap
@@ -113,10 +119,11 @@ data-shift/
 ## Safety
 
 - The game server only listens on `127.0.0.1` (your own computer), and it ignores requests from other websites open in your browser.
-- **Reset progress** (Career page) backs up your progress in `.datashift/backups/` first, and you can bring it back on the same page.
+- **Reset progress** (Career page) backs up your progress in `.datashift/backups/` first, and you can bring it back on the same page. Your own stories and your job ads stay with you.
 - Checks never change your files or your data: database queries run in read-only sessions, the warehouse is opened read-only, and file checks only read.
 - Three tasks in Level 1 (1.P1 to 1.P3) run a script of yours: `practice/bet.py`, `practice/bets.py` and `practice/players.py`. They run the same way as in your terminal, and the game stops them after a few seconds.
 - Your own stories (Interview → Your experience) are private: they're only in the game's save file (`.datashift/save.json`), which Git ignores, and they never go into `PORTFOLIO.md`. A recording of your voice stays in the memory of the page until you leave it.
+- Your job ads are in the same file, and just as private: which company you write to is nobody else's business. The game reads them on your computer and sends nothing to the internet.
 - The interview practice runs what you type in its editor. SQL runs in a database in memory that can't open files, and Python runs in an empty temporary folder. Both are stopped after five seconds.
 - Level 9 runs your own `project/pipeline.py`, on copies of your files in a temporary folder. The game stops it after a minute.
 - Level 10 works with your own repository next to this folder, `../fan-shop-pipeline`. The game reads it, and runs your pipeline and your tests in temporary copies. For the last three tasks, it also opens two public addresses, without any login: the list of runs of your repository on GitHub, and your published page.
