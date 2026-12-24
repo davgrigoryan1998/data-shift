@@ -61,7 +61,9 @@ def _new_interview() -> dict:
 
 def _new_live() -> dict:
     """The interview practice (live.py): a record for each problem, the running clock, and the technical screens."""
-    return {"problems": {}, "current": None, "screen": None, "screens": [], "xp": 0, "coffee_date": None}
+    return {"problems": {}, "current": None, "screen": None, "screens": [], "xp": 0, "coffee_date": None,
+            # rounds.py: the design round, and the player's own stories
+            "design": {"current": None, "done": {}}, "talk": {"background": None, "stories": {}, "current": None, "rounds": [], "heard": {}}}
 
 
 def _new_save() -> dict:
@@ -292,6 +294,10 @@ ACHIEVEMENTS = [
      "test": lambda s: sum(bool(r.get("in_time")) for r in s["live"]["problems"].values()) >= 10},
     {"id": "offer", "name": "An offer on the table", "desc": "Solve all three problems of a technical screen.",
      "test": lambda s: any(x["right"] == x["total"] for x in s["live"]["screens"])},
+    {"id": "architect", "name": "Clear picture", "desc": "Finish two design rounds with 85% or more.",
+     "test": lambda s: sum((r.get("best") or 0) >= 85 for r in s["live"]["design"]["done"].values()) >= 2},
+    {"id": "storyteller", "name": "Good stories", "desc": "Write six stories that are ready for an interview.",
+     "test": lambda s: sum(bool(x.get("paid")) for x in s["live"]["talk"]["stories"].values()) >= 6},
     {"id": "streak-3", "name": "Warming up", "desc": "Finish your daily review 3 days in a row.",
      "test": lambda s: s["review"]["streak"].get("best", 0) >= 3},
     {"id": "streak-7", "name": "A week of review", "desc": "Finish your daily review 7 days in a row.",
@@ -1132,7 +1138,7 @@ def _public_mission(s: dict, m: dict) -> dict:
 
 
 def payload() -> dict:
-    from . import live      # it needs this module, too
+    from . import live, rounds      # they need this module, too
     with LOCK:
         s = load()
     xp = xp_total(s)
@@ -1160,7 +1166,7 @@ def payload() -> dict:
         "review": _review_payload(s),
         "oncall": _oncall_payload(s),
         "interview": {k: s["interview"].get(k) for k in ("best", "best_total", "runs")},
-        "live": live.summary(s),
+        "live": {**live.summary(s), **rounds.summary(s)},
         "portfolio_exists": (ROOT / "PORTFOLIO.md").exists(),
         "backup": _backup_info(),
         "player": {

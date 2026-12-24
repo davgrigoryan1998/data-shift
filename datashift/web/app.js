@@ -507,7 +507,7 @@
     if (nxt) {
       const l = nxt.l;
       const top = banner(l, h("p", { class: "eyebrow" }, "Level " + l.id + " · you're here"), h("h2", null, l.name), h("p", null, l.topic), windows(l));
-      v.append(h("section", { class: "card now", "aria-label": "Your level now" }, top, levelMap(l)));
+      v.append(h("section", { class: "card level-now", "aria-label": "Your level now" }, top, levelMap(l)));
     }
     v.append(h("section", null,
       h("div", { class: "section-head" }, h("h2", { class: "section-title" }, "The building"), h("p", { class: "muted small" }, "Every level is a floor. Every task you finish turns on a light.")),
@@ -1425,7 +1425,7 @@
   const MEDALS = { "first-task": "flag", onboarded: "building", flawless: "star", "never-give-up": "mountain", bookworm: "book", fanout: "branch", windows: "table",
     incident: "siren", trusted: "shield", "self-made": "wrench", "lake-builder": "waves", "feed-cleaner": "sparkle", "safe-rerun": "refresh", "first-warehouse": "box",
     guardian: "bug", cohorts: "users", "cost-cutter": "scissors", star: "nodes", contract: "file", autopilot: "clock", pager: "bell", launch: "rocket", "no-guide": "map", owner: "box", unmasked: "search", released: "rocket", locksmith: "key", "fair-share": "users", "good-manners": "chat", "exactly-once": "waves", graduate: "trophy",
-    "streak-3": "flame", "streak-7": "flame", "sharp-memory": "bulb", "beat-the-clock": "clock", offer: "briefcase" };
+    "streak-3": "flame", "streak-7": "flame", "sharp-memory": "bulb", "beat-the-clock": "clock", offer: "briefcase", architect: "nodes", storyteller: "chat" };
 
   // A web of the skills. Each axis fills as you earn XP in that skill.
   function skillRadar(skills, max) {
@@ -1480,6 +1480,10 @@
           h("div", { class: "ready-row" },
             h("span", { class: "bar" }, h("span", { style: "width:" + Math.round(G.live.in_time / G.live.total * 100) + "%" })),
             h("span", null, G.live.in_time + " of " + G.live.total + " in time")),
+          h("p", { class: "muted" }, "And they ask how you'd build something, and what you've done so far. For that, you need your own stories."),
+          h("div", { class: "ready-row" },
+            h("span", { class: "bar" }, h("span", { style: "width:" + Math.round((G.live.designs + G.live.stories) / (G.live.designs_total + G.live.stories_total) * 100) + "%" })),
+            h("span", null, G.live.designs + " of " + G.live.designs_total + " designs, " + G.live.stories + " of " + G.live.stories_total + " answers")),
           h("div", { class: "row-actions" }, h("a", { class: "btn", href: "#/interview" }, ICON("mic"), "Practise for an interview")))),
       h("section", { class: "card" }, h("h2", { class: "card-title" }, "Skills"),
         h("div", { class: "skills-wrap" }, skillRadar(p.skills, maxSkill),

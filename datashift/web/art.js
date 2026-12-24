@@ -3,6 +3,7 @@
 
    ART.face(who)        a portrait (64 x 64)
    ART.room(place)      the room of a level (0 to 12), or of a page ("review", "help"...). 360 x 150, the floor starts at y = 126
+   ART.round(name)      one part of an interview: "talk", "quiz", "code" or "design"
    ART.city(levels)     the office tower: every level is a floor, every task is a window */
 (function () {
   "use strict";
@@ -460,5 +461,28 @@
     return h >= 5 && h < 11 ? "morning" : h >= 11 && h < 17 ? "day" : h >= 17 && h < 21 ? "evening" : "night";
   }
 
-  window.ART = { face, brand, room, city, daytime, PEOPLE };
+  // The four parts of an interview, 320 x 150: a talk, a card with a question, an editor, and a board with a pipeline.
+  const bubble = (x, y, w, fill, inner) => rect(x, y, w, 34, fill, 9) + shape("M" + (x + 14) + " " + (y + 32) + "h14l-14 12z", fill) + inner;
+  const ROUNDS = {
+    talk: () => rect(0, 0, 320, 150, "#4a5d80") + rect(0, 112, 320, 38, "#2a364d") + circ(262, 34, 62, "#fff", 'opacity=".06"') + circ(262, 34, 38, "#fff", 'opacity=".06"') +
+      person("nora", 40, 58, 1.02) + person("you", 214, 58, 1.02) + rect(24, 116, 272, 9, "#ffe4b8", 4) + rect(36, 125, 248, 25, "#c98a45") + rect(36, 125, 248, 5, "#000", 0, 'opacity=".12"') +
+      bubble(98, 16, 74, "#fff", times(3, (i) => rect(108, 24 + i * 7, [52, 40, 28][i], 3.4, "#a9b6d3", 1.7))) + rect(150, 62, 62, 32, "#5ff0b4", 9) + shape("M212 78v16l12 8z", "#5ff0b4") + times(2, (i) => rect(160, 72 + i * 8, [42, 30][i], 3.6, "#0f443b", 1.8)) +
+      rect(150, 108, 11, 9, "#fff", 2) + line("M161 110c5 0 5 5 0 5", "#fff", 1.8),
+    quiz: () => rect(0, 0, 320, 150, "#5b3c9d") + rect(0, 112, 320, 38, "#3b2670") + times(14, (i) => circ(noise(i) * 320, noise(i + 40) * 108, 1.3 + noise(i + 80) * 1.6, "#fff", 'opacity=".22"')) +
+      rect(116, 26, 78, 104, "#8d70cf", 10, 'transform="rotate(-13 155 78)"') + rect(120, 22, 78, 104, "#cdbcf6", 10, 'transform="rotate(-4 159 74)"') + rect(126, 20, 78, 104, "#fff", 10, 'transform="rotate(6 165 72)"') +
+      group(165, 72, 1, '<text x="0" y="20" text-anchor="middle" font-family="Gabarito, Trebuchet MS, sans-serif" font-weight="800" font-size="60" fill="#5b3c9d">?</text>', 'transform-origin="center"') +
+      circ(252, 66, 30, "#fff") + circ(252, 66, 24, "#efe9ff") + shape("M252 66V42a24 24 0 0 1 24 24z", GOLD) + line("M252 66V48M252 66h13", "#3b2670", 3.4) + rect(247, 29, 10, 7, "#fff", 2) + rect(44, 52, 44, 9, "#ffc95c", 4.5) + rect(34, 70, 54, 9, "#b99bff", 4.5) + rect(50, 88, 38, 9, "#5ff0b4", 4.5),
+    code: () => rect(0, 0, 320, 150, "#2c6199") + rect(0, 112, 320, 38, "#1b3f66") + rect(50, 16, 220, 118, "#0a0f1f", 10) + rect(50, 16, 220, 17, "#1c2542", 10) + rect(50, 26, 220, 7, "#1c2542") + times(3, (i) => circ(62 + i * 10, 24.5, 2.8, ["#ff7d6b", "#ffc95c", "#3ddc9b"][i])) +
+      [[0, [[34, "#b79aff"], [46, "#dde4f6"]]], [0, [[24, "#b79aff"], [58, "#ffbe62"]]], [10, [[20, "#b79aff"], [40, "#dde4f6"], [16, "#3ddc9b"]]], [0, [[38, "#b79aff"], [28, "#dde4f6"]]], [0, [[30, "#7fabff"], [22, "#ff9c70"], [34, "#dde4f6"]]]].map(([left, parts], row) => {
+        let x = 76 + left;
+        return rect(60, 46 + row * 14, 6, 5, "#3a456b", 2) + parts.map(([w, c]) => { const bar = rect(x, 46 + row * 14, w, 5, c, 2.5); x += w + 7; return bar; }).join("");
+      }).join("") + rect(158, 115, 2.4, 11, "#fff") + circ(262, 112, 25, "#fff") + circ(262, 112, 20, "#dcf5ea") + line("M253 112l6.500 7 12-14", "#148a5b", 5),
+    design: () => rect(0, 0, 320, 150, "#1c6f60") + rect(0, 112, 320, 38, "#114a40") + rect(30, 12, 206, 100, "#d9b98a", 5) + rect(35, 17, 196, 90, "#fff", 3) +
+      [[48, 30, "#8fd8ff"], [110, 30, "#ffc95c"], [172, 30, "#3ddc9b"], [110, 72, "#ff9c70"], [172, 72, "#b99bff"]].map(([x, y, c]) => rect(x, y, 38, 23, c, 5) + rect(x + 7, y + 8, 24, 3, "#241c33", 1.5, 'opacity=".45"') + rect(x + 7, y + 13, 15, 3, "#241c33", 1.5, 'opacity=".3"')).join("") +
+      line("M88 41.500h17M150 41.500h17M129 55v13M150 83.500h17", "#3a456b", 2.4) + times(2, (i) => shape("M" + (104 + i * 62) + " 37l7 4.500-7 4.500z", "#3a456b")) + shape("M124.500 66l4.500 7 4.500-7zM166 79l7 4.500-7 4.500z", "#3a456b") + circ(67, 83, 9, "none", 'stroke="#e25c4a" stroke-width="2.400"') + line("M63 83l3 3.500 6-7", "#e25c4a", 2.4) +
+      person("you", 236, 58, 1.02) + rect(222, 107, 22, 4, "#ff7d6b", 2),
+  };
+  const round = (name) => '<svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' + ROUNDS[name]() + "</svg>";
+
+  window.ART = { face, brand, room, round, city, daytime, PEOPLE };
 })();

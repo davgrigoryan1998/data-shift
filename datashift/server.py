@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import game, live
+from . import game, live, rounds
 from .paths import WEB
 
 app = FastAPI(title="Data Shift", docs_url=None, redoc_url=None)
@@ -66,6 +66,27 @@ class ScreenIn(BaseModel):
 
 class AnswersIn(BaseModel):
     answers: dict[str, str]
+
+
+class PickIn(BaseModel):
+    what: str
+    key: str
+    value: str | None = None
+
+
+class JobIn(BaseModel):
+    id: str
+
+
+class TextsIn(BaseModel):
+    texts: dict[str, str]
+
+
+class SaidIn(BaseModel):
+    story: str | None = None
+    seconds: int = 0
+    ticks: list[bool] = []
+    picks: list[int] = []
 
 
 LOCAL_NAMES = {"localhost", "127.0.0.1", "::1"}
@@ -188,7 +209,7 @@ def interview_finish():
 # These run the code that the player types on the page. `_foreign` keeps every other website out.
 @app.get("/api/live")
 def live_overview():
-    return live.overview()
+    return {**live.overview(), "rounds": rounds.overview()}
 
 
 @app.get("/api/live/problem/{pid}")
@@ -239,6 +260,61 @@ def live_screen_submit(pid: str, body: CodeIn):
 @app.post("/api/live/screen/finish")
 def live_screen_finish(body: AnswersIn):
     return _call(live.screen_finish, body.answers)
+
+
+@app.get("/api/design/{cid}")
+def design(cid: str):
+    return _call(rounds.design, cid)
+
+
+@app.post("/api/design/{cid}/start")
+def design_start(cid: str):
+    return _call(rounds.design_start, cid)
+
+
+@app.post("/api/design/{cid}/stop")
+def design_stop(cid: str):
+    return _call(rounds.design_stop, cid)
+
+
+@app.post("/api/design/{cid}/pick")
+def design_pick(cid: str, body: PickIn):
+    return _call(rounds.design_pick, cid, body.what, body.key, body.value)
+
+
+@app.post("/api/design/{cid}/next")
+def design_next(cid: str):
+    return _call(rounds.design_next, cid)
+
+
+@app.get("/api/experience")
+def experience():
+    return rounds.experience()
+
+
+@app.post("/api/experience/background")
+def experience_background(body: JobIn):
+    return _call(rounds.background, body.id)
+
+
+@app.post("/api/experience/story/{iid}")
+def experience_story(iid: str, body: TextsIn):
+    return _call(rounds.write_story, iid, body.texts)
+
+
+@app.post("/api/experience/round/start")
+def experience_round_start(body: ScreenIn):
+    return _call(rounds.round_start, body.company)
+
+
+@app.post("/api/experience/round/answer")
+def experience_round_answer(body: SaidIn):
+    return _call(rounds.round_answer, body.story, body.seconds, body.ticks, body.picks)
+
+
+@app.post("/api/experience/round/stop")
+def experience_round_stop():
+    return _call(rounds.round_stop)
 
 
 @app.post("/api/portfolio")

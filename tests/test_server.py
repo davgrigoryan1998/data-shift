@@ -17,12 +17,12 @@ from datashift.server import app
 HOST = "127.0.0.1:8765"
 
 
-def request(method: str, path: str, **headers) -> tuple[int, dict]:
+def request(method: str, path: str, content: bytes = b"", **headers) -> tuple[int, dict]:
     """Send one request straight to the app, with exactly these headers (underscores become dashes)."""
     headers.setdefault("host", HOST)
     raw = [(k.replace("_", "-").encode(), v.encode()) for k, v in headers.items()]
     out = {"status": 0, "body": b""}
-    body = [{"type": "http.request", "body": b"", "more_body": False}]
+    body = [{"type": "http.request", "body": content, "more_body": False}]
 
     async def receive():
         if not body:

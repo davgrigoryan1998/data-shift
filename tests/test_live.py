@@ -132,7 +132,8 @@ class PracticeTest(LiveCase):
         del s["live"]
         SAVE_FILE.parent.mkdir(exist_ok=True)
         SAVE_FILE.write_text(json.dumps(s), encoding="utf-8")
-        self.assertEqual(game.payload()["live"], {"due": 0, "total": 40, "solved": 0, "in_time": 0, "offers": 0, "screens": 0})
+        self.assertEqual(game.payload()["live"], {"due": 0, "total": 40, "solved": 0, "in_time": 0, "offers": 0, "screens": 0,
+                                                  "designs": 0, "designs_total": 4, "stories": 0, "stories_total": 8, "talks": 0})
         self.assertEqual(self.solve("fe-second", 5)["solved"]["xp"], 10)
         self.assertEqual(game.payload()["live"]["in_time"], 1)
 

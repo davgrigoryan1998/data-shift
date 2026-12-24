@@ -1,4 +1,5 @@
-/* The interview practice: one problem against the clock, or a whole technical screen with three problems.
+/* The interview practice: its first page, and live coding: one problem against the clock, or a whole technical screen with three problems.
+   The design round and the conversation are in rounds.js.
    The working area looks like the shared editor of a real interview: a plain text field with colours, and no autocomplete.
    The clock runs on the server. What you type stays in this browser until you run it or hand it in. */
 (function () {
@@ -16,7 +17,7 @@
     const first = (who) => who.person.split(" ")[0];
     const brandEl = (id) => h("span", { class: "lc-brand", "aria-hidden": "true", html: ART.brand(id) });
     const kindPill = (kind) => h("span", { class: "pill " + KIND[kind].cls }, ICON(KIND[kind].icon), KIND[kind].name);
-    const backLink = () => h("a", { class: "back lc-back", href: "#/interview" }, "← Interview practice");
+    const backLink = (href, text) => h("a", { class: "back lc-back", href: href || "#/interview/coding" }, text || "← Live coding");
     // A button that asks before it does something you can't take back.
     function sureBtn(icon, text, sure, onclick) {
       const show = (asks) => { b.classList.toggle("danger", asks); b.classList.toggle("ghost", !asks); b.replaceChildren(ICON(icon), asks ? sure : text); };
@@ -40,7 +41,7 @@
     async function ask(key, path, then) {
       if (L.asking === key) return;
       L.asking = key;
-      try { then(await api(path)); } catch (e) { L.asking = ""; toast(e.message, "bad"); if (key !== "all") go("#/interview"); return; }
+      try { then(await api(path)); } catch (e) { L.asking = ""; toast(e.message, "bad"); if (key !== "all") go("#/interview/coding"); return; }
       L.asking = "";
       render();
     }
@@ -275,7 +276,7 @@
         takeProblem(p);
         L.win = null;
         L.stale = true;
-        if (what === "stop") { dropDraft(id); go("#/interview"); return; }
+        if (what === "stop") { dropDraft(id); go("#/interview/coding"); return; }
         render();
         scrollTo(0, 0);
         if (what === "start") $(".ed-text").focus({ preventScroll: true });
@@ -326,7 +327,7 @@
     function afterActions() {
       const next = L.all && L.all.next && L.all.next.id !== L.p.id ? L.all.next : null;
       return h("div", { class: "row-actions" }, next ? h("a", { class: "btn primary", href: "#/interview/code/" + next.id }, "Next problem", ICON("arrow")) : null,
-        L.win ? h("button", { class: "btn", type: "button", onclick: () => change("start") }, ICON("refresh"), "Solve it again") : null, h("a", { class: "btn", href: "#/interview" }, "All problems"));
+        L.win ? h("button", { class: "btn", type: "button", onclick: () => change("start") }, ICON("refresh"), "Solve it again") : null, h("a", { class: "btn", href: "#/interview/coding" }, "All problems"));
     }
 
     // After a problem: your answer next to ours, the idea, and what an interviewer asks next.
@@ -412,7 +413,7 @@
       } catch (e) {
         L.screen = L.all = null;      // the server knows how things really are
         toast(e.message, "bad");
-        go("#/interview");
+        go("#/interview/coding");
       }
       L.finishing = false;
     }
@@ -436,7 +437,7 @@
       if (L.end && L.end.company.id === company) return endView(L.end);
       if (!listed()) return waiting();
       const who = L.all.companies.find((c) => c.id === company);
-      if (!who) return hubView();
+      if (!who) return codingView();
       const known = L.all.problems.filter((p) => p.company === company && (p.solved || p.seen)).length;
       return h("div", { class: "view" }, h("header", { class: "lc-top" }, h("div", { class: "lc-title" }, backLink(), h("h1", null, brandEl(who.id), "Technical screen at " + who.name))),
         h("section", { class: "card lc-lobby" }, h("div", { class: "chat" }, say(who, who.hello)),
@@ -459,34 +460,32 @@
           e.rank_up ? promoEl(e.rank_up) : null, e.achievements.map(badgeEl)),
         e.results.map((r) => h("details", { class: "card lc-result" + (r.passed ? " ok" : ""), open: !r.passed || null }, h("summary", null, mark(r.passed), h("span", null, h("strong", null, r.title), h("small", null, KIND[r.kind].name + " · " + r.pattern)), badge(r)),
           h("div", { class: "lc-after" }, taskEl({ ...r, company: who }), r.report ? h("section", null, h("h2", { class: "lc-h" }, "What was wrong"), reportEl(r.report)) : null, debriefEl({ ...r, company: who })))),
-        h("div", { class: "row-actions" }, h("a", { class: "btn primary", href: "#/interview" }, "Interview practice", ICON("arrow"))));
+        h("div", { class: "row-actions" }, h("a", { class: "btn primary", href: "#/interview/coding" }, "Live coding", ICON("arrow"))));
     }
 
-    // ------------------------------------------------------------ the first page
+    // ------------------------------------------------------------ the list of problems
     const WHY = { due: "It's time to do this one again. Is it faster now?", ready: "You've learned everything that you need for it in the course.", new: "One of the easy ones. Everything is open, so just try it." };
     function statusEl(p) {
       if (p.in_time) return h("span", { class: "lc-status ok", title: "Solved in time" }, ICON("check"), p.best ? clockText(p.best) : "");
       if (p.solved) return h("span", { class: "lc-status slow", title: "Solved, but not in time yet" }, ICON("clock"), p.best ? clockText(p.best) : "");
       return p.seen ? h("span", { class: "lc-status", title: "You've read the solution" }, ICON("eye")) : null;
     }
-    function hubView() {
+    // Something with a clock that's still going on.
+    function resumeCoding() {
+      const running = L.all.current && L.all.problems.find((p) => p.id === L.all.current.id);
+      if (L.screen) return resumeEl("Your technical screen at " + L.screen.company.name + " is still going on", "#/interview/screen/" + L.screen.company.id);
+      return running ? resumeEl("The clock is running: " + running.title, "#/interview/code/" + running.id) : null;
+    }
+    function codingView() {
       if (!listed()) return waiting();
       const A = L.all, T = A.totals, name = (id) => A.companies.find((c) => c.id === id).name;
-      const v = h("div", { class: "view" }, pageHead("interview", "Interview practice", "In a technical interview, you solve small problems in a shared editor, while somebody watches and the clock is running. Here you can get used to that before it matters.",
-        A.problems.length + " problems at 4 companies, and all of them are open"));
-      const running = A.current && A.problems.find((p) => p.id === A.current.id);
-      if (L.screen) v.append(resumeEl("Your technical screen at " + L.screen.company.name + " is still going on", "#/interview/screen/" + L.screen.company.id));
-      else if (running) v.append(resumeEl("The clock is running: " + running.title, "#/interview/code/" + running.id));
+      const v = h("div", { class: "view" }, backLink("#/interview", "← Interview practice"), pageHead("interview", "Live coding", "In a technical interview, you solve small problems in a shared editor, while somebody watches and the clock is running. Here you can get used to that before it matters.",
+        A.problems.length + " problems at 4 companies, and all of them are open"), resumeCoding());
       const next = A.next && A.problems.find((p) => p.id === A.next.id);
-      const I = kit.game().interview, few = kit.game().review.unlocked < 4;
-      v.append(h("div", { class: "lc-start" },
-        next ? h("section", { class: "card lc-next" }, brandEl(next.company), h("div", { class: "lc-next-text" }, h("p", { class: "eyebrow" }, A.next.why === "due" ? "Due today" : "Next for you"), h("h2", null, next.title),
+      v.append(next ? h("section", { class: "card lc-next" }, brandEl(next.company), h("div", { class: "lc-next-text" }, h("p", { class: "eyebrow" }, A.next.why === "due" ? "Due today" : "Next for you"), h("h2", null, next.title),
           h("div", { class: "lc-pills" }, kindPill(next.kind), h("span", { class: "badge" }, name(next.company)), h("span", { class: "badge" }, next.minutes + " minutes")), h("p", { class: "muted" }, WHY[A.next.why])),
           h("a", { class: "btn primary big", href: "#/interview/code/" + next.id }, "Open it", ICON("arrow")))
-          : h("section", { class: "card lc-next" }, medal("trophy"), h("div", { class: "lc-next-text" }, h("h2", null, "You've solved all of them"), h("p", { class: "muted" }, "Each problem comes back when it's time to do it again."))),
-        h("section", { class: "card lc-side" }, h("div", { class: "lc-side-top" }, tile("mic", "t-puzzle"), h("div", null, h("h2", null, "Quick questions"), h("p", { class: "muted small" }, "Six questions about ideas, 45 seconds for each one"))),
-          h("p", { class: "small muted" }, few ? "They come from tasks that you've finished. Finish a few more first." : I.runs ? "Best so far: " + I.best + " of " + I.best_total : "You haven't tried it yet."),
-          h("a", { class: "btn", href: "#/interview/talk" }, "Start talking"))));
+          : h("section", { class: "card lc-next" }, medal("trophy"), h("div", { class: "lc-next-text" }, h("h2", null, "You've solved all of them"), h("p", { class: "muted" }, "Each problem comes back when it's time to do it again."))));
 
       v.append(h("section", null, h("div", { class: "section-head" }, h("h2", { class: "section-title" }, "Technical screens"), h("p", { class: "muted small" }, "Three problems, one clock. Keep one company for later: a real screen is always new.")),
         h("div", { class: "lc-companies" }, A.companies.map((c) => {
@@ -516,6 +515,11 @@
     }
     const resumeEl = (text, href) => h("a", { class: "card lc-resume", href }, ICON("clock"), h("strong", null, text), h("span", { class: "btn small-btn" }, "Go on", ICON("arrow")));
 
+    const rounds = ROUNDS({
+      ...kit, say, youSay, backLink, brandEl, first, clockText, sureBtn, go, waiting, resumeEl,
+      all: () => (listed() ? L.all : null), stale: () => { L.stale = true; },
+    });
+
     return {
       view(arg) {
         const [what, id] = arg.split("/");
@@ -523,9 +527,12 @@
         if (what !== "code" && L.p && !L.p.running) L.p = L.win = null;
         if (what === "code" && id) return problemView(id);
         if (what === "screen" && id) return screenView(id);
-        return hubView();
+        if (what === "design") return id ? rounds.designView(id) : rounds.designList();
+        if (what === "experience") return rounds.experienceView(id);
+        if (what === "coding" || what === "code" || what === "screen") return codingView();
+        return listed() ? rounds.hub(L.all, resumeCoding()) : waiting();
       },
-      forget() { L.all = L.p = L.desk = L.screen = L.end = L.win = null; stopClock(); },
+      forget() { rounds.forget(); L.all = L.p = L.desk = L.screen = L.end = L.win = null; stopClock(); },
     };
   };
 })();

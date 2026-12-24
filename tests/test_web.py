@@ -8,10 +8,12 @@ import unittest
 from tests.helpers import REPO
 from datashift import game
 from datashift.content import LEVELS, MISSIONS, NPCS
+from datashift.content.design import CASES
+from datashift.content.experience import ITEMS
 from datashift.content.interview import COMPANIES
 
 WEB = REPO / "datashift" / "web"
-SCRIPTS = ("app.js", "guide.js", "film.js", "art.js", "chart.js", "icons.js", "live.js")
+SCRIPTS = ("app.js", "guide.js", "film.js", "art.js", "chart.js", "icons.js", "live.js", "rounds.js")
 
 
 def read(name: str) -> str:
@@ -29,7 +31,8 @@ class WebTest(unittest.TestCase):
     def test_every_icon_exists(self):
         self.assertGreater(len(ICONS), 40)
         used = set(re.findall(r'data-icon="([\w-]+)"', read("index.html")))
-        for name in ("app.js", "guide.js", "film.js", "live.js"):
+        used |= {x["icon"] for x in ITEMS} | {x["icon"] for c in CASES for x in c["slots"]}
+        for name in ("app.js", "guide.js", "film.js", "live.js", "rounds.js"):
             for found in re.findall(r'(?:ICON|tile|medal|nudgeEl)\("([\w-]+)"|icon: "([\w-]+)"|button\("[^"]*", "[^"]*", "([\w-]+)"', read(name)):
                 used.add("".join(found))
         self.assertGreater(len(used), 25)
@@ -45,7 +48,7 @@ class WebTest(unittest.TestCase):
         rooms = re.findall(r"^    // (\d+) · .*\n    \(\) =>", art, re.M)
         self.assertEqual([int(n) for n in rooms], [lvl["id"] for lvl in LEVELS])
         places = re.findall(r"^    (\w+): \(\) => base\(", art, re.M)
-        self.assertEqual(set(places), set(re.findall(r'pageHead\("(\w+)"', read("app.js") + read("live.js"))))
+        self.assertEqual(set(places), set(re.findall(r'pageHead\("(\w+)"', read("app.js") + read("live.js") + read("rounds.js"))))
         for wall in [f".lv{n}" for n in rooms] + [f".at-{p}" for p in places]:
             self.assertRegex(css, rf"(?m)^{re.escape(wall)} \{{[^}}]*--wall: #", wall)
 
@@ -53,7 +56,7 @@ class WebTest(unittest.TestCase):
         """One wrong name in a drawing stops the whole game, and no other test starts a browser."""
         known = {"if", "for", "while", "switch", "return", "catch", "function", "typeof", "of", "in", "async", "await"}
         browser = {"fetch", "setTimeout", "clearTimeout", "setInterval", "clearInterval", "requestAnimationFrame", "cancelAnimationFrame", "matchMedia",
-                   "parseInt", "parseFloat", "isNaN", "encodeURIComponent", "decodeURIComponent", "addEventListener", "getComputedStyle", "getSelection", "scrollTo", "alert", "confirm"}
+                   "parseInt", "parseFloat", "isNaN", "encodeURIComponent", "decodeURIComponent", "addEventListener", "removeEventListener", "getComputedStyle", "getSelection", "scrollTo", "alert", "confirm"}
         everywhere = {n for name in SCRIPTS + ("md.js",) for n in re.findall(r"window\.(\w+) = ", read(name))}
         total = 0
         for name in SCRIPTS + ("md.js",):
@@ -80,6 +83,16 @@ class WebTest(unittest.TestCase):
         given = re.search(r"const live = LIVE\(\{(.*?)\n  \}\);", read("app.js"), re.S).group(1)
         for name in re.findall(r"[\w$]+", wanted):
             self.assertRegex(given, rf"(?<![\w$]){re.escape(name)}\s*[,:]", name)
+
+        wanted = re.search(r"const \{([^}]*)\} = kit;", read("rounds.js")).group(1)
+        own = re.search(r"ROUNDS\(\{\n\s*\.\.\.kit, (.*?)\n    \}\);", read("live.js"), re.S).group(1)
+        for name in re.findall(r"[\w$]+", wanted) + re.findall(r"kit\.(\w+)", read("rounds.js")):
+            self.assertRegex(given + ", " + own + ",", rf"(?<![\w$]){re.escape(name)}\s*[,:]", name)
+
+    def test_every_part_of_an_interview_has_a_picture(self):
+        drawn = set(re.findall(r"^    (\w+): \(\) => rect\(0, 0, 320, 150", read("art.js"), re.M))
+        self.assertEqual(drawn, set(re.findall(r'card\(\d, "(\w+)"', read("rounds.js"))))
+        self.assertEqual(len(drawn), 4)
 
     def test_the_scripts_ask_for_nothing_from_the_internet(self):
         """The fonts are the only thing that may come from outside, and the game works without them."""
