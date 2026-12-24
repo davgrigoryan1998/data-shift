@@ -63,7 +63,9 @@ Do you have an error message? Paste it into the box on the same page. The game k
 
 - **❓ Clarify the request.** Some colleagues ask for vague things ("our biggest players", "the usual numbers"). Before the task starts, you choose which questions to ask. Good questions make the task clear; useless ones cost a star.
 - **📟 On call.** Every day, up to three short alerts from #alerts: a broken query, a bad pipeline, a leaked secret. Take one, find the bug, one answer only. Alerts unlock as you learn the ideas behind them.
-- **🎤 Mock interview.** Six questions from the ideas you've unlocked, 45 seconds each. It doesn't change your review cards.
+- **🎤 Interview practice.** 40 short problems in SQL and Python at four companies, the way they come in a real technical interview: a short question, a few tables, a shared editor and a clock. Ask the interviewer what isn't clear, because the answer is checked with data that you don't see: ties, empty values, days without any data. After each problem, you see a good solution, how to think about it, and the question that usually comes next. Solved problems come back after a week, or after three days if you were slow.
+  - **Technical screens** put two SQL problems and one in Python on one clock, 20 to 40 minutes. Two of three, and you're through.
+  - **Quick questions** are the talking part: six questions from the ideas you've unlocked, 45 seconds each. They don't change your review cards.
 - **📄 Portfolio.** On the Career page, the game writes `PORTFOLIO.md`: what you built, with links to your own code. Commit it with your work.
 
 ## Roadmap
@@ -111,6 +113,7 @@ data-shift/
 - **Reset progress** (Career page) backs up your progress in `.datashift/backups/` first, and you can bring it back on the same page.
 - Checks never change your files or your data: database queries run in read-only sessions, the warehouse is opened read-only, and file checks only read.
 - Three tasks in Level 1 (1.P1 to 1.P3) run a script of yours: `practice/bet.py`, `practice/bets.py` and `practice/players.py`. They run the same way as in your terminal, and the game stops them after a few seconds.
+- The interview practice runs what you type in its editor. SQL runs in a database in memory that can't open files, and Python runs in an empty temporary folder. Both are stopped after five seconds.
 - Level 9 runs your own `project/pipeline.py`, on copies of your files in a temporary folder. The game stops it after a minute.
 - Level 10 works with your own repository next to this folder, `../fan-shop-pipeline`. The game reads it, and runs your pipeline and your tests in temporary copies. For the last three tasks, it also opens two public addresses, without any login: the list of runs of your repository on GitHub, and your published page.
 - Level 11 starts an S3-compatible storage (RustFS) and Apache Spark in Docker, on your own computer only: all ports are bound to `127.0.0.1`. No account, no credit card, no bill. The checks only read, or try doors in a way that changes nothing.

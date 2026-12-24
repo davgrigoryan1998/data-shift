@@ -59,10 +59,15 @@ def _new_interview() -> dict:
     return {"best": 0, "best_total": 0, "runs": 0, "last_date": None}
 
 
+def _new_live() -> dict:
+    """The interview practice (live.py): a record for each problem, the running clock, and the technical screens."""
+    return {"problems": {}, "current": None, "screen": None, "screens": [], "xp": 0, "coffee_date": None}
+
+
 def _new_save() -> dict:
     return {"version": 1, "coffee": START_COFFEE, "completed": {}, "hints": {}, "fails": {},
             "quiz": {}, "puzzle": {}, "boss": {}, "clarify": {}, "questions": {}, "titles": [], "review": _new_review(),
-            "oncall": _new_oncall(), "interview": _new_interview()}
+            "oncall": _new_oncall(), "interview": _new_interview(), "live": _new_live()}
 
 
 def _read_save(path) -> dict:
@@ -72,6 +77,7 @@ def _read_save(path) -> dict:
     s["review"]["streak"] = {**_new_review()["streak"], **s["review"]["streak"]}
     s["oncall"] = {**_new_oncall(), **s.get("oncall", {})}
     s["interview"] = {**_new_interview(), **s.get("interview", {})}
+    s["live"] = {**_new_live(), **s.get("live", {})}
     return s
 
 
@@ -186,7 +192,7 @@ def mission_unlocked(s: dict, m: dict) -> bool:
 
 def xp_total(s: dict) -> int:
     return (sum(MISSIONS[mid]["xp"] for mid in s["completed"] if mid in MISSIONS)
-            + s["review"].get("xp", 0) + s["oncall"].get("xp", 0))
+            + s["review"].get("xp", 0) + s["oncall"].get("xp", 0) + s["live"].get("xp", 0))
 
 
 def rank_of(xp: int) -> dict:
@@ -282,6 +288,10 @@ ACHIEVEMENTS = [
      "test": lambda s: "12.5" in s["completed"]},
     {"id": "graduate", "name": "Ready for the real thing", "desc": "Finish the whole course.",
      "test": lambda s: "12.B" in s["completed"]},
+    {"id": "beat-the-clock", "name": "Beat the clock", "desc": "Solve 10 interview problems in time.",
+     "test": lambda s: sum(bool(r.get("in_time")) for r in s["live"]["problems"].values()) >= 10},
+    {"id": "offer", "name": "An offer on the table", "desc": "Solve all three problems of a technical screen.",
+     "test": lambda s: any(x["right"] == x["total"] for x in s["live"]["screens"])},
     {"id": "streak-3", "name": "Warming up", "desc": "Finish your daily review 3 days in a row.",
      "test": lambda s: s["review"]["streak"].get("best", 0) >= 3},
     {"id": "streak-7", "name": "A week of review", "desc": "Finish your daily review 7 days in a row.",
@@ -1122,6 +1132,7 @@ def _public_mission(s: dict, m: dict) -> dict:
 
 
 def payload() -> dict:
+    from . import live      # it needs this module, too
     with LOCK:
         s = load()
     xp = xp_total(s)
@@ -1149,6 +1160,7 @@ def payload() -> dict:
         "review": _review_payload(s),
         "oncall": _oncall_payload(s),
         "interview": {k: s["interview"].get(k) for k in ("best", "best_total", "runs")},
+        "live": live.summary(s),
         "portfolio_exists": (ROOT / "PORTFOLIO.md").exists(),
         "backup": _backup_info(),
         "player": {

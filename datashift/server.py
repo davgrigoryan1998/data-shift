@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import game
+from . import game, live
 from .paths import WEB
 
 app = FastAPI(title="Data Shift", docs_url=None, redoc_url=None)
@@ -50,6 +50,22 @@ class OncallIn(BaseModel):
 class InterviewIn(BaseModel):
     card: str
     choice: int
+
+
+class CodeIn(BaseModel):
+    code: str
+
+
+class AskIn(BaseModel):
+    n: int
+
+
+class ScreenIn(BaseModel):
+    company: str
+
+
+class AnswersIn(BaseModel):
+    answers: dict[str, str]
 
 
 LOCAL_NAMES = {"localhost", "127.0.0.1", "::1"}
@@ -167,6 +183,62 @@ def interview_answer(body: InterviewIn):
 @app.post("/api/interview/finish")
 def interview_finish():
     return _call(game.interview_finish)
+
+
+# These run the code that the player types on the page. `_foreign` keeps every other website out.
+@app.get("/api/live")
+def live_overview():
+    return live.overview()
+
+
+@app.get("/api/live/problem/{pid}")
+def live_problem(pid: str):
+    return _call(live.problem, pid)
+
+
+@app.post("/api/live/problem/{pid}/start")
+def live_start(pid: str):
+    return _call(live.start, pid)
+
+
+@app.post("/api/live/problem/{pid}/stop")
+def live_stop(pid: str):
+    return _call(live.stop, pid)
+
+
+@app.post("/api/live/problem/{pid}/ask")
+def live_ask(pid: str, body: AskIn):
+    return _call(live.ask, pid, body.n)
+
+
+@app.post("/api/live/problem/{pid}/run")
+def live_run(pid: str, body: CodeIn):
+    return _call(live.run, pid, body.code)
+
+
+@app.post("/api/live/problem/{pid}/submit")
+def live_submit(pid: str, body: CodeIn):
+    return _call(live.submit, pid, body.code)
+
+
+@app.post("/api/live/problem/{pid}/solution")
+def live_solution(pid: str):
+    return _call(live.give_up, pid)
+
+
+@app.post("/api/live/screen/start")
+def live_screen_start(body: ScreenIn):
+    return _call(live.screen_start, body.company)
+
+
+@app.post("/api/live/screen/submit/{pid}")
+def live_screen_submit(pid: str, body: CodeIn):
+    return _call(live.screen_submit, pid, body.code)
+
+
+@app.post("/api/live/screen/finish")
+def live_screen_finish(body: AnswersIn):
+    return _call(live.screen_finish, body.answers)
 
 
 @app.post("/api/portfolio")

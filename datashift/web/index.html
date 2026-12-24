@@ -36,7 +36,7 @@
         <a href="#/roadmap" data-tab="roadmap" data-short="Roadmap"><span class="nav-icon" data-icon="map"></span><span class="nav-label">Roadmap</span></a>
         <a href="#/review" data-tab="review" data-short="Review"><span class="nav-icon" data-icon="refresh"></span><span class="nav-label">Daily review</span><span id="review-count" class="nav-count" hidden></span></a>
         <a href="#/oncall" data-tab="oncall" data-short="On call"><span class="nav-icon" data-icon="bell"></span><span class="nav-label">On call</span><span id="oncall-count" class="nav-count" hidden></span></a>
-        <a href="#/interview" data-tab="interview" data-short="Interview"><span class="nav-icon" data-icon="mic"></span><span class="nav-label">Interview</span></a>
+        <a href="#/interview" data-tab="interview" data-short="Interview"><span class="nav-icon" data-icon="mic"></span><span class="nav-label">Interview</span><span id="live-count" class="nav-count" hidden></span></a>
         <a href="#/wiki" data-tab="wiki" data-short="Articles"><span class="nav-icon" data-icon="book"></span><span class="nav-label">Knowledge base</span></a>
         <a href="#/career" data-tab="career" data-short="Career"><span class="nav-icon" data-icon="briefcase"></span><span class="nav-label">Career</span></a>
         <a href="#/help" data-tab="help" data-short="Help"><span class="nav-icon" data-icon="help"></span><span class="nav-label">Help</span></a>
@@ -65,6 +65,7 @@
   <script src="film.js"></script>
   <script src="chart.js"></script>
   <script src="help.js"></script>
+  <script src="live.js"></script>
   <script>document.querySelectorAll("[data-icon]").forEach((el) => el.append(ICON(el.dataset.icon)));</script>
   <script src="app.js"></script>
 </body>

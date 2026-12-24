@@ -29,6 +29,11 @@
     daniel: { bg: "#8056d6", skin: "#d9a276", shade: "#bd845a", hair: "#33241f", top: "#23304f", top2: "#e9edf7", style: "wave", beard: true },
     jonas: { bg: "#dc5272", skin: "#f6d3ba", shade: "#e2b094", hair: "#d8a24a", top: "#35506e", top2: "#27405b", style: "side", glasses: true },
     priya: { bg: "#1494a8", skin: "#b97b50", shade: "#9b623d", hair: "#241a22", top: "#f2637e", top2: "#d64b67", style: "bun", earrings: true },
+    // the interviewers. They work at other companies
+    nora: { bg: "#c4506a", skin: "#f7d9c4", shade: "#e3b79c", hair: "#d9b45b", top: "#e9eef7", top2: "#2b4a5e", style: "bob", glasses: true },
+    theo: { bg: "#23808a", skin: "#6e4530", shade: "#573423", hair: "#17131b", top: "#f0e3c8", top2: "#cdb98d", style: "crop", glasses: true },
+    ines: { bg: "#d4702a", skin: "#dba67c", shade: "#bf875d", hair: "#3b2218", top: "#1f6d5c", top2: "#ffffff", style: "bun", earrings: true },
+    marek: { bg: "#46578a", skin: "#efc8a8", shade: "#d6a684", hair: "#8d93a3", top: "#262b41", top2: "#e9edf7", style: "wave", beard: true },
     you: { bg: "#2a3354", skin: "#e8b88f", shade: "#cf9a70", hair: "#4a3140", top: "#2fc48d", top2: "#1f9d6f", style: "you", headset: true },
   };
 
@@ -80,6 +85,16 @@
     if (!p) return "";
     return '<svg viewBox="0 0 64 64" aria-hidden="true">' + rect(0, 0, 64, 64, p.bg) + circ(32, 34, 25, "#fff", 'opacity=".1"') + bust(p) + "</svg>";
   }
+  // The signs of the companies where you have an interview.
+  const BRANDS = {
+    applebox: () => rect(0, 0, 64, 64, "#c4506a") + rect(14, 27, 36, 25, "#fff", 4) + rect(14, 27, 36, 8, "#ffd9df", 4) + rect(28.5, 27, 7, 12, "#c4506a", 1.5) +
+      line("M32 26c0-5 1-8 4-11", "#fff", 3) + shape("M35 20c1-6 6-9 13-9 0 7-5 10-13 9z", "#7fe0a5"),
+    hummi: () => rect(0, 0, 64, 64, "#23808a") + [[13, 26, 12], [21, 19, 26], [29, 11, 42], [37, 21, 22], [45, 15, 34]].map(([x, y, tall]) => rect(x, y, 5.6, tall, "#fff", 2.8)).join("") + circ(53.5, 32, 2.8, "#ffc95c"),
+    kickaway: () => rect(0, 0, 64, 64, "#d4702a") + line("M37 14h8M41 14l6 31M47 45c-3-7-9-7-13-1H17", "#fff", 4.4) + circ(16, 48, 6, "#fff") + circ(48, 48, 6, "#fff") + circ(16, 48, 2.3, "#d4702a") + circ(48, 48, 2.3, "#d4702a") +
+      line("M8 24h12M6 32h9", "#ffd3a8", 3),
+    fennbank: () => rect(0, 0, 64, 64, "#46578a") + shape("M32 11 54 24H10z", "#fff") + [15, 28.5, 42].map((x) => rect(x, 28, 7, 17, "#fff", 1.5)).join("") + rect(11, 48, 42, 5.5, "#fff", 2) + circ(32, 19.4, 2.6, "#46578a"),
+  };
+  const brand = (id) => (BRANDS[id] ? '<svg viewBox="0 0 64 64" aria-hidden="true">' + BRANDS[id]() + "</svg>" : "");
   // The same person, standing behind something in a room.
   const person = (who, x, y, s) => group(x, y, s, bust(PEOPLE[who]));
 
@@ -445,5 +460,5 @@
     return h >= 5 && h < 11 ? "morning" : h >= 11 && h < 17 ? "day" : h >= 17 && h < 21 ? "evening" : "night";
   }
 
-  window.ART = { face, room, city, daytime, PEOPLE };
+  window.ART = { face, brand, room, city, daytime, PEOPLE };
 })();

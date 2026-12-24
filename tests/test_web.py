@@ -8,9 +8,10 @@ import unittest
 from tests.helpers import REPO
 from datashift import game
 from datashift.content import LEVELS, MISSIONS, NPCS
+from datashift.content.interview import COMPANIES
 
 WEB = REPO / "datashift" / "web"
-SCRIPTS = ("app.js", "guide.js", "film.js", "art.js", "chart.js", "icons.js")
+SCRIPTS = ("app.js", "guide.js", "film.js", "art.js", "chart.js", "icons.js", "live.js")
 
 
 def read(name: str) -> str:
@@ -28,7 +29,7 @@ class WebTest(unittest.TestCase):
     def test_every_icon_exists(self):
         self.assertGreater(len(ICONS), 40)
         used = set(re.findall(r'data-icon="([\w-]+)"', read("index.html")))
-        for name in ("app.js", "guide.js", "film.js"):
+        for name in ("app.js", "guide.js", "film.js", "live.js"):
             for found in re.findall(r'(?:ICON|tile|medal|nudgeEl)\("([\w-]+)"|icon: "([\w-]+)"|button\("[^"]*", "[^"]*", "([\w-]+)"', read(name)):
                 used.add("".join(found))
         self.assertGreater(len(used), 25)
@@ -44,7 +45,7 @@ class WebTest(unittest.TestCase):
         rooms = re.findall(r"^    // (\d+) · .*\n    \(\) =>", art, re.M)
         self.assertEqual([int(n) for n in rooms], [lvl["id"] for lvl in LEVELS])
         places = re.findall(r"^    (\w+): \(\) => base\(", art, re.M)
-        self.assertEqual(set(places), set(re.findall(r'pageHead\("(\w+)"', read("app.js"))))
+        self.assertEqual(set(places), set(re.findall(r'pageHead\("(\w+)"', read("app.js") + read("live.js"))))
         for wall in [f".lv{n}" for n in rooms] + [f".at-{p}" for p in places]:
             self.assertRegex(css, rf"(?m)^{re.escape(wall)} \{{[^}}]*--wall: #", wall)
 
@@ -57,7 +58,7 @@ class WebTest(unittest.TestCase):
         total = 0
         for name in SCRIPTS + ("md.js",):
             code = re.sub(r"""//[^\n"'`]*$|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'""", "", read(name), flags=re.M | re.S)
-            made = set(re.findall(r"(?:const|let|var|function\*?)\s+(\w+)", code)) | set(re.findall(r"[,(\[{]\s*(\w+)(?=\s*[,)\]}=])", code)) | set(re.findall(r",\s*(\w+) = ", code)) | set(re.findall(r"(\w+) =>", code))
+            made = set(re.findall(r"(?:const|let|var|function\*?)\s+(\w+)", code)) | set(re.findall(r"[,(\[{]\s*(\w+)(?=\s*[,)\]}=])", code)) | set(re.findall(r",\s*(\w+) = ", code)) | set(re.findall(r"(\w+) =>", code)) | set(re.findall(r"^\s+(\w+)\([^()]*\) \{", code, re.M))
             called = {n for n in re.findall(r"(?<![.\w\\])([a-zA-Z_]\w*)\(", code) if not n[0].isupper()}
             total += len(called)
             self.assertEqual(called - made - known - browser - everywhere, set(), name)
@@ -65,9 +66,20 @@ class WebTest(unittest.TestCase):
 
     def test_everyone_who_writes_has_a_portrait(self):
         faces = set(re.findall(r"^    (\w+): \{ bg: ", read("art.js"), re.M))
-        self.assertEqual(faces, set(NPCS) - {"system"} | {"you"})   # "system" lines are only a channel and a time
+        self.assertEqual(faces, set(NPCS) - {"system"} | {"you"} | {c["who"] for c in COMPANIES})   # "system" lines are only a channel and a time
         for mid, m in MISSIONS.items():
             self.assertLessEqual({npc for npc, _ in m["story"] + m.get("debrief", [])}, set(NPCS), mid)
+
+    def test_every_company_has_a_logo(self):
+        logos = re.search(r"const BRANDS = \{(.*?)\n  \};", read("art.js"), re.S).group(1)
+        self.assertEqual(re.findall(r"^    (\w+): ", logos, re.M), [c["id"] for c in COMPANIES])
+
+    def test_the_kit_of_the_interview_pages_is_complete(self):
+        """live.js gets its tools from app.js. A tool that's missing there would only show up on the one page that uses it."""
+        wanted = re.search(r"const \{([^}]*)\} = kit;", read("live.js")).group(1)
+        given = re.search(r"const live = LIVE\(\{(.*?)\n  \}\);", read("app.js"), re.S).group(1)
+        for name in re.findall(r"[\w$]+", wanted):
+            self.assertRegex(given, rf"(?<![\w$]){re.escape(name)}\s*[,:]", name)
 
     def test_the_scripts_ask_for_nothing_from_the_internet(self):
         """The fonts are the only thing that may come from outside, and the game works without them."""

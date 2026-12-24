@@ -253,6 +253,9 @@
     const waiting = G.oncall.offered.length > 0 && !G.oncall.done_today;
     alert.textContent = waiting ? "1" : "";
     alert.hidden = !waiting;
+    const again = $("#live-count");
+    again.textContent = G.live.due ? String(G.live.due) : "";
+    again.hidden = !G.live.due;
   }
 
   // Colours: like the computer, always light or always dark. index.html sets it before the first paint.
@@ -1219,9 +1222,9 @@
     render();
   }
 
-  function viewInterview() {
+  function viewTalk() {
     const v = h("div", { class: "view" });
-    v.append(pageHead("interview", "Mock interview", "A hiring manager asks " + 6 + " questions about ideas you've already learned, interview questions first. You have 45 seconds for each one, like a real conversation: no time to look things up.", "Practice: it doesn't change your review cards"));
+    v.append(pageHead("interview", "Quick questions", "A hiring manager asks six questions about ideas you've already learned, interview questions first. You have 45 seconds for each one, like a real conversation: no time to look things up.", "Practice: it doesn't change your review cards"));
     if (iv.qs) {
       const q = iv.qs[iv.i];
       const last = iv.last;
@@ -1258,14 +1261,14 @@
         h("p", null, d.verdict),
         h("p", { class: "muted small" }, (d.new_best ? "New personal best! " : "") + (d.coffee ? "+1 coffee for a strong interview today." : "")),
         h("div", { class: "row-actions" },
-          h("button", { class: "btn primary", type: "button", onclick: startInterview }, "Try another interview"),
-          h("a", { class: "btn", href: "#/review" }, "Daily review"))));
+          h("button", { class: "btn primary", type: "button", onclick: startInterview }, "Six more questions"),
+          h("a", { class: "btn", href: "#/interview" }, "Interview practice"))));
       return v;
     }
     const I = G.interview;
     v.append(centerCard(medal("mic"), h("h2", null, "Ready when you are"),
-      h("p", { class: "muted" }, I.runs ? "Best so far: " + I.best + " of " + I.best_total + " · " + plural(I.runs, "interview") + " done" : "Your first interview. Breathe, and read each question twice."),
-      h("button", { class: "btn primary big", type: "button", disabled: G.review.unlocked < 4 || null, onclick: startInterview }, "Start the interview"),
+      h("p", { class: "muted" }, I.runs ? "Best so far: " + I.best + " of " + I.best_total + " · " + plural(I.runs, "round") + " done" : "Your first round. Breathe, and read each question twice."),
+      h("button", { class: "btn primary big", type: "button", disabled: G.review.unlocked < 4 || null, onclick: startInterview }, "Start"),
       G.review.unlocked < 4 ? h("p", { class: "muted small" }, "Finish a few more tasks first: you need at least 4 review cards.") : null));
     return v;
   }
@@ -1278,6 +1281,13 @@
       render();
     } catch (e) { toast(e.message, "bad"); }
   }
+
+  // ------------------------------------------------------------ interview practice: the pages are in live.js
+  const live = LIVE({
+    $, h, md, mdInline, api, chip, tile, medal, face, mark, pageHead, centerCard, nudgeEl, explainEl, reportEl, promoEl, toast, confetti, plural, fmtDate, render,
+    reload: refresh, game: () => G,
+    badgeEl: (a) => h("p", { class: "lc-badge" }, ICON(MEDALS[a.id] || "trophy"), h("span", null, "Badge: ", h("strong", null, a.name), " · " + a.desc)),
+  });
 
   // ------------------------------------------------------------ help: setup doctor + frequent problems
   const doc = { busy: false, result: null };
@@ -1415,7 +1425,7 @@
   const MEDALS = { "first-task": "flag", onboarded: "building", flawless: "star", "never-give-up": "mountain", bookworm: "book", fanout: "branch", windows: "table",
     incident: "siren", trusted: "shield", "self-made": "wrench", "lake-builder": "waves", "feed-cleaner": "sparkle", "safe-rerun": "refresh", "first-warehouse": "box",
     guardian: "bug", cohorts: "users", "cost-cutter": "scissors", star: "nodes", contract: "file", autopilot: "clock", pager: "bell", launch: "rocket", "no-guide": "map", owner: "box", unmasked: "search", released: "rocket", locksmith: "key", "fair-share": "users", "good-manners": "chat", "exactly-once": "waves", graduate: "trophy",
-    "streak-3": "flame", "streak-7": "flame", "sharp-memory": "bulb" };
+    "streak-3": "flame", "streak-7": "flame", "sharp-memory": "bulb", "beat-the-clock": "clock", offer: "briefcase" };
 
   // A web of the skills. Each axis fills as you earn XP in that skill.
   function skillRadar(skills, max) {
@@ -1466,7 +1476,11 @@
           h("div", { class: "ready-row" },
             h("span", { class: "bar" }, h("span", { style: "width:" + Math.round(G.review.interview_ready / Math.max(1, G.review.interview_total) * 100) + "%" })),
             h("span", null, G.review.interview_ready + " of " + G.review.interview_total + " known")),
-          h("div", { class: "row-actions" }, h("a", { class: "btn", href: "#/interview" }, ICON("mic"), "Practise a mock interview")))),
+          h("p", { class: "muted" }, "In a technical interview, you also write SQL and Python while the clock is running. A problem counts once you've solved it in time."),
+          h("div", { class: "ready-row" },
+            h("span", { class: "bar" }, h("span", { style: "width:" + Math.round(G.live.in_time / G.live.total * 100) + "%" })),
+            h("span", null, G.live.in_time + " of " + G.live.total + " in time")),
+          h("div", { class: "row-actions" }, h("a", { class: "btn", href: "#/interview" }, ICON("mic"), "Practise for an interview")))),
       h("section", { class: "card" }, h("h2", { class: "card-title" }, "Skills"),
         h("div", { class: "skills-wrap" }, skillRadar(p.skills, maxSkill),
           h("ul", { class: "skills" }, Object.entries(p.skills).map(([k, v]) =>
@@ -1482,6 +1496,7 @@
             if (!confirm("Bring back " + tasksText(G.backup.tasks) + " from " + fmtDateTime(G.backup.at) + "? The progress you have now will be backed up in its place.")) return;
             try {
               const r = await api("/api/restore", {});
+              live.forget();
               rv.last = null;
               await refresh();
               toast("Your progress is back: " + tasksText(r.tasks) + " done.", "good");
@@ -1491,6 +1506,7 @@
             if (!confirm("Start again from day one? Your progress is backed up first, so you can bring it back on this page.")) return;
             try {
               await api("/api/reset", {});
+              live.forget();
               Object.keys(localStorage).filter((k) => /^pl-(seen|steps)-/.test(k)).forEach((k) => localStorage.removeItem(k));
               rv.last = null;
               location.hash = "#/roadmap";
@@ -1523,13 +1539,13 @@
     else if (r.view === "wiki") v = viewWiki();
     else if (r.view === "review") v = viewReview();
     else if (r.view === "oncall") v = viewOncall();
-    else if (r.view === "interview") v = viewInterview();
+    else if (r.view === "interview") v = r.arg === "talk" ? viewTalk() : live.view(r.arg);
     else if (r.view === "help") v = viewHelp();
     else if (r.view === "career") v = viewCareer();
     else v = viewRoadmap();
     if (location.hash !== renderedRoute) { v.classList.add("enter"); renderedRoute = location.hash; }
     const hadFocus = document.activeElement && document.activeElement.getAttribute("data-autofocus");
-    $("#app").replaceChildren(v);
+    if ($("#app").firstElementChild !== v) $("#app").replaceChildren(v);   // a page that stays the same keeps its cursor
     const af = $("#app").querySelector("[data-autofocus]");
     if (af && hadFocus) af.focus({ preventScroll: true });
     if (spy) spy();

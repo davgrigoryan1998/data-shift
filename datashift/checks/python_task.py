@@ -65,8 +65,10 @@ def run_python(*args: str, cwd: Path | None = None, seconds: float | None = None
         stopped = True
         p.kill()
         p.wait()
-    for r in readers:
+    for r, stream in zip(readers, (p.stdout, p.stderr)):
         r.join(2)
+        if not r.is_alive():
+            stream.close()
     out, err = (texts[k].decode("utf-8", "replace").replace("\r\n", "\n") for k in ("out", "err"))
     return Run(p.returncode, out, err, stopped or flood.is_set())
 

@@ -166,5 +166,5 @@
     return out;
   }
 
-  window.GUIDE = { dress, sections };
+  window.GUIDE = { dress, sections, paint };
 })();
