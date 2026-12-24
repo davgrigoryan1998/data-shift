@@ -1,6 +1,6 @@
 """Tasks 1.P1 to 1.P3: the player's first Python scripts.
 
-Only these checks and the ones of Levels 9 to 11 run the player's own code. It runs like in the terminal: in a process of its own,
+Only these checks and the ones of Levels 9 to 12 run the player's own code. It runs like in the terminal: in a process of its own,
 with the project's Python. The game stops it after a few seconds, so a loop that never ends can't block it.
 """
 from __future__ import annotations
@@ -36,10 +36,12 @@ class Run(NamedTuple):
     stopped: bool      # the game had to stop it
 
 
-def run_python(*args: str, cwd: Path | None = None, seconds: float | None = None, exe: Path | None = None) -> Run:
-    """Run the project's Python in the project folder (or in `cwd`), the way the player does it. `exe` is another project's Python."""
+def run_python(*args: str, cwd: Path | None = None, seconds: float | None = None, exe: Path | None = None, more: dict[str, str] | None = None) -> Run:
+    """Run the project's Python in the project folder (or in `cwd`), the way the player does it. `exe` is another project's Python.
+    `more` are extra environment variables."""
     env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONDONTWRITEBYTECODE": "1",   # no __pycache__ in the player's folders
-           "PYTHON_COLORS": "0", "NO_COLOR": "1"}   # and no colour codes in the text of an error
+           "PYTHON_COLORS": "0", "NO_COLOR": "1",    # and no colour codes in the text of an error
+           **(more or {})}
     p = subprocess.Popen([str(exe or sys.executable), *args], cwd=cwd or ROOT, env=env, stdin=subprocess.DEVNULL,
                          stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     texts: dict[str, bytes] = {"out": b"", "err": b""}
@@ -134,7 +136,8 @@ def find_script(rep: Report, name: str) -> Path | None:
         hint = f"There's a file `{found}`. " + (f"Its name must end with `.py`: rename it to `{name}`." if found.endswith(".txt")
                                               else f"Move it into the folder `{folder}`.")
     else:
-        hint = f"Create the folder `{folder}` in the project folder, and the file `{file}` in it."
+        hint = (f"Create the file `{file}` in your folder `{folder}`." if (ROOT / folder).is_dir()
+                else f"Create the folder `{folder}` in the project folder, and the file `{file}` in it.")
     rep.fail(f"Your script `{name}` is there", hint)
     return None
 

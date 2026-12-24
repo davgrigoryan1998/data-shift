@@ -70,6 +70,7 @@
 .lv9 { --wall: #4c6424; --lv: #c3e56b; }
 .lv10 { --wall: #46506b; --lv: #ff8a4c; }
 .lv11 { --wall: #3d86bd; --lv: #8fd8ff; }
+.lv12 { --wall: #7b2f7f; --lv: #f59bf2; }
 /* and one wall for each page that isn't a level */
 .at-review { --wall: #56703a; }
 .at-oncall { --wall: #262d55; }

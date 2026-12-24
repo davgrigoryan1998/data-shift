@@ -1208,6 +1208,7 @@ LEVEL = {
                 ("sam", "At least once. One file per day. I'll put that on a T-shirt."),
                 ("lena", "Look at what you've got now: a lake, keys that open one door, and jobs that run on one computer or on a hundred. If a job ad says \"AWS\" and \"Spark\", don't close the page anymore. **You can talk about both, and you've done it.** ☁️"),
                 ("lena", "One honest tip: in an interview, say that you worked with S3-compatible storage and Spark on your own computer. Then tell them about the zero, and about the 96. A true story is worth more than a big name."),
+                ("sam", "By the way, Maya has a new idea: bets while the match is on. She says it's *a small change*."),
             ],
             "reward_title": "Cloud Walker",
         },

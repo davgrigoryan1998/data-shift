@@ -8,8 +8,10 @@ import json
 import re
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from tests import helpers
@@ -202,7 +204,10 @@ class MistakesTest(unittest.TestCase):
 
     def test_the_file_is_missing_or_somewhere_else(self):
         says = lambda: failed(task.first_script({}))[0][1]  # noqa: E731
-        self.assertIn("Create the folder `practice`", says())
+        with tempfile.TemporaryDirectory() as empty, mock.patch.object(task, "ROOT", Path(empty)):
+            self.assertIn("Create the folder `practice`", says())
+        (ROOT / "practice").mkdir(exist_ok=True)
+        self.assertIn("Create the file `bet.py` in your folder `practice`", says())
         put("bet.py", bet_script())
         self.assertIn("There's a file `bet.py`. Move it into the folder `practice`", says())
         put("practice/bet.py.txt", bet_script())

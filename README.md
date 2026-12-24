@@ -4,9 +4,9 @@ Learn data engineering by playing a game about your first data job.
 
 You join **Playline**, a young online sportsbook and casino, as a data intern. Your colleagues send you real tasks: set up a database, generate realistic data, fix a broken revenue report, solve an incident. Each level is a new stage of the company, and your job title grows from *Data Intern* to *Head of Data*.
 
-The game gives you the tasks and checks your work. **You do the work in real tools on your own computer**: VS Code, the terminal, Docker, Postgres, DBeaver, DuckDB, dbt, Airflow, pytest, GitHub Actions and Spark. When you press **Run checks**, the game looks at your real files and your real database.
+The game gives you the tasks and checks your work. **You do the work in real tools on your own computer**: VS Code, the terminal, Docker, Postgres, DBeaver, DuckDB, dbt, Airflow, pytest, GitHub Actions, Spark and Kafka. When you press **Run checks**, the game looks at your real files and your real database.
 
-**No Docker on your computer?** Docker on Windows needs WSL 2, which doesn't install everywhere. Install PostgreSQL for Windows instead (task 0.2 explains how). Every task until Level 6 works with it. (Levels 6 and 11 need Docker.)
+**No Docker on your computer?** Docker on Windows needs WSL 2, which doesn't install everywhere. Install PostgreSQL for Windows instead (task 0.2 explains how). Every task until Level 6 works with it. (Levels 6, 11 and 12 need Docker.)
 
 The lessons follow *Fundamentals of Data Engineering* (Reis & Housley).
 
@@ -57,7 +57,7 @@ Every finished task unlocks a few **review cards**: short new questions about it
 
 Open **Help** in the sidebar and press **Check my setup**. The setup doctor checks Python, Git, Docker, your container, `.env`, the database port and login, and DBeaver, and explains each problem with its fix. Below it are answers to the most frequent problems.
 
-Do you have an error message? Paste it into the box on the same page. The game knows more than 60 frequent problems, from Python and Docker to Airflow and Spark, and shows you the answer to yours.
+Do you have an error message? Paste it into the box on the same page. The game knows more than 70 frequent problems, from Python and Docker to Airflow, Spark and Kafka, and shows you the answer to yours.
 
 ## More ways to practise
 
@@ -82,6 +82,7 @@ Do you have an error message? Paste it into the box on the same page. The game k
 | 9 | Your Own Project | The big project: a brief instead of a guide, your own pipeline for messy data, fault injection, a README for employers, a source that changes | playable |
 | 10 | Ship It Safely | Tests with pytest that catch real bugs, pull requests, CI and CD with GitHub Actions, a public project with a live page | playable |
 | 11 | Into the Cloud | S3-compatible storage with boto3, access policies, cheap queries on a data lake, Apache Spark on ten million events: shuffles, skew, small files | playable |
+| 12 | The Live Room | A partner's API with pages, limits and bad days, Apache Kafka, a consumer that survives a crash, Spark Structured Streaming with windows and watermarks, dead letters | playable |
 
 ## Project folders
 
@@ -95,6 +96,7 @@ data-shift/
 ├── dbt/          YOUR dbt project (Level 5)
 ├── airflow/      YOUR Airflow image and DAGs (Level 6)
 ├── cloud/        YOUR own small cloud: its settings and your Spark jobs (Level 11)
+├── stream/       YOUR Kafka and the programs that read from it (Level 12)
 ├── project/      YOUR own project (Level 9). In Level 10, it moves to its own folder, ../fan-shop-pipeline
 ├── inbox/        files that partners send to Playline (input for some tasks)
 ├── data/         YOUR data lake, warehouse and other data files (never committed)
@@ -107,11 +109,13 @@ data-shift/
 
 - The game server only listens on `127.0.0.1` (your own computer), and it ignores requests from other websites open in your browser.
 - **Reset progress** (Career page) backs up your progress in `.datashift/backups/` first, and you can bring it back on the same page.
-- Checks never change anything: database queries run in read-only sessions, the warehouse is opened read-only, and file checks only read.
+- Checks never change your files or your data: database queries run in read-only sessions, the warehouse is opened read-only, and file checks only read.
 - Three tasks in Level 1 (1.P1 to 1.P3) run a script of yours: `practice/bet.py`, `practice/bets.py` and `practice/players.py`. They run the same way as in your terminal, and the game stops them after a few seconds.
 - Level 9 runs your own `project/pipeline.py`, on copies of your files in a temporary folder. The game stops it after a minute.
 - Level 10 works with your own repository next to this folder, `../fan-shop-pipeline`. The game reads it, and runs your pipeline and your tests in temporary copies. For the last three tasks, it also opens two public addresses, without any login: the list of runs of your repository on GitHub, and your published page.
 - Level 11 starts an S3-compatible storage (RustFS) and Apache Spark in Docker, on your own computer only: all ports are bound to `127.0.0.1`. No account, no credit card, no bill. The checks only read, or try doors in a way that changes nothing.
+- Level 12 starts Apache Kafka and a website for it in Docker, also only on `127.0.0.1`. The partner's API is a small web server on your own computer, and it runs only while you want it to.
+- Level 12 also runs copies of your scripts against a small API and a small Kafka of the game's own. For the consumers, it makes an empty database next to yours (`datashift_check_…`) and deletes it some seconds later. That's the only thing that a check ever writes to your Postgres, and your own tables are only read.
 - One tool does write to your database, and only when you run it: `python -m datashift.tools.app_activity` (Level 3) acts like Playline's app, placing and settling bets.
 - `.env` and your saved progress are in `.gitignore`. Keep it that way.
 
@@ -123,4 +127,4 @@ Run the test suite from the project folder:
 python -m unittest discover -s tests -t . -v
 ```
 
-The tests run in a temporary folder (`DATASHIFT_ROOT`), so your files and progress are never touched. Checks that need Postgres use an in-memory DuckDB stand-in. The guides of Levels 1 to 4 can also be tested on a real Postgres: with `DATASHIFT_DOCKER=1`, `tests.test_level1`, `tests.test_level8` and `tests.test_guides` start throwaway containers and run every script and query the way a player would. Task 1.G is tested on throwaway Git repositories with their own settings. The tests of Levels 5, 7 and 8 run real dbt: install `dbt-duckdb` (or point `DATASHIFT_DBT` at a dbt executable), otherwise they're skipped. The tests of Level 10 build a throwaway repository with its own Python, use a folder as "GitHub", and run a small stand-in for pytest. To use the real one, set `DATASHIFT_PYTEST` to a folder that has it (`pip install --target <folder> pytest`). The tests of Level 11 also need `DATASHIFT_DOCKER=1`, `boto3`, and the images `rustfs/rustfs:1.1.0` and `apache/spark:4.3.0`. They start throwaway clouds on their own ports, and run every script and Spark job of the guides. Run the Spark tests one after the other: each one needs about 2 GB of memory.
+The tests run in a temporary folder (`DATASHIFT_ROOT`), so your files and progress are never touched. Checks that need Postgres use an in-memory DuckDB stand-in. The guides of Levels 1 to 4 can also be tested on a real Postgres: with `DATASHIFT_DOCKER=1`, `tests.test_level1`, `tests.test_level8` and `tests.test_guides` start throwaway containers and run every script and query the way a player would. Task 1.G is tested on throwaway Git repositories with their own settings. The tests of Levels 5, 7 and 8 run real dbt: install `dbt-duckdb` (or point `DATASHIFT_DBT` at a dbt executable), otherwise they're skipped. The tests of Level 10 build a throwaway repository with its own Python, use a folder as "GitHub", and run a small stand-in for pytest. To use the real one, set `DATASHIFT_PYTEST` to a folder that has it (`pip install --target <folder> pytest`). The tests of Level 11 also need `DATASHIFT_DOCKER=1`, `boto3`, and the images `rustfs/rustfs:1.1.0` and `apache/spark:4.3.0`. They start throwaway clouds on their own ports, and run every script and Spark job of the guides. Run the Spark tests one after the other: each one needs about 2 GB of memory. The tests of Level 12 need `requests` and `confluent-kafka`, and most of them only Postgres in Docker: the Kafka for them lives in memory. Two classes use the real one (`apache/kafka:4.4.0`, `kafbat/kafka-ui:v1.5.1`), and one of them also Spark.

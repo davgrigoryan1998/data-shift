@@ -1354,7 +1354,7 @@
 
   // ------------------------------------------------------------ first-run welcome tour
   const WELCOME = [
-    { room: 0, title: "Welcome to Playline", text: "You've just joined the data team of **Playline**, a young online sportsbook and casino, as a **data intern**. Over 12 levels, the company grows from 5,000 to two million players, and you grow with it, all the way to **Head of Data**." },
+    { room: 0, title: "Welcome to Playline", text: "You've just joined the data team of **Playline**, a young online sportsbook and casino, as a **data intern**. Over 13 levels, the company grows from 5,000 to two million players, and you grow with it, all the way to **Head of Data**." },
     { room: 3, title: "Real work, in real tools", text: "Your colleagues send you tasks in chat. You do them on your own computer, in **VS Code, the terminal, Docker, Postgres, DBeaver and DuckDB**. Then you press **Run checks**: the game looks at your real files and database, and tells you what's right and what to fix." },
     { room: 8, title: "XP, stars and coffee", text: "Every task turns on a light in the office and gives you **XP**, and XP gives you new job titles. Your review score is 1 to 3 **stars**. Stuck? Spend **coffee** to ask a senior for a hint, but each hint costs a star. Try on your own first." },
     { room: "review", title: "Five minutes a day", text: "**Daily review** brings back what you learned, just before you'd forget it. **On call** gives you one short bug to find each day. Both keep your **streak** alive. When something doesn't work, the **Help** page checks your setup for you." },
@@ -1414,7 +1414,7 @@
   // ------------------------------------------------------------ career
   const MEDALS = { "first-task": "flag", onboarded: "building", flawless: "star", "never-give-up": "mountain", bookworm: "book", fanout: "branch", windows: "table",
     incident: "siren", trusted: "shield", "self-made": "wrench", "lake-builder": "waves", "feed-cleaner": "sparkle", "safe-rerun": "refresh", "first-warehouse": "box",
-    guardian: "bug", cohorts: "users", "cost-cutter": "scissors", star: "nodes", contract: "file", autopilot: "clock", pager: "bell", launch: "rocket", "no-guide": "map", owner: "box", unmasked: "search", released: "rocket", locksmith: "key", "fair-share": "users", graduate: "trophy",
+    guardian: "bug", cohorts: "users", "cost-cutter": "scissors", star: "nodes", contract: "file", autopilot: "clock", pager: "bell", launch: "rocket", "no-guide": "map", owner: "box", unmasked: "search", released: "rocket", locksmith: "key", "fair-share": "users", "good-manners": "chat", "exactly-once": "waves", graduate: "trophy",
     "streak-3": "flame", "streak-7": "flame", "sharp-memory": "bulb" };
 
   // A web of the skills. Each axis fills as you earn XP in that skill.

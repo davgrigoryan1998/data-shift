@@ -750,6 +750,87 @@ ONCALL = [
      "options": ["Good idea, it saves money", "Don't: `overwrite` empties the folder first. If the job stops in the middle, the events are gone", "It works, but only with CSV", "Only do it at night"],
      "answer": 1,
      "explain": "Write to a new place, compare the counts, and only then delete the old files. Spark even refuses to overwrite a path that it's reading from. Table formats like **Iceberg** and **Delta Lake** solve this for you."},
+    {"id": "oc-round-number", "after": "12.2", "difficulty": 1, "npc": "maya", "title": "Exactly 500 invoices, every month",
+     "text": md("""
+        A script gets our invoices from the API of a partner:
+
+        ```python
+        r = requests.get(URL, params={"limit": 500}, timeout=10)
+        r.raise_for_status()
+        save(r.json()["invoices"])
+        ```
+
+        It never fails. In March we had 500 invoices, in April 500, and in May 500. What do you tell me?
+     """),
+     "options": ["\"Business is very stable\"", "\"The timeout is too short\"", "\"The script reads only the first page. We've probably lost invoices since March\"", "\"The partner has made a mistake\""],
+     "answer": 2,
+     "explain": "Three times a round number that's also the limit: that's no accident. Go through all pages, load March to May again, and add a check that compares your count with the partner's."},
+    {"id": "oc-retry-storm", "after": "12.3", "difficulty": 2, "npc": "sam", "title": "The more we ask, the worse it gets",
+     "text": md("""
+        The payment service had a problem for one minute. Now it's been down for an hour. This is in 300 of our programs:
+
+        ```python
+        while True:
+            try:
+                return requests.get(URL, timeout=2).json()
+            except Exception:
+                pass
+        ```
+
+        What keeps the service down?
+     """),
+     "options": ["300 programs ask again at once, without a pause, so it never gets back on its feet", "The timeout of 2 seconds is too long", "`requests` is the wrong library", "JSON is too slow"],
+     "answer": 0,
+     "explain": "This is a **retry storm**. Wait longer after each try, add a random part, and give up at some point. And `except Exception: pass` hides every other mistake, too."},
+    {"id": "oc-hot-partition", "after": "12.4", "difficulty": 3, "npc": "sam", "title": "Eleven consumers are bored",
+     "text": md("""
+        Our topic `bets` has 12 partitions, and 12 consumers read it. The lag of one partition is 800,000. The other eleven have 0. The producer does this:
+
+        ```python
+        producer.produce("bets", key=bet["country"], value=...)
+        ```
+
+        70 percent of our players are from one country. What do you change?
+     """),
+     "options": ["Add 12 more consumers", "Restart the slow consumer", "Delete the full partition", "The key: with `player_id`, the bets spread over all partitions, and the bets of one player still stay in order"],
+     "answer": 3,
+     "explain": "Same key, same partition. So one big country fills one partition: a **hot partition**. It's the same idea as the skew in Spark. More consumers don't help, because one partition has only one reader."},
+    {"id": "oc-commit-first", "after": "12.5", "difficulty": 2, "npc": "jonas", "title": "Three bets are gone",
+     "text": md("""
+        After each restart of this consumer, two or three bets are missing in the table. In Kafka, they're all there.
+
+        ```python
+        for m in consumer.consume(100, 1.0):
+            consumer.commit(m)
+            bet = json.loads(m.value())
+            save_to_database(bet)
+        ```
+
+        Why?
+     """),
+     "options": ["100 messages are too many", "The bookmark moves **before** the bet is saved. A restart between the two lines loses it", "`json.loads` is too slow", "Kafka deletes messages after a restart"],
+     "answer": 1,
+     "explain": "Save first, commit afterwards, and make the saving safe to repeat. To get the lost bets back, reset the offsets and read again: they're still in the topic."},
+    {"id": "oc-arrival-time", "after": "12.6", "difficulty": 2, "npc": "daniel", "title": "A wave of bets at 21:10",
+     "text": md("""
+        On my page, the bets per minute go up like a rocket at 21:10. But at 21:10, nothing happened in the match! Sam says that a mobile network was down from 20:50 to 21:10. The query is:
+
+        ```sql
+        SELECT date_trunc('minute', saved_at) AS minute, count(*)
+        FROM live.bets
+        GROUP BY 1
+        ```
+     """),
+     "options": ["Somebody is attacking us", "The database clock is wrong", "It counts by the time of **arrival**. With `placed_at`, the bets go back to the minutes when people really placed them", "The network counted the bets twice"],
+     "answer": 2,
+     "explain": "`saved_at` is processing time, `placed_at` is event time. For \"When did people bet?\" you need the second one. The first one is useful, too: it shows you how late your data is."},
+    {"id": "oc-dead-circle", "after": "12.B", "difficulty": 3, "npc": "sam", "title": "14 dead letters, 40,000 messages",
+     "text": md("""
+        I've written a small job that empties our dead letter queue. Every minute, it sends everything from `bets.dead` back to `bets`. Yesterday there were 14 dead letters. Since then, 40,000 messages went through both topics, and there are still 14. What's going on?
+     """),
+     "options": ["They're still broken, so the consumer puts them aside again, every minute. Only send back what's really repaired", "Kafka makes copies", "One minute is too short", "The topic needs more partitions"],
+     "answer": 0,
+     "explain": "A message that can't be repaired must not go back. Repair it first, and check it with the same rules as the consumer. For the rest, count the tries in a header, and call a person after the third one."},
     {"id": "oc-backfill-all", "after": "2.B", "difficulty": 3, "npc": "maya", "title": "A one-row fix, a three-hour job",
      "text": md("""
         Sam fixed 12 bets from last March. The team re-runs the full lake rebuild, which takes three hours and rewrites five years of files. During the rebuild, the dashboard shows half-empty months.

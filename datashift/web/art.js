@@ -2,7 +2,7 @@
    Plain SVG made by hand, so the game needs no image files and works offline.
 
    ART.face(who)        a portrait (64 x 64)
-   ART.room(place)      the room of a level (0 to 11), or of a page ("review", "help"...). 360 x 150, the floor starts at y = 126
+   ART.room(place)      the room of a level (0 to 12), or of a page ("review", "help"...). 360 x 150, the floor starts at y = 126
    ART.city(levels)     the office tower: every level is a floor, every task is a window */
 (function () {
   "use strict";
@@ -259,6 +259,27 @@
         line("M" + x + " 76v-6", "#1f3f63", 1.6) + circ(x, 69, 2.4, c, 'class="led"') + rect(x - 9, 75, 18, 14, "#f1f5fb", 4.5) + rect(x - 6.4, 78, 12.8, 7, "#14243f", 2.6) + circ(x - 2.8, 81.5, 1.4, c) + circ(x + 2.8, 81.5, 1.4, c) + rect(x - 7.5, 90, 15, 14, "#b9cfe2", 3) +
         (i < 3 ? rect(x - 6, 97, 6, 7, GOLD, 1) + rect(x + 0.6, 97, 6, 7, "#e0a43c", 1) + rect(x - 2.6, 90.4, 6, 7, "#ffdb8a", 1) : "")).join("") +
       times(21, (i) => { const r = Math.floor((Math.sqrt(8 * i + 1) - 1) / 2), k = i - r * (r + 1) / 2; return rect(328 - r * 4 + k * 8 - 3.6, 62 + r * 7, 7.4, 6.6, [GOLD, "#e0a43c", "#ffdb8a"][(i * 7) % 3], 1); }),
+    // 12 · The Live Room: the match on the big screen, three belts that never stop, and Daniel, who sees everything
+    () => base("#7b2f7f", "#66256a", "#e9d3ea") +
+      // the match, and next to it the bets in five-minute windows. The last one is still open
+      rect(14, 10, 128, 66, "#1b1230", 5) + rect(18, 14, 120, 58, "#2f9e5b", 2) + times(6, (i) => rect(18 + i * 20, 14, 10, 58, "#37ad66")) +
+      rect(23, 19, 110, 48, "none", 1, 'stroke="#fff" stroke-width="1.3" opacity=".8"') + line("M78 19V67", "#fff", 1.3, 'opacity=".8"') + circ(78, 43, 10, "none", 'stroke="#fff" stroke-width="1.3" opacity=".8"') +
+      rect(23, 31, 14, 24, "none", 0, 'stroke="#fff" stroke-width="1.3" opacity=".8"') + rect(119, 31, 14, 24, "none", 0, 'stroke="#fff" stroke-width="1.3" opacity=".8"') +
+      [[42, 30], [56, 52], [66, 34], [90, 50]].map(([x, y]) => circ(x, y, 2.6, "#ffd86b")).join("") + [[74, 56], [96, 30], [106, 44], [114, 60]].map(([x, y]) => circ(x, y, 2.6, "#ff5a6e")).join("") + circ(101, 40, 2, "#fff", 'class="led"') +
+      rect(55, 11, 46, 11, "#1b1230", 3) + '<text x="78" y="19.6" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-weight="700" font-size="8.5" fill="#fff">1 : 0</text>' +
+      rect(150, 29, 74, 47, "#1b1230", 5) + line("M156 69H218", "#8d79b5", 1) + [15, 23, 18, 34, 26].map((t, i) => rect(158 + i * 10, 69 - t, 7, t, i === 3 ? GOLD : "#8fc1ff", 1.5)).join("") +
+      rect(208.5, 57, 7, 12, "none", 1.5, 'stroke="#f59bf2" stroke-width="1.4" stroke-dasharray="2.4 2" class="led"') +
+      // on air
+      line("M187 -200V12", "#fff", 1.2, 'opacity=".35"') + rect(161, 11, 52, 15, "#1b1230", 4) + rect(163.5, 13.5, 47, 10, "#e8304a", 2.5, 'class="glow"') + '<text x="187" y="21.4" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-weight="700" font-size="7.6" fill="#fff">ON AIR</text>' +
+      // Daniel at the control desk
+      person("daniel", 262, 26, 0.98) + rect(236, 84, 3300, 7, "#f7e8f8", 2.5) + rect(242, 91, 3300, 35, "#a9559f", 2) +
+      times(4, (i) => rect(250 + i * 27, 97, 21, 23, "#92458a", 2) + times(3, (k) => line("M" + (255 + i * 27 + k * 5.5) + " 101V116", "#5f2563", 1.6) + rect(253.4 + i * 27 + k * 5.5, 103 + noise(i * 3 + k) * 9, 3.4, 3.4, [GOLD, "#5ff0b4", "#ff7d9c"][k], 1))) +
+      mug(334, 74, "#fff", true) +
+      // three belts, one for each partition. The bets come from the match, and each player always takes the same belt
+      [0, 1, 2].map((b) => { const y = 90 + b * 12, c = ["#5ff0b4", GOLD, "#8fc1ff"][b];
+        return rect(-3000, y, 3210, 8, "#2a1536", 0) + rect(-3000, y, 3210, 1.4, "#fff", 0, 'opacity=".18"') + times(10, (i) => rect(-8 + i * 21 + noise(i + b * 17) * 9, y - 5, 11, 8.5, c, 1.6) + rect(-5.6 + i * 21 + noise(i + b * 17) * 9, y - 2.6, 6, 1.4, INK, 0.5, 'opacity=".45"')) + circ(210, y + 4, 5, "#d7b3d8") + circ(210, y + 4, 1.8, "#66256a"); }).join("") +
+      // the box for the dead letters
+      rect(217, 100, 17, 26, "#e8304a", 3) + rect(220, 105, 11, 2.6, "#1b1230", 1) + '<g transform="rotate(-14 226 98)">' + rect(219, 93, 13, 9, "#fff", 1) + line("M219.6 93.6l6 4.4 6-4.4", "#b9a3bd", 1) + "</g>",
   ];
 
   // ------------------------------------------------------------ the other places in the building, one for each page

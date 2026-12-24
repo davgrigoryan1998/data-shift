@@ -44,6 +44,12 @@ def _bare(code: str) -> str:
     return re.sub(r"(?m)#.*$", "", code)
 
 
+def _included(name: str) -> bool:
+    """docker-compose.yml has this file below `include:`."""
+    main = _text("docker-compose.yml").replace("\r\n", "\n") + "\n"
+    return bool(re.search(r"(?m)^include:\s*\n(?:\s*#.*\n)*(?:\s*-.*\n)*?\s*-\s*(?:path:\s*)?[\"']?(?:\./)?" + re.escape(name).removesuffix(r"\.yml") + r"\.ya?ml", main))
+
+
 def _n(x) -> str:
     return f"{x:,}"
 
@@ -134,9 +140,8 @@ def last_run(name: str) -> Work | None:
 
 def lake_filled(ctx: dict) -> Report:
     rep = Report()
-    main = _text("docker-compose.yml")
-    included = re.search(r"(?m)^include:\s*\n(?:\s*#.*\n)*(?:\s*-.*\n)*?\s*-\s*(?:path:\s*)?[\"']?(?:\./)?cloud/compose\.ya?ml", main.replace("\r\n", "\n") + "\n")
-    rep.check(f"`{COMPOSE}` describes your lake, and `docker-compose.yml` includes it", bool(_text(COMPOSE)) and bool(included),
+    included = _included(COMPOSE)
+    rep.check(f"`{COMPOSE}` describes your lake, and `docker-compose.yml` includes it", bool(_text(COMPOSE)) and included,
               f"There's no file `{COMPOSE}` yet" if not _text(COMPOSE) else "" if included else "`docker-compose.yml` needs the two lines with `include:` at the top")
     secret = read_env().get("LAKE_SECRET", "")
     if secret and (len(secret) < 8 or secret.lower() in ("rustfsadmin", "password", "12345678")):

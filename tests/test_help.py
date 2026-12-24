@@ -153,6 +153,18 @@ REAL_ERRORS = {
     "pyspark.errors.exceptions.captured.AnalysisException: [PATH_NOT_FOUND] Path does not exist: s3a://playline-lake/evnts. SQLSTATE: 42K03": "Spark says PATH_NOT_FOUND",
     "AnalysisException: [UNRESOLVED_COLUMN.WITH_SUGGESTION] A column, variable, or function parameter with name `dayy` cannot be resolved. Did you mean": "Spark says UNRESOLVED_COLUMN",
     ": java.nio.file.AccessDeniedException: s3a://playline-lake/events: org.apache.hadoop.fs.s3a.auth.NoAuthWithAWSException: No AWS Credentials provided by": "Spark can't open the lake",
+    # Level 12: APIs and Kafka
+    "requests.exceptions.ConnectionError: HTTPConnectionPool(host='127.0.0.1', port=8770): Max retries exceeded with url: /v1/matches?limit=100 (Caused by NewConnectionError(\"HTTPConnection(host='127.0.0.1', port=8770): Failed to establish a new connection: [WinError 10061] No connection could be made because the target machine actively refused it\"))": "Failed to establish a new connection",
+    "requests.exceptions.HTTPError: 401 Client Error: Unauthorized for url: http://127.0.0.1:8770/v1/matches?limit=100": "401 Client Error",
+    "requests.exceptions.HTTPError: 429 Client Error: Too Many Requests for url: http://127.0.0.1:8770/v1/matches?limit=100": "429 Too Many Requests",
+    "requests.exceptions.HTTPError: 503 Server Error: Service Unavailable for url: http://127.0.0.1:8770/v1/matches?limit=100": "429 Too Many Requests",
+    "%3|1798097148.870|FAIL|rdkafka#consumer-1| [thrd:127.0.0.1:9092/bootstrap]: 127.0.0.1:9092/bootstrap: Connect to ipv4#127.0.0.1:9092 failed: Unknown error (after 2047ms in state CONNECT)": "Kafka: Connect to ipv4",
+    "%3|1798097148.870|FAIL|rdkafka#consumer-1| [thrd:kafka:19092/bootstrap]: kafka:19092/bootstrap: Failed to resolve 'kafka:19092': No such host is known.": "Kafka: Failed to resolve",
+    'KafkaError{code=UNKNOWN_TOPIC_OR_PART,val=3,str="Subscribed topic not available: bet: Broker: Unknown topic or partition"}': "Kafka: UNKNOWN_TOPIC_OR_PART",
+    "Error while executing topic command : Topic 'bets' already exists.": "Kafka: Topic 'bets' already exists",
+    "Error: Assignments can only be reset if the group 'busy' is inactive, but the current state is Stable.": "Kafka: Assignments can only be reset",
+    "pyspark.errors.exceptions.captured.AnalysisException: [KAFKA_DATA_SOURCE_NOT_ENABLED] Failed to find data source: kafka. Please deploy the application as per": "Spark says Failed to find data source",
+    "AnalysisException: [STREAMING_OUTPUT_MODE.UNSUPPORTED_OPERATION] Invalid streaming output mode: append. This output mode is not supported for streaming aggregations without watermark on streaming DataFrames/DataSets.": "Spark: streaming aggregations without watermark",
 }
 
 

@@ -21,7 +21,7 @@ LOCK = threading.RLock()
 RANKS = [
     (0, "Data Intern"), (150, "Junior Data Engineer"), (750, "Data Engineer"), (1450, "Data Engineer II"),
     (2600, "Senior Data Engineer"), (4000, "Staff Data Engineer"), (6000, "Principal Data Engineer"),
-    (8250, "Head of Data"),
+    (7600, "Data Architect"), (9200, "Head of Data"),
 ]
 SKILLS = ["Foundations", "Tools", "SQL", "Python", "Storage", "Ingestion", "Modeling", "Reliability"]
 START_COFFEE = 3
@@ -276,8 +276,12 @@ ACHIEVEMENTS = [
      "test": lambda s: "11.3" in s["completed"]},
     {"id": "fair-share", "name": "Fair share", "desc": "Find the Spark worker with a mountain on the table, and help.",
      "test": lambda s: "11.6" in s["completed"]},
+    {"id": "good-manners", "name": "Good manners", "desc": "Write a script that waits politely when the other side is busy.",
+     "test": lambda s: "12.3" in s["completed"]},
+    {"id": "exactly-once", "name": "Not one lost, not one twice", "desc": "Build a consumer that doesn't care if you kill it.",
+     "test": lambda s: "12.5" in s["completed"]},
     {"id": "graduate", "name": "Ready for the real thing", "desc": "Finish the whole course.",
-     "test": lambda s: "11.B" in s["completed"]},
+     "test": lambda s: "12.B" in s["completed"]},
     {"id": "streak-3", "name": "Warming up", "desc": "Finish your daily review 3 days in a row.",
      "test": lambda s: s["review"]["streak"].get("best", 0) >= 3},
     {"id": "streak-7", "name": "A week of review", "desc": "Finish your daily review 7 days in a row.",
@@ -988,7 +992,11 @@ def _portfolio_md(s: dict) -> str:
     if "11.3" in done:
         tools.append("IAM policies")
     if "11.5" in done:
-        tools.append("Apache Spark (PySpark, Spark SQL)")
+        tools.append("Apache Spark (PySpark, Spark SQL" + (", Structured Streaming)" if "12.6" in done else ")"))
+    if "12.2" in done:
+        tools.append("REST APIs (requests)")
+    if "12.4" in done:
+        tools.append("Apache Kafka")
     lines += ["## Tools", "", " · ".join(tools), "",
               f"*Written by Data Shift on {_today().isoformat()}. Run it again after new tasks to update this page.*", ""]
     return "\n".join(lines)
