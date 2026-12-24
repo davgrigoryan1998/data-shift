@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import game, jobs, live, rounds
+from . import game, jobs, live, plan, rounds
 from .paths import WEB
 
 app = FastAPI(title="Data Shift", docs_url=None, redoc_url=None)
@@ -105,6 +105,18 @@ class YouIn(BaseModel):
     years: int | None = None
     skill: str | None = None
     on: bool = True
+
+
+class HereIn(BaseModel):
+    task: str | None = None
+
+
+class StepsIn(BaseModel):
+    done: list[int]
+
+
+class PlanIn(BaseModel):
+    hours: int
 
 
 LOCAL_NAMES = {"localhost", "127.0.0.1", "::1"}
@@ -364,6 +376,32 @@ def ads_change(n: int, body: AdChangeIn):
 @app.post("/api/ads/{n}/delete")
 def ads_delete(n: int):
     return _call(jobs.delete, n)
+
+
+# The plan: how much time you have, and how long you work. The game counts it here, and tells nobody.
+@app.post("/api/here")
+def here(body: HereIn):
+    return _call(plan.here, body.task)
+
+
+@app.post("/api/missions/{mid}/steps")
+def steps(mid: str, body: StepsIn):
+    return _call(plan.steps, mid, body.done)
+
+
+@app.get("/api/plan")
+def plan_page(hours: int | None = None):
+    return _call(plan.page, hours)
+
+
+@app.post("/api/plan")
+def plan_choose(body: PlanIn):
+    return _call(plan.choose, body.hours)
+
+
+@app.get("/api/plan/fit")
+def plan_fit(minutes: int):
+    return _call(plan.fit, minutes)
 
 
 @app.post("/api/portfolio")

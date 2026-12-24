@@ -19,6 +19,7 @@ HOST = "127.0.0.1:8765"
 
 def request(method: str, path: str, content: bytes = b"", **headers) -> tuple[int, dict]:
     """Send one request straight to the app, with exactly these headers (underscores become dashes)."""
+    path, _, query = path.partition("?")
     headers.setdefault("host", HOST)
     raw = [(k.replace("_", "-").encode(), v.encode()) for k, v in headers.items()]
     out = {"status": 0, "body": b""}
@@ -36,7 +37,7 @@ def request(method: str, path: str, content: bytes = b"", **headers) -> tuple[in
             out["body"] += message.get("body", b"")
 
     asyncio.run(app({"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": method, "path": path,
-                     "raw_path": path.encode(), "query_string": b"", "headers": raw, "scheme": "http",
+                     "raw_path": path.encode(), "query_string": query.encode(), "headers": raw, "scheme": "http",
                      "server": ("127.0.0.1", 8765), "client": ("127.0.0.1", 1), "root_path": ""}, receive, send))
     try:
         return out["status"], json.loads(out["body"])

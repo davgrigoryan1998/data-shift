@@ -71,10 +71,16 @@ def _new_jobs() -> dict:
     return {"ads": [], "next": 1, "years": None, "known": [], "read": 0, "applied": 0}
 
 
+def _new_plan() -> dict:
+    # hours: for a week, or None. first: what the plan promised. days: {day: seconds of work}. tasks: {task: seconds}.
+    # steps: {task: the ticked steps}. last: {at, task}, the last sign of the player
+    return {"hours": None, "first": None, "days": {}, "tasks": {}, "steps": {}, "last": None}
+
+
 def _new_save() -> dict:
     return {"version": 1, "coffee": START_COFFEE, "completed": {}, "hints": {}, "fails": {},
             "quiz": {}, "puzzle": {}, "boss": {}, "clarify": {}, "questions": {}, "titles": [], "review": _new_review(),
-            "oncall": _new_oncall(), "interview": _new_interview(), "live": _new_live(), "jobs": _new_jobs()}
+            "oncall": _new_oncall(), "interview": _new_interview(), "live": _new_live(), "jobs": _new_jobs(), "plan": _new_plan()}
 
 
 def _read_save(path) -> dict:
@@ -86,12 +92,13 @@ def _read_save(path) -> dict:
     s["interview"] = {**_new_interview(), **s.get("interview", {})}
     s["live"] = {**_new_live(), **s.get("live", {})}
     s["jobs"] = {**_new_jobs(), **s.get("jobs", {})}
+    s["plan"] = {**_new_plan(), **s.get("plan", {})}
     return s
 
 
 def _keep_own_things(s: dict, new: dict) -> dict:
-    """What the player wrote or collected themselves isn't progress in the game: their stories and their job ads.
-    They go with them into a new game, and into an old one that they bring back."""
+    """What the player wrote or collected themselves isn't progress in the game: their stories, their job ads, and the hours
+    that they've worked. They go with them into a new game, and into an old one that they bring back."""
     mine, there = s["live"]["talk"], new["live"]["talk"]
     there["background"] = mine["background"] or there["background"]
     for iid, x in mine["stories"].items():
@@ -99,6 +106,12 @@ def _keep_own_things(s: dict, new: dict) -> dict:
             there["stories"][iid] = {"texts": x["texts"], "ready": x["ready"], "paid": bool(there["stories"].get(iid, {}).get("paid"))}
     if s["jobs"] != _new_jobs():
         new["jobs"] = s["jobs"]
+    days = new["plan"]["days"]
+    for day, seconds in s["plan"]["days"].items():
+        days[day] = max(seconds, days.get(day, 0))
+    if s["plan"]["hours"]:
+        new["plan"].update({"hours": s["plan"]["hours"], "first": None})     # the old promise was for another place in the course
+    new["plan"]["last"] = None
     return new
 
 
@@ -125,7 +138,8 @@ def _backups() -> list:
 
 def _back_up(s: dict) -> None:
     """Keep a copy of this progress, unless there's nothing in it yet."""
-    if {**s, "live": _new_live(), "jobs": _new_jobs()} == _new_save() and _keep_own_things(s, _new_save()) == s:
+    if ({**s, "live": _new_live(), "jobs": _new_jobs(), "plan": _new_plan()} == _new_save()
+            and {**_keep_own_things(s, _new_save()), "plan": s["plan"]} == s):
         return
     BACKUP_DIR.mkdir(parents=True, exist_ok=True)
     path = BACKUP_DIR / f"save-{dt.datetime.now():%Y%m%d-%H%M%S-%f}.json"
@@ -340,6 +354,8 @@ def _unlocked_achievements(s: dict) -> set[str]:
 
 def _complete(s: dict, m: dict) -> dict:
     """Mark a mission done and return the reward summary shown in the game."""
+    from . import plan      # it needs this module, too
+    minutes = plan.finished(s, m["id"])
     before_rank = rank_of(xp_total(s))["index"]
     before_ach = _unlocked_achievements(s)
     stars = _stars(s, m)
@@ -360,7 +376,7 @@ def _complete(s: dict, m: dict) -> dict:
         nxt = LEVELS[idx + 1]["missions"][0]["id"]
     new_ach = [a for a in ACHIEVEMENTS if a["id"] in _unlocked_achievements(s) - before_ach]
     return {
-        "mission": m["id"], "title": m["title"], "stars": stars, "xp": m["xp"], "coffee": m["coffee"],
+        "mission": m["id"], "title": m["title"], "stars": stars, "xp": m["xp"], "coffee": m["coffee"], "minutes": minutes,
         "rank_up": after["name"] if after["index"] > before_rank else None,
         "level_cleared": LEVELS[idx]["name"] if level_cleared else None,
         "codex": m.get("codex", {}).get("title"),
@@ -1104,7 +1120,8 @@ def _line(l) -> dict:
     return {"npc": npc, "text": text}
 
 
-def _public_mission(s: dict, m: dict) -> dict:
+def _public_mission(s: dict, m: dict, speed: float | None = None) -> dict:
+    from . import plan
     mid = m["id"]
     done = mid in s["completed"]
     owned = s["hints"].get(mid, [])
@@ -1120,6 +1137,7 @@ def _public_mission(s: dict, m: dict) -> dict:
         "hints": [{"cost": h["cost"], "text": h["text"] if i in owned else None} for i, h in enumerate(m.get("hints", []))],
         "codex": m.get("codex", {}).get("title"),
         "fails": s["fails"].get(mid, 0),
+        "time": plan.of_task(s, m, speed),
     }
     if "sql" in m:
         out["sql"] = m["sql"]
@@ -1163,9 +1181,10 @@ def _public_mission(s: dict, m: dict) -> dict:
 
 
 def payload() -> dict:
-    from . import jobs, live, rounds      # they need this module, too
+    from . import jobs, live, plan, rounds      # they need this module, too
     with LOCK:
         s = load()
+    speed = plan.pace(s)
     xp = xp_total(s)
     skills = {k: 0 for k in SKILLS}
     for mid in s["completed"]:
@@ -1178,7 +1197,7 @@ def payload() -> dict:
             "id": lvl["id"], "name": lvl["name"], "topic": lvl["topic"], "book": lvl.get("book", ""),
             "blurb": lvl["blurb"], "stage": lvl.get("stage", ""), "sealed": bool(lvl.get("sealed")),
             "unlocked": level_unlocked(s, i), "done": level_done(s, lvl),
-            "missions": [_public_mission(s, m) for m in lvl["missions"]],
+            "missions": [_public_mission(s, m, speed) for m in lvl["missions"]],
         })
     codex = [{"title": m["codex"]["title"], "mission": m["id"], "mission_title": m["title"],
               "text": m["codex"]["text"] if m["id"] in s["completed"] else None}
@@ -1193,6 +1212,7 @@ def payload() -> dict:
         "interview": {k: s["interview"].get(k) for k in ("best", "best_total", "runs")},
         "live": {**live.summary(s), **rounds.summary(s)},
         "jobs": jobs.summary(s),
+        "plan": plan.summary(s),
         "portfolio_exists": (ROOT / "PORTFOLIO.md").exists(),
         "backup": _backup_info(),
         "player": {

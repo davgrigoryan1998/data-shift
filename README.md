@@ -75,6 +75,10 @@ Do you have an error message? Paste it into the box on the same page. The game k
   - Where you are with each job. Ten days after you've applied, the game reminds you to write to them.
   - What your own ads ask for most, next to a study of 6,877 ads from May 2026.
   - It reads ads in English, and simple ones in Russian. The reader works with fixed rules, without AI, so press the marked words and check if it understood the ad.
+- **🗓️ Your plan.** Say how many hours you have in a normal week, and every level gets a date: when Level 1 is done, when job ads start to fit you, when the whole course is done.
+  - You choose hours, not days. All dates count again from today, so a week without time only moves the plan, and there's nothing to catch up on.
+  - The whole course is about 87 hours of work. That number and the time of every task are guesses. After three finished tasks, the game uses your own speed.
+  - **How much time do you have now?** On the home page, choose 15 minutes, 30 minutes, one hour or two, and the game picks what fits: review cards, an alert, and the next steps of your task. It remembers which steps you've ticked.
 - **📄 Portfolio.** On the Career page, the game writes `PORTFOLIO.md`: what you built, with links to your own code. Commit it with your work.
 
 ## Roadmap
@@ -119,11 +123,12 @@ data-shift/
 ## Safety
 
 - The game server only listens on `127.0.0.1` (your own computer), and it ignores requests from other websites open in your browser.
-- **Reset progress** (Career page) backs up your progress in `.datashift/backups/` first, and you can bring it back on the same page. Your own stories and your job ads stay with you.
+- **Reset progress** (Career page) backs up your progress in `.datashift/backups/` first, and you can bring it back on the same page. Your own stories, your job ads and the hours you've worked stay with you.
 - Checks never change your files or your data: database queries run in read-only sessions, the warehouse is opened read-only, and file checks only read.
 - Three tasks in Level 1 (1.P1 to 1.P3) run a script of yours: `practice/bet.py`, `practice/bets.py` and `practice/players.py`. They run the same way as in your terminal, and the game stops them after a few seconds.
 - Your own stories (Interview → Your experience) are private: they're only in the game's save file (`.datashift/save.json`), which Git ignores, and they never go into `PORTFOLIO.md`. A recording of your voice stays in the memory of the page until you leave it.
 - Your job ads are in the same file, and just as private: which company you write to is nobody else's business. The game reads them on your computer and sends nothing to the internet.
+- The game counts how long you work: it notices when you click, scroll or type on its own pages, and nothing else. These minutes stay in the save file, too.
 - The interview practice runs what you type in its editor. SQL runs in a database in memory that can't open files, and Python runs in an empty temporary folder. Both are stopped after five seconds.
 - Level 9 runs your own `project/pipeline.py`, on copies of your files in a temporary folder. The game stops it after a minute.
 - Level 10 works with your own repository next to this folder, `../fan-shop-pipeline`. The game reads it, and runs your pipeline and your tests in temporary copies. For the last three tasks, it also opens two public addresses, without any login: the list of runs of your repository on GitHub, and your published page.

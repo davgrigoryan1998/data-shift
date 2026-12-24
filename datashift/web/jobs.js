@@ -4,7 +4,7 @@
   "use strict";
 
   window.JOBS = function (kit) {
-    const { $, h, mdInline, api, chip, tile, mark, pageHead, nudgeEl, badgeEl, toast, confetti, plural, render, sureBtn, copyText } = kit;
+    const { $, h, mdInline, api, chip, tile, mark, pageHead, nudgeEl, badgeEl, toast, confetti, plural, render, sureBtn, copyText, after } = kit;
 
     // all: the overview. ad: the open ad. text: what's in the box and not read yet. tab: whose ads the chart shows. open: the rows that are open.
     const J = { all: null, ad: null, won: null, asking: "", at: "", text: "", tab: null, more: false, open: new Set(), v: 0, kept: {} };
@@ -61,7 +61,7 @@
     function roadEl(road, about) {
       const today = road[0].pct, good = road.find((x) => x.pct >= GOOD), last = road[road.length - 1];
       const text = today >= GOOD ? "You can already show most of what " + about + "."
-        : good ? "After Level " + good.level + " (" + good.name + "), you can show most of what " + about + "."
+        : good ? ["After Level " + good.level + " (" + good.name + "), you can show most of what " + about + ". ", after(good.level) ? ["With ", link("#/plan", "your plan"), ", that's " + after(good.level) + "."] : ["When is that? ", link("#/plan", "Make a plan"), "."]]
           : "At the end of the course, you can show " + last.pct + "% of what " + about + ". The rest are tools that you'd learn at work.";
       const label = (x, i) => i === 0 || x === good || x === last;
       return h("div", { class: "jb-road-box" }, h("p", null, text),

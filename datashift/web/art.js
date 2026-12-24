@@ -4,6 +4,7 @@
    ART.face(who)        a portrait (64 x 64)
    ART.room(place)      the room of a level (0 to 12), or of a page ("review", "help"...). 360 x 150, the floor starts at y = 126
    ART.round(name)      one part of an interview: "talk", "quiz", "code" or "design"
+   ART.roof()           a crane, for the top of a tower that isn't finished
    ART.city(levels)     the office tower: every level is a floor, every task is a window */
 (function () {
   "use strict";
@@ -358,6 +359,17 @@
       lamp(292, 2) + person("you", 262, 50, 0.92) + shape("M262 126v-16c0-3 3-5 6-5h48c3 0 6 2 6 5v16z", "#6a4a8f") + rect(276, 98, 34, 21, "#20344a", 2.5) + rect(278.5, 100.5, 29, 16, "#8df5cd", 1.5) + rect(282, 104, 14, 2.4, "#1b6b52", 1) + rect(282, 109, 20, 2.4, "#1b6b52", 1) +
       plant(342, 126, 0.86),
 
+    // Your plan: the drawing of the tower on the wall, a calendar, and a small model on the table
+    plan: () => base("#274b8f", "#224280", "#152a58") +
+      rect(56, 2, 140, 98, "#e9f1ff", 3) + rect(60, 6, 132, 90, "#2f62b8", 2) + times(10, (i) => line("M" + (72 + i * 12) + " 6v90", "#fff", 0.5, 'opacity=".17"')) + times(7, (i) => line("M60 " + (15 + i * 11) + "h132", "#fff", 0.5, 'opacity=".17"')) +
+      times(6, (i) => rect(98, 74 - i * 11, 50, 11, i < 2 ? "#5f93ee" : "none", 0, 'stroke="#fff" stroke-width="1.2"' + (i < 2 ? "" : ' stroke-dasharray="3 2.6"')) + times(4, (k) => rect(103 + k * 11, 77.5 - i * 11, 7, 4.5, i < 2 ? GOLD : "none", 0.8, i < 2 ? 'class="glow"' : 'stroke="#fff" stroke-width=".8" opacity=".75"'))) +
+      line("M84 85.5h84", "#fff", 1.6) + line("M160 19v66M156.500 19h7M156.500 85h7", GOLD, 1.2) + line("M98 13h50M98 10v6M148 10v6", GOLD, 1.2) + times(3, (i) => rect(68, 14 + i * 5, [18, 13, 16][i], 1.8, "#fff", 1, 'opacity=".7"')) +
+      rect(209, 12, 56, 58, "#fff", 4) + shape("M209 16c0-2.200 1.800-4 4-4h48c2.200 0 4 1.800 4 4v9h-56z", "#ff7d6b") + rect(220, 8, 3, 8, "#d9e2f5", 1.5) + rect(251, 8, 3, 8, "#d9e2f5", 1.5) +
+      times(20, (i) => { const x = 214 + (i % 5) * 9.6, y = 30 + Math.floor(i / 5) * 9.6; return i < 9 && i !== 5 ? rect(x, y, 7.6, 7.6, "#d8f5e7", 1.6) + line("M" + (x + 1.8) + " " + (y + 4) + "l1.500 1.600 2.700-3.200", "#148a5b", 1.2) : rect(x, y, 7.6, 7.6, i === 9 ? GOLD : "#e8ecf6", 1.6); }) +
+      lamp(306, 0) + person("lena", 284, 38, 0.9) + rect(196, 98, 160, 7, "#ffe4b8", 2.5) + rect(204, 105, 144, 21, "#c58a48", 2) + rect(204, 105, 144, 5, "#000", 0, 'opacity=".12"') +
+      times(3, (i) => rect(228, 88 - i * 10, 30, 10, ["#5b3c9d", "#6a48b3", "#7a56c6"][i], 0.8) + times(3, (k) => rect(231.5 + k * 8.5, 90.500 - i * 10, 6, 5, i < 2 || k < 1 ? GOLD : "#3b2670", 0.8, 'class="glow"'))) + rect(225, 66, 36, 2.4, "#ffe4b8", 1) + line("M268 98V56M218 58h54M232 58v6M268 50l-22 8M268 50l6 8", "#ff8a4c", 1.8) +
+      rect(320, 90, 27, 8, "#5f93ee", 1.5) + rect(323, 84, 22, 6, "#fff", 1) + mug(203, 87, "#8df5cd", true),
+
     // Knowledge base: the library
     wiki: () => base("#2b5a45", "#244d3b", "#183427") +
       rect(64, 6, 176, 120, "#7a4e2a", 3) + times(3, (r) => rect(69, 11 + r * 38, 81, 32, "#4a2d16") + rect(154, 11 + r * 38, 81, 32, "#4a2d16") + books(69, 43 + r * 38, 81, 32, 11 + r * 17, ["#ef7d5f", "#f6e3c2", "#46c98f", "#5f93ee", "#f0b44c", "#a583ea"]) + books(154, 43 + r * 38, 81, 32, 5 + r * 23, ["#f0b44c", "#5f93ee", "#f6e3c2", "#ef7d5f", "#46c98f", "#f2637e"])) +
@@ -387,6 +399,11 @@
     if (!draw) return "";
     return '<svg class="room-art" viewBox="0 0 360 150" preserveAspectRatio="' + (fit || "xMidYMax slice") + '" aria-hidden="true">' + draw() + "</svg>";
   }
+
+  // The place above a tower that isn't finished: a crane with the next floor. 220 x 74, the floors start at the bottom
+  const roof = () => '<svg viewBox="0 0 220 74" class="roof-art" aria-hidden="true">' + rect(176, 14, 7, 60, "#ff8a4c") + times(5, (i) => line("M176 " + (18 + i * 12) + "l7 11", "#00000044", 1.2)) +
+    rect(34, 14, 172, 5.5, "#ff8a4c", 1) + line("M179.500 3 66 14M179.500 3l24 11", "#ff8a4c", 1.5) + shape("M175 14l4.500-13 4.500 13z", "#ff8a4c") + rect(190, 19, 17, 12, "#5b6485", 2) + rect(168, 20, 13, 12, "#f7f1e6", 2) +
+    line("M92 19v18M92 37 66 47M92 37l26 10", "#ffcfae", 1.2) + rect(60, 47, 64, 12, "#7b86ad", 1.5) + times(5, (i) => rect(65 + i * 11.5, 50, 8, 6, "#1b2340", 1)) + "</svg>";
 
   // ------------------------------------------------------------ the city, with Playline's tower
   // levels: [{id, name, unlocked, done, missions: [{status}]}]. One floor for each level, one window for each task.
@@ -493,5 +510,5 @@
   };
   const round = (name) => '<svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' + ROUNDS[name]() + "</svg>";
 
-  window.ART = { face, brand, room, round, city, daytime, PEOPLE };
+  window.ART = { face, brand, room, round, roof, city, daytime, PEOPLE };
 })();
