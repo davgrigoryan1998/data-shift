@@ -1,5 +1,6 @@
 from ..checks import level6 as checks
 from ._md import md
+from .level6_server import SERVER_TASK
 
 ALERT_STEP = md("""
     Add the function and the `on_failure_callback` to your DAG file, and save it. Now you'll live through Saturday again.
@@ -49,7 +50,7 @@ CLEAR_STEP = md("""
 LEVEL = {
     "id": 6,
     "name": "Automation with Airflow",
-    "topic": "Orchestration, DAGs, schedules, retries, alerts, re-runs",
+    "topic": "Orchestration, DAGs, schedules, retries, alerts, re-runs, Linux on the command line",
     "book": "Fundamentals of Data Engineering, Ch. 2 and 3",
     "stage": "Playline grows: 180 people · 500,000 players",
     "blurb": "Your pipeline works, but only when you run it. Hand it to Airflow: a schedule, the right order, automatic retries, and an alert when something breaks at 3 am.",
@@ -581,8 +582,9 @@ LEVEL = {
 
                 Temporary failure → **retries**. Permanent failure → **alert**, fix, **clear** the task. Past periods → **backfill**.
             """)},
-            "debrief": [("lena", "Perfect. Now, let me tell you about last weekend…")],
+            "debrief": [("lena", "Perfect. Airflow isn't the only one who reads cron, by the way. We still have an old server that does…")],
         },
+        SERVER_TASK,
         # ------------------------------------------------------------------ 6.B
         {
             "id": "6.B",

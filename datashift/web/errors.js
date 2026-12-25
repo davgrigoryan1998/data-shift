@@ -7,7 +7,7 @@
   window.ERRORS = function (kit) {
     const { h, md, mdInline, api, chip, nudgeEl, whyEl, toast, plural, copyText, calm, changed } = kit;
 
-    const TOOL = { python: "Python", spark: "Spark", airflow: "Airflow", pytest: "pytest", dbt: "dbt", sql: "SQL", pip: "pip", plan: "Query plan" };
+    const TOOL = { python: "Python", spark: "Spark", airflow: "Airflow", pytest: "pytest", dbt: "dbt", sql: "SQL", pip: "pip", linux: "Linux", docker: "Docker", windows: "Windows", plan: "Query plan" };
     const FLAG = { what: "What went wrong", where: "Where", hint: "A tip" };
     const LEAST = 8;        // letters. Everything shorter is a word to search for
     const EXAMPLE = "SELECT username, contry\nFROM players\nORDER BY username;\n\nSQL Error [42703]: ERROR: column \"contry\" does not exist\n  Hint: Perhaps you meant to reference the column \"players.country\".\n  Position: 18";

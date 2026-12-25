@@ -1,0 +1,140 @@
+Real messages of Linux, Docker and Windows for commands that didn't work (tests/test_level6_server.py reads them)
+
+## no x
+data@reports-01:/srv/reports$ ./export.sh 2026-12-22
+bash: ./export.sh: Permission denied
+
+## no x at night
+2026-12-24 00:10:02 done: 0 bets
+/bin/sh: 1: /srv/reports/export.sh: Permission denied
+
+## crlf
+data@reports-01:/srv/reports$ ./export.sh 2026-12-22
+bash: ./export.sh: cannot execute: required file not found
+
+## crlf in sh
+sh: 1: /srv/reports/a.sh: not found
+
+## crlf with bash
+data@reports-01:/srv/reports$ bash clean_logs.sh
+clean_logs.sh: line 3: set: pipefail: invalid option name
+
+## unset
+/tmp/u.sh: line 4: loggs: unbound variable
+
+## typo in a script
+/tmp/f.sh: line 2: fnd: command not found
+
+## no editor
+bash: nano: command not found
+
+## wrong side
+bash: docker: command not found
+
+## no file
+cat: nope.txt: No such file or directory
+
+## no log
+tail: cannot open '/var/log/report/export.log' for reading: No such file or directory
+
+## ls
+ls: cannot access 'nope': No such file or directory
+
+## cd
+bash: cd: nope: No such file or directory
+
+## cd into a file
+bash: cd: export.sh: Not a directory
+
+## not copied
+cp: cannot stat '/tmp/clean_logs.sh': No such file or directory
+
+## rm a folder
+rm: cannot remove 'logs': Is a directory
+
+## find nothing
+find: ‘logs/ap’: No such file or directory
+
+## find exec
+find: missing argument to `-exec'
+
+## find quotes
+find: paths must precede expression: `app-2026-12-06.log'
+find: possible unquoted pattern after predicate `-name'?
+
+## chmod
+chmod: changing permissions of '/etc/cron.d/reports': Operation not permitted
+
+## kill gone
+bash: kill: (99999) - No such process
+
+## kill other
+bash: kill: (1) - Operation not permitted
+
+## kill name
+bash: kill: trace: arguments must be process or job IDs
+
+## read
+cat: /etc/shadow: Permission denied
+
+## write
+bash: /etc/x: Permission denied
+
+## cd not allowed
+bash: line 3: cd: /root: Permission denied
+
+## full
+2026-12-23 00:10:01 export for 2026-12-22
+grep: write error: No space left on device
+2026-12-23 00:10:02 done: 1044 bets
+
+## gzip twice
+gzip: /tmp/a.log.gz already has .gz suffix -- unchanged
+
+## gzip there
+gzip: /tmp/a.log.gz already exists;	not overwritten
+
+## no container
+Error response from daemon: No such container: reports-01
+
+## other container
+Error response from daemon: No such container: report-01
+
+## no user
+Error response from daemon: unable to find user dat: no matching entries in passwd file
+
+## cp to srv
+time="2026-12-26T00:33:03+04:00" level=error msg="Can't add file \\\\?\\C:\\projects\\data-shift\\server\\clean_logs.sh to tar: io: read/write on closed pipe"
+no such directory
+
+## cp to srv, too
+Error response from daemon: Could not find the file /srv/reports in container reports-01
+
+## cp nothing
+GetFileAttributesEx C:\projects\data-shift\server\clean_log.sh: The system cannot find the file specified.
+
+## docker off
+failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine; check if the path is correct and if the daemon is running: open //./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified.
+
+## linux on windows
+PS C:\projects\data-shift> chmod +x export.sh
+chmod : The term 'chmod' is not recognized as the name of a cmdlet, function, script file, or operable program. Check t
+he spelling of the name, or if a path was included, verify that the path is correct and try again.
+At line:1 char:1
++ chmod +x export.sh
++ ~~~~~
+    + CategoryInfo          : ObjectNotFound: (chmod:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+
+## not installed
+duckdb : The term 'duckdb' is not recognized as the name of a cmdlet, function, script file, or operable program. Check
+ the spelling of the name, or if a path was included, verify that the path is correct and try again.
+At line:1 char:1
++ duckdb data/warehouse.duckdb
++ ~~~~~~
+    + CategoryInfo          : ObjectNotFound: (duckdb:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+
+## cmd
+'dokcer' is not recognized as an internal or external command,
+operable program or batch file.

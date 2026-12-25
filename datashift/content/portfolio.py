@@ -56,6 +56,8 @@ PORTFOLIO = {
             "files": ["airflow/Dockerfile", "docker-compose.yml"]},
     "6.3": {"title": "An orchestrated hourly pipeline", "text": "An Airflow DAG that loads bets and dimensions, builds dbt and reconciles, every hour, with each load traced to its run id.",
             "files": ["airflow/dags/playline_daily.py"]},
+    "6.L": {"title": "Repaired a Linux server", "text": "Found out over the command line why a nightly export had failed for three nights: a full disk, missing rights and Windows line ends. Made the script stop at its first mistake, filled the missing days, and wrote a Bash script that compresses old logs.",
+            "files": ["server/clean_logs.sh"]},
     "6.B": {"title": "Alerting and run recovery", "text": "Added failure alerts after the last retry, and recovered a failed run by clearing it, relying on idempotent tasks.",
             "files": ["airflow/dags/playline_daily.py"]},
     "7.2": {"title": "Freshness monitoring", "text": "Declared the pipeline's load log as a dbt source with warn and error freshness limits, measuring the pipeline's heartbeat rather than business activity.",

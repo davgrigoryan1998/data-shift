@@ -272,7 +272,7 @@ class MarketTest(unittest.TestCase):
         """A sentence that the player says in a real interview has to be true."""
         for x in M.TAUGHT:
             named = {h["id"] for h in jobs._find(jobs._TOOLS, x["say"]) if not h["wide"]}
-            self.assertEqual({i for i in named if "tasks" not in M.SKILL[i]} - {"cloud", "linux", "pandas"}, set(), x["say"])
+            self.assertEqual({i for i in named if "tasks" not in M.SKILL[i]} - {"cloud", "pandas"}, set(), x["say"])
 
 
 class StateTest(unittest.TestCase):

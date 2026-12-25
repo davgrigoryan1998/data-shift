@@ -510,6 +510,27 @@ ONCALL = [
                  "The port must be 8080", "psycopg doesn't work in Docker"],
      "answer": 1,
      "explain": "Configuration from the environment (POSTGRES_HOST) lets the same code run on a laptop and in a container."},
+    {"id": "oc-disk-full", "after": "6.L", "difficulty": 2, "npc": "sam", "title": "The disk is full, right now",
+     "text": md("""
+        The server with the partner files takes no new ones: `No space left on device`. You find this:
+
+        ```
+        $ df -h /data
+        Filesystem      Size  Used Avail Use% Mounted on
+        /dev/sdb1       200G  200G     0 100% /data
+        $ du -ah /data | sort -h | tail -2
+        171G    /data/feed/debug.log
+        200G    /data
+        $ ps aux | grep debug
+        feed       812  3.1  0.2  51240 17120 ?     Ss   Nov30  98:12 /opt/feed/receiver --debug
+        ```
+
+        `receiver` is the program that takes the files of the partner. What do you do?
+     """),
+     "options": ["`rm /data/feed/debug.log`, and go back to work", "Start the receiver again without `--debug`, then remove the log, and look with `df` if the space is back",
+                 "Remove the oldest partner files", "`kill 812`, and nothing else"],
+     "answer": 1,
+     "explain": "With `rm` alone, the program holds the file open: the space doesn't come back. With `kill` alone, no partner files arrive anymore. And as long as `--debug` is there, the disk is full again in some weeks."},
     {"id": "oc-catchup", "after": "6.1", "difficulty": 2, "npc": "maya", "title": "8,000 old runs",
      "text": md("""
         In December, someone switched on this new DAG:

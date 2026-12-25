@@ -82,7 +82,7 @@ A finished query only shows you its result, not what happened on the way. **Watc
 
 - First you see the few lines that matter: what went wrong, and where. A log of Spark can have hundreds of lines, and two of them tell you the reason.
 - Below them, you get the same explanation as in the checks, the line of your own file with a button that opens it in VS Code, and a tip on how to read such a message without the game.
-- It works with Python, PostgreSQL (in DBeaver, in `psql` or in a script), DuckDB, dbt, pytest, Airflow, Spark and pip, also with the files of your own project in Level 10.
+- It works with Python, PostgreSQL (in DBeaver, in `psql` or in a script), DuckDB, dbt, pytest, Airflow, Spark, pip, Docker and the command line of Linux and Windows, also with the files of your own project in Level 10.
 - DBeaver only says `Position: 17`. Paste your query, too, and the game marks the word.
 - A slow query isn't an error, but the same window helps: run the query in Postgres with `EXPLAIN (ANALYZE, BUFFERS)` in front, and paste the plan. You see its steps in their real order, how many rows each one reads and keeps, and what makes it slow.
 - Is the database switched off, or the password wrong? Then your code is fine, and the game says that, and what to do.
@@ -121,7 +121,7 @@ Do you have an error message? Paste it into the box at the top of the same page,
   - It reads ads in English, and simple ones in Russian. The reader works with fixed rules, without AI, so press the marked words and check if it understood the ad.
 - **🗓️ Your plan.** Say how many hours you have in a normal week, and every level gets a date: when Level 1 is done, when job ads start to fit you, when the whole course is done.
   - You choose hours, not days. All dates count again from today, so a week without time only moves the plan, and there's nothing to catch up on.
-  - The whole course is about 89 hours of work. That number and the time of every task are guesses. After three finished tasks, the game uses your own speed.
+  - The whole course is about 91 hours of work. That number and the time of every task are guesses. After three finished tasks, the game uses your own speed.
   - **How much time do you have now?** On the home page, choose 15 minutes, 30 minutes, one hour or two, and the game picks what fits: review cards, an alert, and the next steps of your task. It remembers which steps you've ticked.
 - **📄 Portfolio.** On the Career page, the game writes `PORTFOLIO.md`: what you built, with links to your own code. Commit it with your work.
 
@@ -135,7 +135,7 @@ Do you have an error message? Paste it into the box at the top of the same page,
 | 3 | Moving Data | Full and incremental loads into a DuckDB warehouse, watermarks, upserts, slow queries and indexes, reconciliation, CDC | playable |
 | 4 | The Data Warehouse | How warehouses work and charge, window frames, cohort retention, marts | playable |
 | 5 | Data Modeling with dbt | dbt staging and marts, tests, star schema, history with snapshots (SCD type 2), seeds, data contracts | playable |
-| 6 | Automation with Airflow | Airflow in Docker, DAGs, schedules, retries, alerts, clearing failed runs | playable |
+| 6 | Automation with Airflow | Airflow in Docker, DAGs, schedules, retries, Linux on the command line (a server with a full disk), alerts, clearing failed runs | playable |
 | 7 | Data Quality and Incidents | dbt source freshness, volume checks, test severity and stored failures, quarantines, incident triage | playable |
 | 8 | Launch Day | Access rights and personal data in Postgres, a mart and a report page for the business, time zones, presenting your work | playable |
 | 9 | Your Own Project | The big project: a brief instead of a guide, your own pipeline for messy data, fault injection, a README for employers, a source that changes | playable |
@@ -174,6 +174,7 @@ data-shift/
 - Your job ads are in the same file, and just as private: which company you write to is nobody else's business. The game reads them on your computer and sends nothing to the internet.
 - The game counts how long you work: it notices when you click, scroll or type on its own pages, and nothing else. These minutes stay in the save file, too.
 - The interview practice and "Show what you know" run what you type in their editor. SQL runs in a database in memory that can't open files, and Python runs in an empty temporary folder. Both are stopped after five seconds. "Watch it run" uses the same kind of database in memory for your queries.
+- Task 6.L starts `reports-01`, an old Linux server for you to repair. It's a container without a network, with a disk of 48 MB that lives in memory, and nothing of your project is in it. `docker stop reports-01` removes it.
 - Level 9 runs your own `project/pipeline.py`, on copies of your files in a temporary folder. The game stops it after a minute.
 - Level 10 works with your own repository next to this folder, `../fan-shop-pipeline`. The game reads it, and runs your pipeline and your tests in temporary copies. For the last three tasks, it also opens two public addresses, without any login: the list of runs of your repository on GitHub, and your published page.
 - Level 11 starts an S3-compatible storage (RustFS) and Apache Spark in Docker, on your own computer only: all ports are bound to `127.0.0.1`. No account, no credit card, no bill. The checks only read, or try doors in a way that changes nothing.

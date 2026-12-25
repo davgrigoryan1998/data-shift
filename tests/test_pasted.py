@@ -335,9 +335,16 @@ class OnlyAPartTest(PastedCase):
         for text in ("", " \n ", "airflow", "how do I start docker", "SELECT * FROM bets", "print('hello')", "Loading 2 bets ...\nDone.", "x" * 5000, "\x00\x01"):
             self.assertEqual(self.read(text)["kind"], "", text[:40])
 
+    def test_docker_is_not_running(self):
+        """The reader and the list of frequent problems both know it, and they give the same advice."""
+        a = self.read("ERROR: Cannot connect to the Docker daemon")
+        self.assertEqual(a["kind"], "docker")
+        self.assertIn("**Docker Desktop**", a["why"]["fix"])
+        self.assertIn("Engine running", a["why"]["fix"])
+
     def test_what_the_frequent_problems_know(self):
         """These aren't about a query, and the list below explains them already."""
-        for text in ("ERROR: failed to solve: process \"/bin/sh -c pip install x\" did not complete successfully: exit code: 1", "ERROR: Cannot connect to the Docker daemon",
+        for text in ("ERROR: failed to solve: process \"/bin/sh -c pip install x\" did not complete successfully: exit code: 1",
                      "FATAL:  sorry, too many clients already", 'FATAL:  no pg_hba.conf entry for host "172.18.0.1", user "playline", database "playline", no encryption',
                      "Error: Process completed with exit code 1.", "Error: Invalid value for '--profiles-dir': Path 'C:\\Users\\x\\.dbt' does not exist."):
             self.assertEqual(self.read(text)["kind"], "", text)

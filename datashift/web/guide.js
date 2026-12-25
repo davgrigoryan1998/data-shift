@@ -52,6 +52,8 @@
   const COMMAND = /^(?:#|\.\\|\.[a-z]+\b|(?:python|pip|dbt|docker|git|duckdb|cd|code|wsl|start|mkdir|type|exit|airflow|copy|winget|psql|curl)\s|(?:exit|duckdb|cd|code)$|[A-Z][a-z]+-[A-Z]\w+)/;
   const NAMES = { sql: "SQL", python: "Python", yaml: "YAML", dockerfile: "Dockerfile", json: "JSON" };
   function kindOf(lang, text, before) {
+    if (lang === "bash") return text.startsWith("#!") ? { lang: "terminal", name: "Bash script", icon: "file" }      // a file, and everything else is typed on the Linux server
+      : { lang: "terminal", name: "On the server", icon: "terminal", cls: "is-terminal" };
     if (lang) return { lang, name: NAMES[lang] || lang, icon: lang === "sql" ? "database" : "file" };
     const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
     if (lines.length && lines.every((l) => COMMAND.test(l))) {
@@ -213,6 +215,46 @@
     return el("div", "tl pg", choose(views, show), plot, say);
   }
 
+  // ------------------------------------------------------------ ```pipe: small commands in a row, and the lines that come out of each one
+  //   run grep " ERROR "                  a command. After it, one "out" for each line that comes out
+  //   out 2026-12-24 18:00:12 ERROR wallet …
+  //   note Only the lines with …          what it does
+  //   without the first sort              the same row of commands with a mistake. It has "wrong" and no "note"
+  // Every word that the last command still knows (wallet, login, games) has one colour in all views.
+  function pipe(src) {
+    const views = [];
+    src.trim().split("\n").forEach((line) => {
+      const [word, ...rest] = line.trim().split(" "), text = rest.join(" ");
+      if (word === "run" || word === "without") views.push({ name: word === "run" ? text : "Without " + text, lines: [], note: "", bad: word === "without" });
+      else if (word === "out") views.at(-1).lines.push(text);
+      else views.at(-1).note = text;
+    });
+    const steps = views.filter((v) => !v.bad), known = steps.at(-1).lines.map((x) => x.split(" ").at(-1));
+    const list = el("ol", "pp-lines"), sum = el("p", "pp-sum"), note = el("p", "tl-note");
+    let last = 0;
+    const row = (line) => el("li", null, ...line.split(/( )/).map((word) => {
+      const k = known.indexOf(word);
+      return k < 0 ? word : el("b", "pp-c" + (k % 3), word);
+    }));
+    let tabs = [];
+    function show(i) {
+      const v = views[i], more = i < last ? 0 : 1;
+      last = i;
+      tabs.forEach((b, n) => b.classList.toggle("past", n < i && !v.bad));
+      list.replaceChildren(...v.lines.map((line, n) => { const li = row(line); if (more) li.style.animationDelay = n * 35 + "ms"; return li; }));
+      list.classList.toggle("bad", v.bad);
+      sum.textContent = v.lines.length + (v.lines.length === 1 ? " line comes out" : " lines come out");
+      verdict(note, v);
+    }
+    const pick = choose(views, show);
+    tabs = [...pick.children];
+    pick.classList.add("pp-row");
+    tabs.forEach((b, n) => { if (views[n].bad) b.classList.add("pp-wrong"); });
+    const say = el("div", "pp-say", sum, list, note);
+    say.setAttribute("aria-live", "polite");
+    return el("div", "tl pp", pick, say);
+  }
+
   // ------------------------------------------------------------ dress a rendered guide
   const CALLOUTS = [
     { cls: "see", icon: "eye", test: (p) => /^You should see/.test(p.textContent) && p.firstElementChild && p.firstElementChild.tagName === "EM" },
@@ -223,6 +265,7 @@
   function dress(root) {
     root.querySelectorAll('pre.code[data-lang="timeline"]').forEach((pre) => pre.replaceWith(timeline(pre.textContent)));
     root.querySelectorAll('pre.code[data-lang="pages"]').forEach((pre) => pre.replaceWith(pages(pre.textContent)));
+    root.querySelectorAll('pre.code[data-lang="pipe"]').forEach((pre) => pre.replaceWith(pipe(pre.textContent)));
     root.querySelectorAll("pre.code").forEach((pre) => {
       const code = pre.querySelector("code");
       const before = pre.previousElementSibling ? pre.previousElementSibling.textContent : "";

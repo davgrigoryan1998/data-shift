@@ -26,6 +26,8 @@ TAUGHT = [
      "say": "I use Python for pipelines. For example, I cleaned a partner's file with two versions of the same data, repeated lines and wrong time zones, and turned it into one table."},
     {"id": "postgres", "name": "PostgreSQL", "family": "database", "find": r"PostgreSQL|Postgres|PSQL", "wide": r"relational databases?|RDBMS|SQL databases?|databases", "tasks": ["1.2", "1.5"], "share": None,
      "say": "PostgreSQL is the database in all my projects. I designed the tables with their keys and money types, and loaded more than 100,000 rows."},
+    {"id": "linux", "name": "Linux and Bash", "find": r"Linux|Unix|Bash|shell[- ]script\w*|command[- ]line", "tasks": ["6.L"], "share": None,
+     "say": "I find my way on a Linux server without a desktop. A nightly export had failed for three nights. In the terminal, I found a full disk, missing rights and wrong line ends, and I changed the script so that it stops at the first mistake."},
     {"id": "git", "name": "Git", "find": r"Git|GitHub|GitLab|Bitbucket", "wide": r"version control(?: systems?)?|source control", "tasks": ["1.G"], "share": None,
      "say": "My code is in Git. I work on a branch and merge it when it's ready, with commits that say why something changed."},
     {"id": "docker", "name": "Docker", "find": r"Docker(?:[- ]Compose)?", "wide": r"containers|containeri[sz]ation", "tasks": ["1.2", "6.2"], "share": 14,
@@ -103,7 +105,6 @@ KINDS = {
     "model": ("modeling", "I haven't worked with {name} yet. I've built star schemas. {name} is another way to cut the same data, and I know the questions that come first: what's one row, and what happens when something changes?"),
     "govern": ("contracts", "I've written a data contract with an owner, and decided who may see personal data. I haven't seen yet how a big company does this."),
     "box": ("docker", "I use Docker and Compose. I haven't worked with {name} myself. I know what it's for: it runs containers on many computers, and starts them again when one of them stops."),
-    "shell": ("docker", "I work in a terminal every day, so far mostly on Windows. The servers in my projects run on Linux, in containers."),
     "frames": ("python", "I've cleaned data with plain Python and SQL so far. {name} does the same with tables in memory, and I'd use it for data that fits there."),
     "sheet": ("sql", "I can do in SQL what people do in {name}: filter, join, group and compare. And I know why numbers in a sheet and in a database are sometimes different."),
 }
@@ -152,7 +153,6 @@ _NEAR = [
     ("vault", "Data Vault", "model", r"Data[- ]Vault(?: 2\.0)?|(?-i:Inmon)|medallion(?: architecture)?", None),
     ("governance", "Data governance", "govern", r"data governance|governance|data catalogu?e?s?|(?:data )?lineage|metadata management|master data(?: management)?|Collibra|DataHub|OpenMetadata|(?-i:Purview|Atlan|Alation)", 24),
     ("kubernetes", "Kubernetes", "box", r"Kubernetes|K8s|(?-i:Helm|EKS|AKS|GKE)|OpenShift", 13),
-    ("linux", "Linux and Bash", "shell", r"Linux|Unix|Bash|shell[- ]script\w*|command line", None),
     ("pandas", "pandas", "frames", r"pandas|NumPy|(?-i:Polars|Dask)|Jupyter(?: notebooks?)?", None),
     ("excel", "Excel", "sheet", r"(?-i:Excel)(?! (?:at|in)\b)|Google Sheets|spreadsheets?", None),
 ]
