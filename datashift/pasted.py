@@ -23,7 +23,7 @@ from types import SimpleNamespace
 from typing import NamedTuple
 
 from . import plans, pyerrors, shellerrors, sparkerrors, sqlerrors
-from .checks.base import read_env
+from .checks.base import give_password, read_env
 from .paths import ROOT
 from .sqlerrors import Advice, tokens
 
@@ -685,8 +685,10 @@ def _away(text: str, path: str = "") -> Advice | None:
         return Advice(f"{where}. So the database isn't running.", START if (ROOT / "docker-compose.yml").is_file() else f"{START} {SERVICES}")
     if m := re.search(r'password authentication failed for user "([^"]{1,100})"', text):
         own = env.get("POSTGRES_USER")
+        repair = give_password(m[1] if re.fullmatch("[A-Za-z0-9_-]+", m[1]) else None)
         return Advice(f"The database is running, but it doesn't accept this password for the user `{m[1]}`.", f"In your `.env`, the user is `{own}`." if own and own != m[1] else
-                      "Compare it with `POSTGRES_PASSWORD` in your `.env`. Is it the same? Then the database still has an older one: Postgres reads `.env` only when it starts for the first time.")
+                      "Compare it with `POSTGRES_PASSWORD` in your `.env`. Is it the same? Then the database still has an older one: Postgres reads `.env` only when it starts for the first time. "
+                      f"You don't know the old one anymore? Then {repair}.")
     if re.search(r"no password supplied|authentication, but no password was provided", text):
         return Advice("The database wants a password, and it didn't get one.", "DuckDB takes it from `PGPASSWORD`. So your script needs this line before `ATTACH`: `os.environ[\"PGPASSWORD\"] = os.environ[\"POSTGRES_PASSWORD\"]`."
                       if "Unable to connect to Postgres" in text else "Is there a `POSTGRES_PASSWORD` in your `.env`? And does the script call `load_dotenv()` before it connects?")

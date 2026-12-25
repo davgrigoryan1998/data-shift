@@ -8,7 +8,7 @@ import json
 import sys
 
 from ..paths import ROOT
-from .base import DatabaseError, answers, conn_params, connect, find_native_postgres, port_open, read_env, run
+from .base import DatabaseError, answers, conn_params, connect, find_native_postgres, give_password, port_open, read_env, run
 from .level0 import _find_dbeaver
 
 
@@ -19,21 +19,19 @@ def _item(name: str, ok: bool | None, detail: str, fix: str = "") -> dict:
 
 def _db_problem(msg: str) -> tuple[str, str]:
     """Turn a Postgres connection error into a plain explanation and a fix."""
-    low = msg.lower()
+    low, p = msg.lower(), conn_params()
     if "password authentication failed" in low:
         return ("Postgres refused your user name or password.",
-                "Postgres reads .env only the first time it creates the database. If you changed .env later, the old "
-                "password is still active. Start fresh (this deletes the database): run `docker compose down -v`, then "
-                "`docker compose up -d`.")
+                "Postgres reads `.env` only once: when it creates the database. Did you change `.env` later? Then the old user name and password are still "
+                f"active, so put them back. You don't know the old password anymore? Then {give_password()}. (With PostgreSQL for Windows, it's the password "
+                "from its installer.)")
     if "does not exist" in low and "database" in low:
         return ("Postgres is running, but the database named in .env doesn't exist.",
-                "Check POSTGRES_DB in .env. With Docker, the database is created only the first time: run "
-                "`docker compose down -v`, then `docker compose up -d`. With PostgreSQL for Windows, run "
-                "`CREATE DATABASE playline;` in DBeaver.")
+                "Check `POSTGRES_DB` in `.env`. Is the name right? Then create the database: with Docker, run "
+                f"`docker compose exec db createdb -U {p['user']} {p['dbname']}`. With PostgreSQL for Windows, run `CREATE DATABASE {p['dbname']};` in DBeaver.")
     if "role" in low and "does not exist" in low:
         return ("Postgres doesn't know the user name in .env.",
-                "Check POSTGRES_USER in .env. With Docker, run `docker compose down -v`, then `docker compose up -d` "
-                "to create the user again.")
+                "Check `POSTGRES_USER` in `.env`: it's the name that the database was created with. Postgres reads `.env` only once, so a new name in it changes nothing.")
     if "timeout" in low or "refused" in low or "could not connect" in low:
         return ("Nothing answered on the database port.",
                 "Start the database: with Docker, `docker compose up -d`. With PostgreSQL for Windows, start the "

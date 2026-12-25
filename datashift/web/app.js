@@ -390,6 +390,7 @@
     const built = (findMission("1.2") || { m: {} }).m.status === "done";   // before that, there is no database yet
     const body = !CO ? h("p", { class: "muted" }, "Connecting to your database…")
       : !c.online && !built ? h("div", { class: "company-off" }, tile("chart"), h("p", null, "This will be Playline's live dashboard. It's empty, because the data team has no database yet. You'll build it in task 1.2."))
+      : !c.online && G.back && nextOpen() && nextOpen().m.needs.includes("db") ? h("div", { class: "company-off" }, tile("plug", "t-gold"), h("p", null, h("strong", null, "No connection to your database."), " Above, you see what to do. Then your numbers are here again."))
       : !c.online ? h("div", { class: "company-off" }, tile("plug", "t-gold"), h("div", null,
         md("**Your database is off.** After a restart of your computer, that's normal, and your data is safe. Start **Docker Desktop** and wait until it says *Engine running*. Then type this in the VS Code terminal, in the project folder:\n\n```\ndocker compose up -d\n```\n\n*PostgreSQL without Docker (Plan B)?* Start its service in the Windows app **Services**."),
         h("button", { type: "button", class: "btn", onclick: () => { CO = null; coFetched = 0; $("#company").replaceWith(companyEl()); loadCompany(); } }, ICON("refresh"), "Look again")))
@@ -529,7 +530,7 @@
   function viewRoadmap() {
     loadCompany();
     const nxt = nextOpen();
-    const v = h("div", { class: "view" }, heroEl(nxt), plan.homeEl(), h("div", { class: "dash-row" }, companyEl(false), dailyJobs()));
+    const v = h("div", { class: "view" }, heroEl(nxt), back.homeEl(nxt), plan.homeEl(), h("div", { class: "dash-row" }, companyEl(false), dailyJobs()));
     if (nxt) {
       const l = nxt.l;
       const top = banner(l, h("p", { class: "eyebrow" }, "Level " + l.id + " · you're here"), h("h2", null, l.name), h("p", null, l.topic), windows(l));
@@ -696,6 +697,8 @@
           m.short ? [h("h3", null, "Take these with you"), show.keepEl(m)] : null));
       }
       if (m.short && !done) add(show.card(m), "rocket", "The short way");
+      const lights = back.readyEl(m);
+      if (lights) main.append(lights);
       if (m.body) main.append(h("section", { class: "card" }, guideEl(m, toc)));
       if (m.objectives.length) {
         add(h("section", { class: "card" }, h("h2", { class: "card-title" }, "Acceptance criteria"),
@@ -1395,6 +1398,7 @@
   };
   const live = LIVE(kit), ads = JOBS(kit), plan = PLAN(kit);
   const show = SHOW({ ...kit, task: findMission, next: nextOpen, toStep, reward: showReward, desk: live.desk, runEl: live.runEl, filmEl: live.filmEl, dropDraft: live.dropDraft });
+  const back = BACK({ ...kit, toStep, taskText: plan.taskText, changed: () => { coFetched = 0; loadCompany(); } });
 
   // ------------------------------------------------------------ help: a pasted error (errors.js), the setup doctor and the frequent problems
   const doc = { busy: false, result: null };

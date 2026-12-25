@@ -9,7 +9,7 @@ import math
 import re
 import time
 
-from . import game
+from . import back, game
 from .content import LEVELS, MISSIONS
 from .content.shortcuts import SHORTCUTS
 from .content.times import MINUTES
@@ -45,6 +45,7 @@ def here(mid: str | None = None) -> dict:
     """The player is here, and this task is open (or none)."""
     with LOCK:
         s = load()
+        back.arrive(s)      # before the time of the last visit is overwritten
         _count(s)
         s["plan"]["last"] = {"at": time.time(), "task": mid if mid in MISSIONS and mid not in s["completed"] else None}
         save(s)

@@ -88,6 +88,13 @@ A finished query only shows you its result, not what happened on the way. **Watc
 - Is the database switched off, or the password wrong? Then your code is fine, and the game says that, and what to do.
 - It never runs your code for this. It only reads: the text, your files, and the names of your tables. Nothing leaves your computer.
 
+## Back after a break
+
+Nobody learns every day. After two days or more, the home page begins with **Welcome back**: your last three tasks in one sentence each, and the place where you stopped, down to the step.
+
+- The important words are covered. Try to remember each one before you press it: that brings back more than reading does.
+- **Is everything running?** After a restart of the computer, your database is off, and the first command of a task fails with an error about something else. So the game looks first, here and on the page of every task that needs something: Docker, the database, Airflow, the warehouse file, the lake or Kafka. If one of them is off, you see the exact command, and the light turns green by itself when it runs.
+
 ## Daily review
 
 Every finished task unlocks a few **review cards**: short new questions about its ideas. The game uses spaced repetition: a card you know comes back after 3, 7, 14 and 30 days, and a card you miss comes back tomorrow. Up to 10 cards a day, about five minutes.
@@ -168,6 +175,7 @@ data-shift/
 
 - The game server only listens on `127.0.0.1` (your own computer), and it ignores requests from other websites open in your browser.
 - **Reset progress** (Career page) backs up your progress in `.datashift/backups/` first, and you can bring it back on the same page. Your own stories, your job ads and the hours you've worked stay with you.
+- The lights on the page of a task ("Is everything running?") only look: they ask a port on your own computer, log in to your database, or open the warehouse file for a moment. They never start anything.
 - Checks never change your files or your data: database queries run in read-only sessions, the warehouse is opened read-only, and file checks only read.
 - Three tasks in Level 1 (1.P1 to 1.P3) run a script of yours: `practice/bet.py`, `practice/bets.py` and `practice/players.py`. They run the same way as in your terminal, and the game stops them after a few seconds.
 - Your own stories (Interview → Your experience) are private: they're only in the game's save file (`.datashift/save.json`), which Git ignores, and they never go into `PORTFOLIO.md`. A recording of your voice stays in the memory of the page until you leave it.

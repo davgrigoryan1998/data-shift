@@ -188,7 +188,7 @@ def start(today: dt.date | None = None) -> None:
         do("exec", "-d", "-u", USER, NAME, f"{HOME}/trace.sh")
         do("exec", NAME, "bash", "-c", "for i in {1..40}; do [ $(df --output=avail /srv | tail -1) -lt 40 ] && exit 0; sleep 0.25; done; echo 'The disk is not full' >&2; exit 1")
     except BaseException:
-        docker("rm", "-f", NAME)     # a half server would only confuse
+        docker("rm", "-f", "-v", NAME)     # a half server would only confuse
         raise
 
 
@@ -202,7 +202,7 @@ def main() -> int:
             return 1
         now = state()
         if now and (new or now != "running"):
-            docker("rm", "-f", NAME)
+            docker("rm", "-f", "-v", NAME)
             now = ""
         if now:
             print(f"{NAME} is running already, with everything that you've done on it.")

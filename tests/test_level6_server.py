@@ -449,7 +449,7 @@ class RealServerTest(unittest.TestCase):
         patch = mock.patch.object(old_server, "NAME", f"datashift-test-{os.getpid()}")
         patch.start()
         cls.addClassCleanup(patch.stop)
-        cls.addClassCleanup(lambda: old_server.docker("rm", "-f", old_server.NAME))
+        cls.addClassCleanup(lambda: old_server.docker("rm", "-f", "-v", old_server.NAME))
         old_server.start()
 
     def sh(self, command: str, user: str = "data") -> str:

@@ -82,7 +82,8 @@ def _new_save() -> dict:
     return {"version": 1, "coffee": START_COFFEE, "completed": {}, "hints": {}, "fails": {},
             "quiz": {}, "puzzle": {}, "boss": {}, "clarify": {}, "questions": {}, "titles": [], "review": _new_review(),
             "oncall": _new_oncall(), "interview": _new_interview(), "live": _new_live(), "jobs": _new_jobs(), "plan": _new_plan(),
-            "short": {}}    # shortcut.py: {task: {"tries", "steps"}}, how the last try went for a task that isn't done yet
+            "short": {},    # shortcut.py: {task: {"tries", "steps"}}, how the last try went for a task that isn't done yet
+            "back": None}   # back.py: {"days", "at", "closed"}, when the player came back after a break
 
 
 def _read_save(path) -> dict:
@@ -1156,7 +1157,7 @@ def _line(l) -> dict:
 
 
 def _public_mission(s: dict, m: dict, speed: float | None = None) -> dict:
-    from . import plan, shortcut
+    from . import plan, ready, shortcut
     mid = m["id"]
     done = mid in s["completed"]
     owned = s["hints"].get(mid, [])
@@ -1173,6 +1174,7 @@ def _public_mission(s: dict, m: dict, speed: float | None = None) -> dict:
         "codex": m.get("codex", {}).get("title"),
         "fails": s["fails"].get(mid, 0),
         "time": plan.of_task(s, m, speed),
+        "needs": ready.OF[mid],
     }
     short = shortcut.public(s, m)
     if short:
@@ -1221,9 +1223,10 @@ def _public_mission(s: dict, m: dict, speed: float | None = None) -> dict:
 
 
 def payload() -> dict:
-    from . import jobs, live, plan, rounds      # they need this module, too
+    from . import back, jobs, live, plan, rounds      # they need this module, too
     with LOCK:
         s = load()
+    recap = back.state(s)       # first, because the review and the alerts below move on to the new day
     speed = plan.pace(s)
     xp = xp_total(s)
     skills = {k: 0 for k in SKILLS}
@@ -1253,6 +1256,7 @@ def payload() -> dict:
         "live": {**live.summary(s), **rounds.summary(s)},
         "jobs": jobs.summary(s),
         "plan": plan.summary(s),
+        "back": recap,
         "portfolio_exists": (ROOT / "PORTFOLIO.md").exists(),
         "backup": _backup_info(),
         "player": {

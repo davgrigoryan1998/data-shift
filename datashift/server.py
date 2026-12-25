@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import game, jobs, live, pasted, plan, rounds, shortcut
+from . import back, game, jobs, live, pasted, plan, ready, rounds, shortcut
 from .paths import WEB
 
 app = FastAPI(title="Data Shift", docs_url=None, redoc_url=None)
@@ -422,6 +422,17 @@ def ads_delete(n: int):
 @app.post("/api/here")
 def here(body: HereIn):
     return _call(plan.here, body.task)
+
+
+# After a break: is everything running that this task needs? Only looking. And "I know where I am", which closes the recap.
+@app.get("/api/ready/{mid}")
+def ready_for(mid: str):
+    return _call(ready.look, mid)
+
+
+@app.post("/api/back/close")
+def back_close():
+    return _call(back.close)
 
 
 @app.post("/api/missions/{mid}/steps")

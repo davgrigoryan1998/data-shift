@@ -13,7 +13,7 @@ from datashift.content.experience import ITEMS
 from datashift.content.interview import COMPANIES
 
 WEB = REPO / "datashift" / "web"
-SCRIPTS = ("app.js", "guide.js", "film.js", "sqlfilm.js", "art.js", "chart.js", "icons.js", "live.js", "rounds.js", "jobs.js", "plan.js", "show.js", "errors.js")
+SCRIPTS = ("app.js", "guide.js", "film.js", "sqlfilm.js", "art.js", "chart.js", "icons.js", "live.js", "rounds.js", "jobs.js", "plan.js", "show.js", "errors.js", "back.js")
 
 
 def read(name: str) -> str:
@@ -32,7 +32,7 @@ class WebTest(unittest.TestCase):
         self.assertGreater(len(ICONS), 40)
         used = set(re.findall(r'data-icon="([\w-]+)"', read("index.html")))
         used |= {x["icon"] for x in ITEMS} | {x["icon"] for c in CASES for x in c["slots"]}
-        for name in ("app.js", "guide.js", "film.js", "live.js", "rounds.js", "jobs.js", "plan.js", "show.js", "errors.js"):
+        for name in ("app.js", "guide.js", "film.js", "live.js", "rounds.js", "jobs.js", "plan.js", "show.js", "errors.js", "back.js"):
             for found in re.findall(r'(?:ICON|tile|medal|nudgeEl)\("([\w-]+)"|icon: "([\w-]+)"|button\("[^"]*", "[^"]*", "([\w-]+)"', read(name)):
                 used.add("".join(found))
         self.assertGreater(len(used), 25)
@@ -103,6 +103,11 @@ class WebTest(unittest.TestCase):
         own = re.search(r"ERRORS\(\{ \.\.\.kit, (.*?) \}\);", read("app.js")).group(1)
         for name in re.findall(r"[\w$]+", wanted):
             self.assertRegex(given + ", " + own + ",", rf"(?<![\w$]){re.escape(name)}\s*[,:]", f"errors.js: {name}")
+
+        wanted = re.search(r"const \{([^}]*)\} = kit;", read("back.js")).group(1)
+        own = re.search(r"BACK\(\{ \.\.\.kit, (.*?) \}\);\n", read("app.js")).group(1)
+        for name in re.findall(r"[\w$]+", wanted):
+            self.assertRegex(given + ", " + own + ",", rf"(?<![\w$]){re.escape(name)}\s*[,:]", f"back.js: {name}")
 
     def test_the_pictures_of_versions(self):
         """```timeline in a guide: the drawing counts the bets itself, so its words must fit."""

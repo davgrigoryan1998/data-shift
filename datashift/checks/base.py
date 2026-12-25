@@ -140,6 +140,13 @@ def conn_params() -> dict:
     }
 
 
+def give_password(user: str | None = None) -> str:
+    """How to give Postgres the password from .env without losing a table. Inside its own container, Postgres doesn't ask for the old one."""
+    p = conn_params()
+    return (f"write the password that you want into `.env`, run `docker compose exec db psql -U {user or p['user']} -d {p['dbname']} -c \"\\password\"`, and type the same password "
+            "twice (you see nothing while you type). Your tables stay")
+
+
 def answers(p: dict) -> bool:
     """False if the database is on this computer and nothing answers on its port, so it's surely stopped.
 
