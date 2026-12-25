@@ -547,6 +547,31 @@ a.task-row:hover { border-color: var(--line-2); transform: translateX(3px); }
 .callout.read { background: var(--surface-2); }
 .callout.read > .ico { color: var(--muted); }
 
+/* the versions of one row over time, and the events that belong to them (guide.js) */
+.tl { display: flex; flex-direction: column; gap: 16px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-2); }
+.tl-plot { position: relative; padding: 0 9px; --c0: light-dark(#7446d6, #b79aff); --c1: light-dark(#0b7d8a, #48cbd8); --c2: var(--t-field); }
+.tl-name { display: block; margin: 0 -9px 2px; color: var(--muted); font-size: 0.85rem; font-weight: 600; }
+.tl-dots, .tl-bars, .tl-axis { position: relative; }
+.tl-dots { height: 40px; }
+.tl-dot { --c: var(--c0); position: absolute; top: 6px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--c); transition: background 0.35s; }
+.tl-dot::after { content: ""; position: absolute; left: 6px; top: 14px; width: 2px; height: 20px; background: var(--c); opacity: 0.45; transition: background 0.35s; }
+.tl-c0 { --c: var(--c0); }
+.tl-c1 { --c: var(--c1); }
+.tl-c2 { --c: var(--c2); }
+.tl-dot.lost { --c: var(--bad); background: var(--surface-2); border: 3px solid var(--bad); }
+.tl-dot.lost::after { left: 3px; top: 11px; height: 62px; background: none; border-left: 2px dashed var(--bad); opacity: 0.7; }
+.tl-bars { height: 58px; background: linear-gradient(var(--surface-3), var(--surface-3)) 0 0 / 100% 34px no-repeat; border-radius: 9px 9px 0 0; }
+.tl-bar { position: absolute; top: 0; height: 34px; display: grid; align-items: center; border-radius: 8px; background: var(--c); color: light-dark(#fff, #10152a); box-shadow: inset 0 0 0 1px light-dark(rgba(255, 255, 255, 0.35), rgba(16, 21, 42, 0.35)); transition: left 0.45s, width 0.45s, opacity 0.3s; }
+.tl-bar b { padding: 0 12px; overflow: hidden; font-size: 0.92rem; text-overflow: ellipsis; white-space: nowrap; }
+.tl-bar.off { opacity: 0; }
+.tl-from { position: absolute; left: 0; top: 37px; color: var(--text); font-size: 0.82rem; font-weight: 600; white-space: nowrap; }
+.tl-axis { height: 22px; border-top: 1px solid var(--line-2); }
+.tl-axis span { position: absolute; top: 4px; color: var(--muted); font-size: 0.8rem; }
+.tl-note { display: flex; gap: 9px; font-weight: 600; }
+.tl-note .ico { flex: none; width: 19px; height: 19px; margin-top: 3px; color: var(--brand-ink); }
+.tl-note.bad .ico { color: var(--bad); }
+@media (max-width: 640px) { .tl { padding: 15px 14px; } .tl-bar b { padding: 0 6px; font-size: 0.86rem; } }
+
 .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 13px; }
 table { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 th, td { text-align: left; padding: 9px 15px; border-bottom: 1px solid var(--line); vertical-align: top; }

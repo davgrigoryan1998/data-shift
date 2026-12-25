@@ -274,7 +274,7 @@ LEVEL = {
                 | Column | What it is |
                 |---|---|
                 | day | the day the bet was settled, with the line from step 1 |
-                | country | the player's country, from `dim_players` |
+                | country | the player's country **today**, from `dim_players`: Maya plans the next weeks, so today is what counts |
                 | settled_bets | the number of bets |
                 | turnover | the sum of `stake` |
                 | ggr | the sum of `ggr`, which `fct_bets` already calculates |

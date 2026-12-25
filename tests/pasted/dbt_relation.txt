@@ -1,0 +1,14 @@
+### dbt/snapshots/players_history.yml
+snapshots:
+  - name: players_history
+    relation: stg_players
+    config:
+      unique_key: player_id
+      strategy: timestamp
+      updated_at: updated_at
+### message
+PS C:\Users\you\data-shift\dbt> dbt build
+18:52:49  Running with dbt=1.12.8
+18:52:50  [ERROR]: Encountered an error:
+Parsing Error
+  Invalid jinja expression: stg_players

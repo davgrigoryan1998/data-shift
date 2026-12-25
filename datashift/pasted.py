@@ -1099,6 +1099,7 @@ def _not_true(line: str, rows: list[str], shown: str) -> Advice:
 
 MODEL = re.compile(r"\s*(?:\[?ERROR\]?: |(?:[A-Z]\w+ )?Error |Failure )in (?P<kind>\w+) (?P<name>\S+) \((?P<path>[^)\n]+)\)$")
 NODE = re.compile(r"\s*\w+ '(?P<user>[^']+)' \((?P<path>[^)\n]+)\) depends on a (?P<kind>node|source) named '(?P<name>[^']+)' which was not found")
+SETTINGS = re.compile(r"\s*(?:Snapshots must be configured with a 'strategy' and 'unique_key'|Invalid jinja expression: (?P<name>\w+)\s*$)")
 
 
 def _dbt(lines: list[str]) -> dict | None:
@@ -1107,6 +1108,8 @@ def _dbt(lines: list[str]) -> dict | None:
             return _no_node(m)
         if m := re.match(r"\s*Error reading \w+: (\S+\.yml) - ", line):
             return _yaml(m[1], lines[i:])
+        if m := SETTINGS.match(line):
+            return _settings(line.strip(), m["name"])
     heads = [(i, m) for i, line in enumerate(lines) if (m := MODEL.match(line))]
     if not heads:
         return None
@@ -1129,6 +1132,8 @@ def _dbt(lines: list[str]) -> dict | None:
         answer["why"] = _contract(text)
     elif mine and mine.name.endswith(".sql"):
         answer["why"] = _model(part, mine, answer)
+    elif mine and head["kind"] == "snapshot":
+        answer["why"] = _snapshot(text[-1] if len(text) == 1 else " ".join(text), mine, answer)
     answer["how"] = (answer["how"] + more).strip()
     return answer
 
@@ -1167,7 +1172,7 @@ def _model(part: list[str], mine: Mine, answer: dict) -> dict | None:
         at = t.text.rindex(";")
         why = _why("", Advice("dbt puts your query into a statement of its own (`create view … as (…)`), so a `;` at its end stands in the middle.", "Delete the `;`."), mine.text, (at, at + 1))
     elif hit := _explained(said, [t], lambda t: range(t.text.count("\n") + 1)):
-        why = _why("", _no_ref(said) or hit[1], mine.text, hit[2])
+        why = _why("", _no_ref(said) or _no_comma(said, mine) or hit[1], mine.text, hit[2])
     else:
         if said.row:
             answer["note"] = f"The line in the message isn't in {answer['where']} any more, so the file has changed since then. Run dbt again, and paste the new message."
@@ -1182,7 +1187,65 @@ def _model(part: list[str], mine: Mine, answer: dict) -> dict | None:
 
 def _models() -> list[str]:
     """Every name that works in {{ ref('…') }}."""
-    return [f.stem for folder, end in (("models", "sql"), ("seeds", "csv"), ("snapshots", "sql")) for f in (DBT / folder).rglob(f"*.{end}")]
+    files = [f.stem for folder, end in (("models", "sql"), ("seeds", "csv"), ("snapshots", "sql")) for f in (DBT / folder).rglob(f"*.{end}")]
+    return files + [n for f in (DBT / "snapshots").rglob("*.yml") for n in re.findall(r"^\s*-\s+name:\s*['\"]?(\w+)", _text(f), re.M)]
+
+
+def _sql_of(model: str) -> Mine | None:
+    """The file of a model."""
+    return next((_find("dbt/" + f.relative_to(DBT).as_posix()) for f in (DBT / "models").rglob(f"{model}.sql")), None)
+
+
+def _no_comma(said: Said, mine: Mine) -> Advice | None:
+    """registered_at updated_at, without a comma, in the model below: there, the second name becomes the new name of the first column."""
+    column = re.match(r'Binder Error: Referenced column "(\w+)" not found', said.text)
+    for model in re.findall(r"\bref\(\s*['\"](\w+)['\"]", mine.text) if column else []:
+        below = _sql_of(model)
+        if below and (m := re.search(rf"\b{column[1]}\s+(?!as\b|from\b)(\w+)(?=\s*(?:,|\bfrom\b))", below.text, re.I)):
+            return Advice(f"`{model}` has no column `{column[1]}`. There's no comma after it, so `{m[1]}` is its new name there.", f"In `{below.name}`, put a comma between `{column[1]}` and `{m[1]}`.")
+    return None
+
+
+def _snapshot(text: str, mine: Mine, answer: dict) -> dict | None:
+    """A snapshot in a YAML file. dbt writes its SQL, so only the names of the columns can be wrong."""
+    column = re.search(r'Binder Error: Referenced column "(\w+)" not found', text)
+    at = re.search(rf"^\s*(?:unique_key|updated_at|check_cols):[^\n]*?\b({column[1]})\b", mine.text, re.M) if column else None
+    model = re.search(r"relation:\s*[\"']?ref\(\s*['\"](\w+)['\"]", mine.text)
+    if not at or not model:
+        return None
+    below = _sql_of(model[1])
+    if below and re.search(rf"\b{column[1]}\b", below.text):
+        advice = Advice(f"The snapshot looks for the column `{column[1]}` in `{model[1]}`, and dbt didn't find it there.", f"Compare it with the names in `{below.name}`. Is there a comma after each column?")
+    else:
+        advice = Advice(f"The snapshot looks for the column `{column[1]}` in `{model[1]}`, and that model doesn't have it.", f"Add the column to `{below.name}`, if your source has it, or write the right name here." if below else "Add the column there, or write the right name here.")
+    why = _why("dbt", advice, mine.text, at.span(1))
+    _place(answer, mine.name, why["lines"][-1]["n"], mine)
+    return why
+
+
+def _settings(said: str, name: str | None) -> dict:
+    """dbt stops while it reads the settings of a snapshot, and doesn't say in which file."""
+    answer = _answer("dbt", said)
+    files = [mine for f in sorted((DBT / "snapshots").rglob("*.yml")) if (mine := _find("dbt/" + f.relative_to(DBT).as_posix()))]
+    at = None
+    if name:
+        mine, at = next(((f, m.span(1)) for f in files if (m := re.search(rf"^\s*relation:\s*({name})\s*$", f.text, re.M))), (None, None))
+        advice = Advice(f"`{name}` is only a word here. dbt needs to know that it's a model.", f"Write `ref('{name}')`.")
+    else:
+        needs = {f: [w for w in ("strategy", "unique_key") if not re.search(rf"^\s*{w}:\s*\S", f.text, re.M)] for f in files}
+        mine = next((f for f in files if needs[f]), files[0] if len(files) == 1 else None)
+        config = re.search(r"^\s*(config:)", mine.text, re.M) if mine else None
+        at = config.span(1) if config else None
+        missing = needs[mine] if mine else []
+        if missing:
+            advice = Advice(f"The snapshot needs two settings, and {' and '.join(f'`{w}`' for w in missing)} {'are' if len(missing) > 1 else 'is'} missing.",
+                            "Add under `config:`: " + " and ".join({"strategy": "`strategy: timestamp`", "unique_key": "`unique_key: player_id`, with the column that names a row"}[w] for w in missing) + ".")
+        else:
+            advice = Advice("dbt doesn't find the settings `strategy` and `unique_key` of the snapshot.", "They stand under `config:`, with more spaces at the start of the line than `config:` has.")
+    answer["why"] = _why("dbt", advice, mine.text if mine and at else "", at if mine else None)
+    if mine:
+        _place(answer, mine.name, answer["why"]["lines"][-1]["n"] if answer["why"]["lines"] else 0, mine)
+    return answer
 
 
 def _no_ref(said: Said) -> Advice | None:
@@ -1231,13 +1294,14 @@ def _no_node(m: re.Match) -> dict:
 
 def _yaml(path: str, part: list[str]) -> dict:
     """A YAML file that dbt can't read. The parser often gets lost some lines after the mistake."""
-    mine = _find("models/" + path.replace("\\", "/")) or _find(path)
+    mine = next((f for folder in ("models/", "snapshots/", "seeds/", "") if (f := _find(folder + path.replace("\\", "/")))), None)
     number = next((int(m[1]) for line in part if (m := re.search(r"near line (\d+)", line))), 0)
     said = next((part[i + 2].strip() for i, line in enumerate(part) if line.strip() == "Raw Error:" and i + 2 < len(part)), part[0].strip())
     answer = _answer("dbt", said)
     answer["rows"]["where"] = part[0].strip()
     _place(answer, mine.name if mine else path, number, mine)
     start = 0
+    levels = _levels(mine.text.split("\n")[:number]) if mine else None
     for n, row in enumerate(mine.text.split("\n") if mine else [], 1):
         advice = None
         if m := re.match(r"\s*\t", row):
@@ -1246,6 +1310,9 @@ def _yaml(path: str, part: list[str]) -> dict:
             advice = Advice("After the `-`, there must be a space.", f"`{row.strip().replace('-', '- ', 1)[:40]}`")
         elif (m := re.match(r"\s*[\w-]+:(?=[^\s:/])", row)) and not re.match(r"\s*[\w-]+://", row):
             advice = Advice("After the `:`, there must be a space.", f"`{row.strip().replace(':', ': ', 1)[:40]}`")
+        elif levels and levels[0] == n:
+            m = re.match(r"\s*\S+", row)
+            advice = Advice("The number of spaces at the start of this line doesn't fit the lines above it. In YAML, the spaces say what belongs together.", f"Give it {levels[1]} spaces, like `{levels[2]}` has.")
         if advice:
             answer["why"] = _why("dbt", advice, mine.text, (start + len(m[0].rstrip("\t ")) - len(m[0].strip()) if m[0].strip() else start, start + m.end()))
             _place(answer, mine.name, n, mine)
@@ -1253,3 +1320,29 @@ def _yaml(path: str, part: list[str]) -> dict:
             break
         start += len(row) + 1
     return answer
+
+
+def _levels(rows: list[str]) -> tuple[int, int, str] | None:
+    """The first line of a YAML file that starts between two levels: its number, the spaces that it needs, and a line that has them."""
+    open_: list[tuple[int, str]] = []       # the levels that are open: where they start, and their first word
+    value = False                           # does the line before have its value already? Then nothing can stand under it
+    for n, row in enumerate(rows, 1):
+        m = re.match(r"( *)(- +)?([\w-]+:)?(.*)", row)
+        if not row.strip() or row.lstrip().startswith("#"):
+            continue
+        spaces, dash, word, rest = len(m[1]), m[2] or "", m[3] or "", m[4].strip()
+        closed = []
+        while open_ and open_[-1][0] > spaces:
+            closed.append(open_.pop())
+        if closed and (not open_ or open_[-1][0] < spaces):
+            return n, *closed[-1]
+        if not closed and value and word and open_ and open_[-1][0] < spaces:
+            return n, *open_[-1]
+        for start in (spaces, spaces + len(dash)):
+            if not open_ or open_[-1][0] < start:
+                open_.append((start, word or "- "))
+        open_[-1] = (open_[-1][0], word or open_[-1][1])
+        value = bool(word and rest and rest[0] not in "|>")
+        if word and rest[:1] in ("|", ">"):
+            return None                     # a text over several lines: its spaces are its own
+    return None

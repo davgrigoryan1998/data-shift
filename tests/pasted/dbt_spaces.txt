@@ -1,0 +1,36 @@
+### dbt/snapshots/players_history.yml
+snapshots:
+  - name: players_history
+    relation: ref('stg_players')
+   config:
+      unique_key: player_id
+      strategy: timestamp
+      updated_at: updated_at
+### message
+PS C:\Users\you\data-shift\dbt> dbt build
+18:52:54  Running with dbt=1.12.8
+18:52:54  [ERROR]: Encountered an error:
+Parsing Error
+  Error reading playline: players_history.yml - Runtime Error
+    Syntax error near line 4
+    ------------------------------
+    1  | snapshots:
+
+    2  |   - name: players_history
+
+    3  |     relation: ref('stg_players')
+
+    4  |    config:
+
+    5  |       unique_key: player_id
+
+    6  |       strategy: timestamp
+
+    7  |       updated_at: updated_at
+    
+    Raw Error:
+    ------------------------------
+    while parsing a block collection
+      in "<unicode string>", line 2, column 3
+    did not find expected '-' indicator
+      in "<unicode string>", line 4, column 4

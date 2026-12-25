@@ -465,6 +465,22 @@ ONCALL = [
                  "Transactions have their own GGR", "The model should be a view"],
      "answer": 1,
      "explain": "A one-to-many join breaks the fact's grain. Pick one row per player first (or don't put this in the fact at all)."},
+    {"id": "oc-history-twice", "after": "5.H", "difficulty": 3, "npc": "maya", "title": "A few bets too many",
+     "text": md("""
+        The report by country has 14 bets more than `fct_bets`. All 14 were placed at exactly the moment when their player's country changed. The join is:
+
+        ```sql
+        join {{ ref('dim_players_history') }} p
+          on p.player_id = f.player_id
+         and f.placed_at between p.valid_from and p.valid_to
+        ```
+
+        What's wrong?
+     """),
+     "options": ["The snapshot saved some players twice", "BETWEEN includes both ends. At the moment of a change, the old and the new version both fit, so the bet counts twice. Use >= valid_from and < valid_to",
+                 "The join needs is_current", "It should be a left join"],
+     "answer": 1,
+     "explain": "Let every period include its start and leave out its end. Then the periods of a player fit together without a gap and without an overlap."},
     # ------------------------------------------------------------------ Level 6 ideas
     {"id": "oc-localhost-container", "after": "6.3", "difficulty": 1, "npc": "sam", "title": "Works on my laptop, not in Airflow",
      "text": md("""

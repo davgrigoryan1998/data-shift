@@ -367,6 +367,7 @@ LEVEL = {
                 - Each `BashOperator` is one task: a command, and the folder where it runs (`cwd`). They're the commands that you've typed until now.
                 - `{{ run_id }}` is a template. Airflow puts the real run id there, just before the command starts.
                 - `--target-path target/airflow` gives Airflow's dbt its own folder. dbt keeps its working files in `dbt/target`. Airflow's dbt runs on Linux and yours on Windows, and one can crash on the other one's files.
+                - `dbt build` also takes the snapshot of the players from Task 5.H. So from now on, Airflow remembers every hour who moved, without you.
                 - `default_args` counts for every task: if it fails, try 2 more times, with a minute in between.
                 - `catchup=False`: don't start a run for every hour since 1 January.
                 - `max_active_runs=1`: only one run at a time. If the last one is still busy, the next one waits.

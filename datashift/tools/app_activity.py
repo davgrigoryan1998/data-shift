@@ -6,6 +6,7 @@ so that your source system changes the way a real app's database does:
     python -m datashift.tools.app_activity              # new bets come in, open bets get settled
     python -m datashift.tools.app_activity --new 500 --settle 800
     python -m datashift.tools.app_activity --backdated  # Level 3 incident: settlements with old timestamps
+    python -m datashift.tools.app_activity --moves      # Level 5: some players move to another country
     python -m datashift.tools.app_activity --country-codes  # Level 5 incident: sign-ups with country codes
     python -m datashift.tools.app_activity --jackpots   # Level 7: three real (but rare) 60x wins
     python -m datashift.tools.app_activity --clock-bug  # Level 7 incident: bets settled before they were placed
@@ -170,6 +171,26 @@ def clock_bug(cur, n: int, rnd: random.Random) -> str:
             "their settled_at is hours before their placed_at.")
 
 
+def moves(cur, n: int, rnd: random.Random) -> str:
+    """Level 5: players who have placed bets already move to another country. The app overwrites the old one, like most apps do."""
+    cur.execute("SELECT DISTINCT country FROM players WHERE length(country) > 2 ORDER BY country")
+    countries = [r[0] for r in cur.fetchall()]
+    cur.execute("""SELECT player_id, country FROM players
+                   WHERE length(country) > 2 AND player_id IN (SELECT player_id FROM bets) ORDER BY player_id""")
+    players = cur.fetchall()
+    if len(countries) < 2 or not players:
+        raise SystemExit("Your database needs players from at least two countries, with bets (tasks 1.3 and 1.5).")
+    movers = rnd.sample(players, min(n, len(players)))
+    # Later than every bet and every change before it, so each version of a player has its own time.
+    cur.execute("""SELECT greatest((SELECT max(updated_at) FROM players), max(updated_at), max(placed_at)) + interval '1 hour' FROM bets""")
+    base = cur.fetchone()[0]
+    rows = [(rnd.choice([c for c in countries if c != old]), base, i, pid) for i, (pid, old) in enumerate(movers)]
+    cur.executemany("""UPDATE players SET country = %s, updated_at = %s::timestamptz + make_interval(secs => %s * 7)
+                       WHERE player_id = %s""", rows)
+    (pid, old), new = movers[0], rows[0][0]
+    return f"{len(rows)} players moved to another country, like player {pid}: from {old} to {new}."
+
+
 def country_codes(cur, n: int, rnd: random.Random) -> str:
     """Level 5 incident: a new sign-up form saves two-letter country codes ("MT") instead of names ("Malta")."""
     cur.execute("SELECT max(player_id), greatest(max(registered_at), now()) FROM players")
@@ -196,6 +217,7 @@ def main() -> None:
     ap.add_argument("--new", type=int, default=300, help="new bets to place")
     ap.add_argument("--settle", type=int, default=400, help="open bets to settle")
     ap.add_argument("--backdated", action="store_true", help="Level 3 incident: settle bets with old timestamps")
+    ap.add_argument("--moves", action="store_true", help="Level 5: 150 players move to another country")
     ap.add_argument("--country-codes", action="store_true", help="Level 5 incident: new players saved with country codes")
     ap.add_argument("--jackpots", action="store_true", help="Level 7: three open bets win 60 times the stake")
     ap.add_argument("--clock-bug", action="store_true", help="Level 7 incident: bets settled before they were placed")
@@ -210,6 +232,8 @@ def main() -> None:
         with conn, conn.cursor() as cur:  # one transaction: all of it happens, or none of it
             if args.backdated:
                 msg = backdated(cur, 120, rnd)
+            elif args.moves:
+                msg = moves(cur, 150, rnd)
             elif args.country_codes:
                 msg = country_codes(cur, 40, rnd)
             elif args.jackpots:

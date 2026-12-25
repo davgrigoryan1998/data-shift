@@ -772,7 +772,7 @@ SQL = [
                  "Because three payments at 12:38, 12:41 and 12:43 would be cut into two blocks, and nobody would see them."),
     },
     {
-        "id": "fe-rates", "company": "fennbank", "title": "All in euros", "minutes": 11, "level": 3, "pattern": "The value of that day", "task": "5.4",
+        "id": "fe-rates", "company": "fennbank", "title": "All in euros", "minutes": 11, "level": 3, "pattern": "The value of that day", "task": "5.H",
         "text": ("How many **euros** did each account send to other countries in total? Use the rate of the day on which the money was sent, and round the result to two decimals.\n\n"
                  "`rates` only has a new line when a rate changes."),
         "columns": ["account_id", "euros"], "key": "account_id",

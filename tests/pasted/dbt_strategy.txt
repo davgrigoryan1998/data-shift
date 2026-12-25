@@ -1,0 +1,12 @@
+### dbt/snapshots/players_history.yml
+snapshots:
+  - name: players_history
+    relation: ref('stg_players')
+    config:
+      unique_key: player_id
+      updated_at: updated_at
+### message
+PS C:\Users\you\data-shift\dbt> dbt build
+18:52:51  Running with dbt=1.12.8
+18:52:52  [ERROR]: Encountered an error:
+Snapshots must be configured with a 'strategy' and 'unique_key'.

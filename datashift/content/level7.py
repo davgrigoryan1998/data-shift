@@ -428,7 +428,7 @@ LEVEL = {
 
                 ```
                 WARN 3 suspicious_payouts ........................ [WARN 3 in 0.05s]
-                Done. PASS=19 WARN=1 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=20
+                Done. PASS=23 WARN=1 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=24
                 ```
 
                 **How to read it:** `WARN 3` means the test found 3 rows. `ERROR=0` and `SKIP=0`: nothing was stopped. Your `PASS` number may be different, and you may see more than 3 warnings if your own data already had big wins.

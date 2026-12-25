@@ -14,11 +14,11 @@ import unittest
 
 import duckdb
 
-from tests import helpers
-from tests.helpers import REPO, blocks, failed
+from tests import helpers, test_level5 as l5
+from tests.helpers import DBT_EXE, REPO, blocks, failed
 from tests.test_level4 import COHORTS, MART
 from tests.test_level7 import VOLUME
-from datashift.checks import base, level2, level3, level4, level7
+from datashift.checks import base, level2, level3, level4, level5, level7
 from datashift.content import MISSIONS
 from datashift.paths import ROOT
 
@@ -331,6 +331,46 @@ for table in ("players", "games"):
         newest = blocks("6.3", "sql")[0]
         self.assertEqual(warehouse(newest)[0][:2], (command[-1], "incremental"))
         self.assertRegex(run("pipelines/ingest_bets.py", "--incremental"), r"load \d{8}-\d{6}:")
+
+
+@unittest.skipUnless(os.environ.get("DATASHIFT_DOCKER") == "1" and DBT_EXE, "set DATASHIFT_DOCKER=1 to run it (it needs Docker and dbt)")
+class HistoryTest(Guides, helpers.DbtProject):
+    """5.H from the app to the report: players move in Postgres, and the old numbers come back."""
+
+    def test_the_players_move(self):
+        script("ingest_bets.py", "\n\n".join(b.strip("\n") + "\n" for b in blocks("3.2", "python")))
+        run("pipelines/ingest_bets.py", "--full")
+        script("ingest_dims.py", "from ingest_bets import connect, WAREHOUSE\ncon = connect(WAREHOUSE)\n"
+               "for t in ('players', 'games'):\n    con.execute(f'CREATE OR REPLACE TABLE raw.{t} AS SELECT * FROM pg.public.{t}')\n")
+        run("pipelines/ingest_dims.py")
+        for rel, text in {"dbt_project.yml": l5.PROJECT_MARTS, "profiles.yml": l5.PROFILES, "models/staging/_sources.yml": l5.SOURCES, "models/staging/_models.yml": l5.STG_TESTS,
+                          "models/staging/stg_bets.sql": l5.STG_BETS, "models/staging/stg_games.sql": l5.STG_GAMES, "models/staging/stg_players.sql": l5.STG_PLAYERS_DATED,
+                          "models/marts/_models.yml": l5.MARTS_TESTS, "models/marts/dim_players.sql": l5.DIM_PLAYERS, "models/marts/dim_games.sql": l5.DIM_GAMES,
+                          "models/marts/fct_bets.sql": l5.FCT_BETS, "snapshots/players_history.yml": l5.SNAPSHOT}.items():
+            self.write(rel, text)
+        self.shows(next(b for b in blocks("5.H") if "OK 5000" in b), self.build())
+        before, people = warehouse(l5.REPORT), dict(app("SELECT player_id, country FROM players"))
+
+        # Step 3, with the guide's own commands. Then the same players could move again: every version gets a later time.
+        moves = next(b for b in blocks("5.H") if "--moves" in b).splitlines()[:2]
+        self.assertIn("150 players moved to another country", run(*moves[0].split()[1:]))
+        now = dict(app("SELECT player_id, country FROM players"))
+        self.assertEqual(sum(now[p] != c for p, c in people.items()), 150)
+        self.assertEqual(set(now.values()), set(people.values()))
+        run(*moves[1].split()[1:])
+        self.assertIn("[OK 150 in ", self.build().stdout)
+        self.assertNotEqual(warehouse(l5.REPORT), before)
+        newest = app("SELECT max(updated_at), (SELECT max(updated_at) FROM bets) FROM players")[0]
+        self.assertGreater(*newest)
+        run("-m", "datashift.tools.app_activity", "--moves")
+        self.assertEqual(app(f"SELECT count(*) FROM players WHERE updated_at > '{newest[0]}'"), [(150,)])
+        run("pipelines/ingest_dims.py")
+
+        for rel, text in l5.HISTORY_FILES.items():
+            self.write(rel, text)
+        self.build()
+        self.assertEqual(warehouse(l5.REPORT_AGAIN), before)
+        self.passes(level5.history_kept({}))
 
 
 if __name__ == "__main__":

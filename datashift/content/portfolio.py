@@ -46,6 +46,8 @@ PORTFOLIO = {
             "files": ["dbt/models/staging/_models.yml"]},
     "5.4": {"title": "A star schema", "text": "Modeled fct_bets (one row per bet) with dim_players and dim_games as tested dbt tables.",
             "files": ["dbt/models/marts"]},
+    "5.H": {"title": "Player history (SCD type 2)", "text": "Kept every version of a player with a dbt snapshot, and joined each bet to the country the player lived in at that time, so finished months never change. A test compares the report with the fact table.",
+            "files": ["dbt/snapshots/players_history.yml", "dbt/models/marts/dim_players_history.sql", "dbt/models/marts/mart_country_month.sql"]},
     "5.B": {"title": "Handled a breaking source change", "text": "A test caught country codes from a new sign-up form. Fixed them once in staging with a dbt seed, and made the staging model's shape an enforced dbt contract with an owner.",
             "files": ["dbt/seeds/country_codes.csv", "dbt/models/staging/_models.yml"]},
     "6.2": {"title": "Airflow in Docker", "text": "Ran Airflow in Docker Compose next to Postgres, with a custom image and dbt in its own virtual environment; moved connection settings to the environment.",

@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import json
 
+import duckdb
+
 from ..paths import ROOT
 from . import sqlgrade
 from .base import Report, rows
@@ -72,11 +74,15 @@ def _test_target(m: dict, t: dict) -> str:
     return node.get("name", nid.split(".")[-1])
 
 
+def _short_name(unique_id: str) -> str:
+    """model.playline.fct_bets, or test.playline.unique_stg_bets_bet_id.8c1f0a: the name is the third part. A test of your own has no code after it."""
+    return (unique_id.split(".") + ["?"] * 3)[2]
+
+
 def _all_passed(rep: Report, r: dict, label: str = "The last dbt command passed: every model built, every test passed") -> bool:
     res = r.get("results", [])
     bad = [x for x in res if x.get("status") not in ("success", "pass")]
-    names = [x.get("unique_id", "?").split(".")[-2] if x.get("unique_id", "").startswith("test.") else x.get("unique_id", "?").split(".")[-1]
-             for x in bad]
+    names = [_short_name(x.get("unique_id", "")) for x in bad]
     return rep.check(label, bool(res) and not bad,
                      f"{len(res)} nodes, all fine" if res and not bad else
                      ("The last command did nothing. Run `dbt build`." if not res else
@@ -216,6 +222,154 @@ def star_schema(ctx) -> Report:
         orphans = con.execute(f"""SELECT count(*) FROM {rels['fct_bets']} f
                                   WHERE NOT EXISTS (SELECT 1 FROM {rels['dim_players']} d WHERE d.player_id = f.player_id)""").fetchall()[0][0]
         rep.check("Every bet's player is in dim_players", orphans == 0, "" if orphans == 0 else f"{orphans:,} bets point to unknown players")
+    return rep
+
+
+# ---------------------------------------------------------------- 5.H The history of the players
+
+# Which version of a player was true when the bet was placed. The first version counts from the beginning, like in the guide.
+_AT_THE_TIME = """
+    WITH versions AS (
+        SELECT player_id, country, dbt_valid_to AS until,
+               CASE WHEN row_number() OVER (PARTITION BY player_id ORDER BY dbt_valid_from) > 1 THEN dbt_valid_from END AS since
+        FROM {history})
+    SELECT CAST(date_trunc('month', f.placed_at AT TIME ZONE 'UTC') AS DATE) AS month, v.country, count(*) AS bets, sum(f.stake) AS staked
+    FROM {bets} f
+    JOIN versions v ON v.player_id = f.player_id AND (v.since IS NULL OR f.placed_at >= v.since) AND (v.until IS NULL OR f.placed_at < v.until)
+    WHERE f.status <> 'cancelled' GROUP BY ALL"""
+_TODAY = """
+    SELECT CAST(date_trunc('month', f.placed_at AT TIME ZONE 'UTC') AS DATE) AS month, p.country, count(*) AS bets, sum(f.stake) AS staked
+    FROM {bets} f JOIN {players} p USING (player_id) WHERE f.status <> 'cancelled' GROUP BY ALL"""
+
+
+# The bets of the player, the same bets a year later, and one more for everybody who moved, at the very moment of the move.
+_MORE_BETS = """SELECT * FROM {bets}
+    UNION ALL BY NAME SELECT * REPLACE (placed_at + INTERVAL 1 YEAR AS placed_at) FROM {bets}
+    UNION ALL BY NAME SELECT f.* REPLACE (m.moved AS placed_at) FROM {bets} f
+        JOIN (SELECT player_id, max(dbt_valid_from) AS moved FROM {history} GROUP BY player_id HAVING count(*) > 1) m ON m.player_id = f.player_id"""
+
+
+def _missing_columns(con, table: str, need: tuple[str, ...]) -> list[str]:
+    have = {r[0] for r in con.execute("SELECT lower(column_name) FROM information_schema.columns WHERE table_name = ?", [table]).fetchall()}
+    return [c for c in need if c not in have]
+
+
+def _by_month(con, sql: str) -> dict[tuple, tuple]:
+    return {(str(month)[:10], country): (int(bets), round(float(staked or 0), 2)) for month, country, bets, staked in con.execute(sql).fetchall()}
+
+
+def _why_different(got: dict, want: dict, today: dict, all_bets: int) -> str:
+    """The most likely mistake behind a report with other numbers."""
+    mine, right = sum(b for b, _ in got.values()), sum(b for b, _ in want.values())
+    if got == today:
+        return "These are the numbers with the country of today. Join `dim_players_history`, with the version that was valid when the bet was placed."
+    if mine == all_bets != right:
+        return "Cancelled bets are in it, too. Leave them out: `where f.status <> 'cancelled'`."
+    if mine < right:
+        return f"{right - mine:,} {'bet is' if right - mine == 1 else 'bets are'} missing. Look at the first version of a player: does it begin before their first bet?"
+    if mine > right:
+        return f"{mine - right:,} {'bet' if mine - right == 1 else 'bets'} too many, counted for two versions of a player. The join needs both ends: `>= valid_from` and `< valid_to`."
+
+    def countries(report: dict) -> dict:
+        out: dict = {}
+        for (_, country), (bets, _staked) in report.items():
+            out[country] = out.get(country, 0) + bets
+        return out
+    if countries(got) == countries(want):
+        return "The countries are right, but some bets are in another month. Use the line from the guide: it takes the month of `placed_at` in UTC."
+    key = min(k for k in got.keys() | want.keys() if got.get(k) != want.get(k))
+    return (f"For example {key[1]} in {key[0][:7]}: yours has {got.get(key, (0, 0))[0]:,} bets, it should be {want.get(key, (0, 0))[0]:,}. "
+            "Does the join use `placed_at`, the time of the bet?")
+
+
+def _after_the_move(con, m: dict, history: str, bets: str, players: str) -> str | None:
+    """Usually, nobody has placed a bet after the move yet, so a join without an end looks right. This runs the player's own query on more
+    bets. It only reads: the bets are part of the query. Empty if everything is right, None if the query can't run like this."""
+    model, fact = _nodes(m, "model")["mart_country_month"], _nodes(m, "model").get("fct_bets") or {}
+    sql, name = (model.get("compiled_code") or "").strip().rstrip(";"), fact.get("relation_name")
+    if not name or name not in sql:
+        return None
+    more = _MORE_BETS.format(bets=bets, history=history)
+    try:
+        got = _by_month(con, f"WITH fct_bets AS ({more}) SELECT CAST(month AS DATE), country, sum(bets), sum(staked) FROM ({sql.replace(name, 'fct_bets')}\n) GROUP BY ALL")
+    except duckdb.Error:
+        return None
+    want = _by_month(con, _AT_THE_TIME.format(history=history, bets=f"({more})"))
+    if got == want:
+        return ""
+    return _why_different(got, want, _by_month(con, _TODAY.format(bets=f"({more})", players=players)), con.execute(f"SELECT count(*) FROM ({more})").fetchall()[0][0])
+
+
+def history_kept(ctx) -> Report:
+    """5.H: a dbt snapshot of the players, a dimension with every version, and a report that uses the country of that time."""
+    rep = Report()
+    if not _project(rep):
+        return rep
+    m = _manifest(rep)
+    if not m:
+        return rep
+    snaps, models = _nodes(m, "snapshot"), _nodes(m, "model")
+    snap = snaps.get("players_history")
+    if not rep.check("A snapshot `players_history`", snap is not None,
+                     "" if snap else (f"Yours is called {', '.join(sorted(snaps))}. Give it the name players_history." if snaps else
+                                      "Create dbt/snapshots/players_history.yml (step 2), then run `dbt build`")):
+        return rep
+    seen = [d.split(".")[-1] for d in snap.get("depends_on", {}).get("nodes", [])]
+    key = (snap.get("config") or {}).get("unique_key")
+    good = bool({"stg_players", "players"} & set(seen)) and key in ("player_id", ["player_id"])
+    rep.check("It follows every player by `player_id`", good, f"reads {', '.join(seen)}" if good else
+              ("`relation` must be ref('stg_players')" if key in ("player_id", ["player_id"]) else f"`unique_key` is {key}, but it must be player_id"))
+    missing = [x for x in ("dim_players_history", "mart_country_month") if x not in models]
+    if not rep.check("The models `dim_players_history` and `mart_country_month`", not missing, "" if not missing else
+                     f"Missing: {', '.join(missing)}. Write {'them' if len(missing) > 1 else 'it'} in dbt/models/marts, then run `dbt build`."):
+        return rep
+    guarded = any(d.endswith(".mart_country_month") for t in _tests(m) for d in _depends(m, t, "model."))
+    rep.check("A test guards the report", guarded, "" if guarded else "Create dbt/tests/country_months_match.sql (step 5)")
+    r = _results(rep)
+    if r:
+        _all_passed(rep, r)
+    con = _wh(rep)
+    if not con:
+        return rep
+    with con:
+        rel = {x: _relation(con, x) for x in ("players_history", "dim_players_history", "mart_country_month", "fct_bets", "dim_players")}
+        lost = [x for x, where in rel.items() if not where]
+        if not rep.check("dbt built all of them in your warehouse", not lost, "" if not lost else f"Not there yet: {', '.join(lost)}. Run `dbt build`."):
+            return rep
+        history, dim, mart, bets, players = rel.values()
+        moved = con.execute(f"SELECT count(*) FROM (SELECT player_id FROM {history} GROUP BY player_id HAVING count(DISTINCT country) > 1)").fetchall()[0][0]
+        rep.check("The history knows players who moved", moved > 0, f"{moved:,} players have more than one country" if moved else
+                  "Every player has only one country so far. The players must move after the first snapshot: run "
+                  "`python -m datashift.tools.app_activity --moves`, then `python pipelines/ingest_dims.py`, then `dbt build`.")
+        away = _missing_columns(con, "dim_players_history", ("player_id", "country", "valid_from", "valid_to"))
+        if not rep.check("dim_players_history says which country was valid from when to when", not away,
+                         "" if not away else f"Missing: {', '.join(away)}"):
+            return rep
+        same = not con.execute(f"""(SELECT player_id, country FROM {history} EXCEPT ALL SELECT player_id, country FROM {dim})
+                                   UNION ALL (SELECT player_id, country FROM {dim} EXCEPT ALL SELECT player_id, country FROM {history}) LIMIT 1""").fetchall()
+        rep.check("dim_players_history has one row for each version of a player", same, "" if same else
+                  "Its rows are different from the ones in players_history. It takes all of them, without a filter.")
+        none, twice = con.execute(f"""
+            SELECT count(*) FILTER (WHERE n = 0), count(*) FILTER (WHERE n > 1)
+            FROM (SELECT f.bet_id, count(d.player_id) AS n FROM {bets} f
+                  LEFT JOIN {dim} d ON d.player_id = f.player_id AND f.placed_at >= d.valid_from AND (f.placed_at < d.valid_to OR d.valid_to IS NULL)
+                  GROUP BY f.bet_id)""").fetchall()[0]
+        rep.check("Every bet belongs to exactly one version of its player", not none and not twice, "" if not none and not twice else
+                  (f"{none:,} {'bet belongs' if none == 1 else 'bets belong'} to no version. The first version of each player must begin before their first bet." if none else
+                   f"{twice:,} {'bet belongs' if twice == 1 else 'bets belong'} to two versions at once. One version must end where the next one begins."))
+        away = _missing_columns(con, "mart_country_month", ("month", "country", "bets", "staked"))
+        if not rep.check("mart_country_month has month, country, bets and staked", not away, "" if not away else f"Missing: {', '.join(away)}"):
+            return rep
+        got = _by_month(con, f"SELECT CAST(month AS DATE), country, sum(bets), sum(staked) FROM {mart} GROUP BY ALL")
+        want = _by_month(con, _AT_THE_TIME.format(history=history, bets=bets))
+        ok = got == want
+        why = "" if ok else _why_different(got, want, _by_month(con, _TODAY.format(bets=bets, players=players)),
+                                           con.execute(f"SELECT count(*) FROM {bets}").fetchall()[0][0])
+        if rep.check("The report uses the country of the time of the bet", ok, f"{len(want):,} rows, all as they should be" if ok else why):
+            why = _after_the_move(con, m, history, bets, players)
+            if why is not None:         # no green line for something that wasn't tried
+                rep.check("It stays right when these players bet again in their new country", not why, "" if not why else
+                          f"The game tried your query with some bets from after the move. {why}")
     return rep
 
 

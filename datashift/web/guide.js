@@ -97,6 +97,76 @@
     return e;
   }
 
+  // ------------------------------------------------------------ ```timeline: the versions of one row, and which of them each event belongs to
+  //   axis 2026-01-01 2026-12-31
+  //   bets 2026-01-24 2026-02-27          the dots, and what they're called
+  //   view The dates from dbt             a button. After it, its bars: name, first day (or "start"), last day (or "now")
+  //   Malta 2026-04-20 2026-10-03
+  //   wrong Three bets belong to no version.      or "note", if this view shows how it should be
+  const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  const MONTH = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" });
+  function timeline(src) {
+    const ms = (s) => Date.parse(s + "T00:00:00Z");
+    const views = [];
+    let from = 0, to = 1, dots = [], what = "";
+    src.trim().split("\n").forEach((line) => {
+      const [word, ...rest] = line.trim().split(" ");
+      if (word === "axis") [from, to] = rest.map(ms);
+      else if (word === "bets") { what = word; dots = rest.map(ms); }
+      else if (word === "view") views.push({ name: rest.join(" "), bars: [], note: "", bad: false });
+      else if (word === "note" || word === "wrong") Object.assign(views.at(-1), { note: rest.join(" "), bad: word === "wrong" });
+      else views.at(-1).bars.push({ name: word, a: rest[0] === "start" ? -Infinity : ms(rest[0]), b: rest[1] === "now" ? Infinity : ms(rest[1]) });
+    });
+    const at = (t) => Math.max(0, Math.min(100, (t - from) / (to - from) * 100));
+    // The last view has everything, so it decides the colours. A name keeps its colour in every view.
+    const names = [...new Set([...views].reverse().flatMap((v) => v.bars.map((b) => b.name)))];
+    const bars = names.map((n, i) => el("div", "tl-bar tl-c" + (i % 3), el("b", null, n), el("span", "tl-from")));
+    const pins = dots.map((t) => { const d = el("i", "tl-dot"); d.style.left = at(t) + "%"; return d; });
+    const note = el("p", "tl-note"), read = el("p", "sr");
+    const tabs = views.map((v, i) => {
+      const b = el("button", "lc-tab", v.name);
+      b.type = "button";
+      b.addEventListener("click", () => show(i));
+      return b;
+    });
+
+    function show(i) {
+      const v = views[i];
+      tabs.forEach((b, n) => b.setAttribute("aria-pressed", String(n === i)));
+      names.forEach((n, k) => {
+        const b = v.bars.find((x) => x.name === n), box = bars[k];
+        box.classList.toggle("off", !b);
+        if (!b) return;
+        box.style.left = at(b.a) + "%";
+        box.style.width = at(b.b) - at(b.a) + "%";
+        box.lastChild.textContent = isFinite(b.a) ? DAY.format(b.a) : "";
+      });
+      dots.forEach((t, n) => {
+        const k = names.findIndex((name) => v.bars.some((b) => b.name === name && t >= b.a && t < b.b));
+        pins[n].className = "tl-dot " + (k < 0 ? "lost" : "tl-c" + (k % 3));
+      });
+      note.classList.toggle("bad", v.bad);
+      note.replaceChildren(ICON(v.bad ? "x" : "check"), el("span", null, v.note));
+      read.textContent = v.bars.map((b) => b.name + ": " + (isFinite(b.a) ? "from " + DAY.format(b.a) : "from the start") + (isFinite(b.b) ? " to " + DAY.format(b.b) : " until now")).join(". ") + ".";
+    }
+
+    const axis = el("div", "tl-axis");
+    for (const d = new Date(from); d <= to; d.setUTCMonth(d.getUTCMonth() + 3)) {
+      const tick = el("span", null, MONTH.format(d));
+      tick.style.left = at(+d) + "%";
+      axis.append(tick);
+    }
+    const plot = el("div", "tl-plot", el("span", "tl-name", what[0].toUpperCase() + what.slice(1)), el("div", "tl-dots", ...pins), el("div", "tl-bars", ...bars), axis);
+    plot.setAttribute("aria-hidden", "true");
+    const pick = el("div", "lc-tabs", ...tabs);
+    pick.setAttribute("role", "group");
+    pick.setAttribute("aria-label", "Two ways to see it");
+    const say = el("div", null, read, note);
+    say.setAttribute("aria-live", "polite");
+    show(0);
+    return el("div", "tl", pick, plot, say);
+  }
+
   // ------------------------------------------------------------ dress a rendered guide
   const CALLOUTS = [
     { cls: "see", icon: "eye", test: (p) => /^You should see/.test(p.textContent) && p.firstElementChild && p.firstElementChild.tagName === "EM" },
@@ -105,6 +175,7 @@
   ];
 
   function dress(root) {
+    root.querySelectorAll('pre.code[data-lang="timeline"]').forEach((pre) => pre.replaceWith(timeline(pre.textContent)));
     root.querySelectorAll("pre.code").forEach((pre) => {
       const code = pre.querySelector("code");
       const before = pre.previousElementSibling ? pre.previousElementSibling.textContent : "";

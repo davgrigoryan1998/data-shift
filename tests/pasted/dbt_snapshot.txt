@@ -1,0 +1,49 @@
+### dbt/models/staging/stg_players.sql
+select
+    player_id,
+    username,
+    country,
+    signup_channel,
+    registered_at
+from {{ source('raw', 'players') }}
+### dbt/snapshots/players_history.yml
+snapshots:
+  - name: players_history
+    relation: ref('stg_players')
+    config:
+      unique_key: player_id
+      strategy: timestamp
+      updated_at: updated_at
+### message
+PS C:\Users\you\data-shift\dbt> dbt build
+18:52:44  Running with dbt=1.12.8
+18:52:45  Found 8 models, 1 test, 1 snapshot, 3 sources, 530 macros
+18:52:45  
+18:52:45  Concurrency: 4 threads (target='dev')
+18:52:45  
+18:52:45  3 of 10 OK created sql view model main.stg_players ............................. [OK in 0.08s]
+18:52:45  1 of 10 OK created sql view model main.stg_bets ................................ [OK in 0.08s]
+18:52:45  2 of 10 OK created sql view model main.stg_games ............................... [OK in 0.08s]
+18:52:45  4 of 10 OK created sql table model main.dim_players ............................ [OK 900 in 0.14s]
+18:52:45  5 of 10 OK created sql table model main.fct_bets ............................... [OK 5000 in 0.15s]
+18:52:45  7 of 10 OK created sql table model main.dim_games .............................. [OK 20 in 0.15s]
+18:52:45  6 of 10 ERROR snapshotting main.players_history ................................ [ERROR in 0.15s]
+18:52:45  8 of 10 SKIP relation main.dim_players_history ................................. [SKIP]
+18:52:45  9 of 10 SKIP relation main.mart_country_month .................................. [SKIP]
+18:52:45  10 of 10 SKIP test country_months_match ........................................ [SKIP]
+18:52:45  
+18:52:45  Finished running 1 snapshot, 5 table models, 1 test, 3 view models in 0 hours 0 minutes and 0.37 seconds (0.37s).
+18:52:45  
+18:52:45  Completed with 1 error, 0 partial successes, and 0 warnings:
+18:52:45  
+18:52:45  [ERROR]: in snapshot players_history (snapshots\players_history.yml)
+18:52:45    Runtime Error in snapshot players_history (snapshots\players_history.yml)
+  Binder Error: Referenced column "updated_at" not found in FROM clause!
+  Candidate bindings: "registered_at", "player_id"
+  
+  LINE 41:             updated_at as dbt_updated_at,
+                       ^^^^^^^^^^
+18:52:45  
+18:52:45    compiled code at target\compiled\playline\snapshots\players_history.yml\players_history.sql
+18:52:45  
+18:52:45  Done. PASS=6 WARN=0 ERROR=1 SKIP=3 NO-OP=0 REUSED=0 TOTAL=10

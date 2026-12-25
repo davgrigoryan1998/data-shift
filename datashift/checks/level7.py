@@ -8,7 +8,7 @@ from __future__ import annotations
 from . import sqlgrade
 from .base import Report
 from .level3 import _wh
-from .level5 import TARGET, _json, _manifest, _nodes, _project, _relation, _results, _tests
+from .level5 import TARGET, _json, _manifest, _nodes, _project, _relation, _results, _short_name, _tests
 
 OK = ("success", "pass", "warn")   # a warning doesn't break a build
 INVALID = "settled_at < placed_at"
@@ -42,8 +42,7 @@ def _by_id(r: dict) -> dict[str, dict]:
 
 def _build_ok(rep: Report, r: dict, label: str = "The last `dbt build` has no errors (warnings are fine)") -> bool:
     res = r.get("results", [])
-    bad = [x.get("unique_id", "?").split(".")[-1] if not x.get("unique_id", "").startswith("test.")
-           else x.get("unique_id", "?").split(".")[-2] for x in res if x.get("status") not in OK]
+    bad = [_short_name(x.get("unique_id", "")) for x in res if x.get("status") not in OK]
     return rep.check(label, bool(res) and not bad,
                      f"{len(res)} nodes, none failed" if res and not bad else
                      ("The last command did nothing. Run `dbt build`." if not res else

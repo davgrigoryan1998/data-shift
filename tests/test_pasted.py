@@ -66,6 +66,11 @@ CASES = [
     ("dbt_jinja", "dbt", "`dbt/models/marts/dim_players.sql`, line 7", "{{ ref('stg_players') }", "The `{{` isn't closed", "`}}`", ""),
     ("dbt_ref", "dbt", "`dbt/models/staging/stg_players.sql`, line 8", "{{ ref('country_code') }}", "no model and no seed with the name `country_code`", "`country_codes`?", ""),
     ("dbt_source", "dbt", "`dbt/models/staging/stg_players.sql`, line 7", "{{ source('raw', 'player') }}", "no table `player`", "`players`?", ""),
+    ("dbt_snapshot", "dbt", "`dbt/snapshots/players_history.yml`, line 7", "updated_at", "the column `updated_at` in `stg_players`, and that model doesn't have it", "`dbt/models/staging/stg_players.sql`", ""),
+    ("dbt_comma", "dbt", "`dbt/models/marts/dim_players.sql`, line 6", "registered_at", "There's no comma after it, so `updated_at` is its new name", "between `registered_at` and `updated_at`", "In your file, it's line 6"),
+    ("dbt_relation", "dbt", "`dbt/snapshots/players_history.yml`, line 3", "stg_players", "only a word here", "`ref('stg_players')`", ""),
+    ("dbt_strategy", "dbt", "`dbt/snapshots/players_history.yml`, line 4", "config:", "`strategy` is missing", "`strategy: timestamp`", ""),
+    ("dbt_spaces", "dbt", "`dbt/snapshots/players_history.yml`, line 4", "config:", "The number of spaces at the start of this line", "Give it 4 spaces, like `relation:` has", ""),
     ("dbt_yaml", "dbt", "`dbt/models/staging/_models.yml`, line 4", "-", "After the `-`, there must be a space", "`- name: stg_bets`", "dbt got lost near line 5"),
     # Airflow: with its Copy button, and with the mouse
     ("airflow_copy_load", "python", "`pipelines/load.py`, line 6", "RATES[currency]", '`RATES` has no key `"NOK"`', "`RATES.get(currency, …)`", "the log only says `Bash command failed`"),
@@ -221,6 +226,8 @@ class RealTextsTest(PastedCase):
                 self.assertIn(out["said"].split("\n")[0].partition(": ")[2] or out["said"], flags["what"])
                 if kind == "sql":
                     self.assertRegex(flags.get("where", "LINE 1: "), r"^LINE 1: ")
+                elif name in ("dbt_relation", "dbt_strategy"):              # dbt doesn't name the file, so the game looked for it
+                    self.assertNotIn("where", flags)
                 elif where and "depends on" not in flags["what"]:           # there, both stand in one line
                     file = re.match(r"`(?:dbt/models/|fan-shop-pipeline/)?(.+?)`", where)[1].rpartition("/")[2]
                     self.assertIn(file, flags["where"])
@@ -256,6 +263,26 @@ class RealTextsTest(PastedCase):
         # pytest shows what the function got, so the page can show it, too
         out = self.read(f"____ test_zero ____\n{found[found.index('test_zero') + 1]}")
         self.assertEqual([(v["name"], v["is"]) for v in out["why"]["values"]], [("part", "1"), ("whole", "0")])
+
+    def test_the_spaces_of_a_yaml_file(self):
+        good = "version: 2\n\nmodels:\n  - name: a   # my model\n    description: >\n      One line,\n        and more\n"
+        for text, says in ((good, None), ("a:\n  b: 1\n c: 2", (3, 2, "b:")), ("a:\n  - name: x\n    b: 1\n   c: 2", (4, 4, "b:")), ("a:\n  - name: x\n      b: 1", (3, 4, "name:")),
+                           ("a:\n- b: 1\n  c:\n  - 1\n  - 2\nd: 1", None), ("a:\n  b:\n    - unique\n    - not_null\n  c: 1\n\n# end\nd:\n  - e", None), ("a: 1\n  b: 2", (2, 0, "a:")), ("", None)):
+            self.assertEqual(pasted._levels(text.split("\n")), says, text)
+        for files in (parts(name)[0] for name, tool, *_ in CASES if tool == "dbt" and name != "dbt_spaces"):      # and no false alarm in a real file
+            for path, text in files.items():
+                if path.endswith(".yml"):
+                    self.assertIsNone(pasted._levels(text.replace("-name", "- name").split("\n")), path)
+        for mid, m in MISSIONS.items():
+            for text in re.findall(r"^ *```yaml\n(.*?)^ *```", str(m.get("body", "")), re.S | re.M):
+                self.assertIsNone(pasted._levels(text.rstrip().split("\n")), mid)
+
+    def test_a_snapshot_without_its_file(self):
+        """The same messages, when the project doesn't have the mistake (any more)."""
+        for name in ("dbt_snapshot", "dbt_relation", "dbt_strategy", "dbt_spaces"):
+            helpers.fresh_root("dbt")
+            out = self.read(parts(name)[1])
+            self.assertEqual((out["kind"], (out["why"] or {"lines": []})["lines"]), ("dbt", []), name)
 
     def test_every_error_of_dbt(self):
         for name, model, where, mark, what, fix in DBT:

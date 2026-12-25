@@ -1,5 +1,6 @@
 from ..checks import level5 as checks
 from ._md import md
+from .level5_history import HISTORY_TASK
 
 ALARM_STEP = md("""
     **Set the alarm.** In `dbt/models/staging/_models.yml`, add the column `country` to `stg_players`, with an **accepted_values** test. The values are our 8 markets: `Malta`, `Estonia`, `Finland`, `Ireland`, `Germany`, `Sweden`, `Spain` and `Brazil`. It works like your test on `status`.
@@ -16,7 +17,7 @@ ALARM_STEP = md("""
 
     First, 40 new players sign up with Sam's new form. The second line copies the players to your warehouse, and `dbt build` tests them.
 
-    *You should see* `FAIL 8 accepted_values_stg_players_country__…` (a little less than 8 is fine: it's the number of new codes), and also `SKIP relation main.dim_players`. That's good news, twice. Your alarm works. And dbt didn't rebuild `dim_players` from bad data, so the table still has its last correct version.
+    *You should see* `FAIL 8 accepted_values_stg_players_country__…` (a little less than 8 is fine: it's the number of new codes), and also `SKIP relation main.dim_players`. That's good news, twice. Your alarm works. And dbt didn't rebuild `dim_players` from bad data, so the table still has its last correct version. The snapshot from task 5.H was skipped, too: no code gets into your history.
 """)
 
 SEED_STEP = md("""
@@ -85,6 +86,8 @@ CONTRACT_STEP = md("""
             data_type: varchar
           - name: registered_at
             data_type: timestamp with time zone
+          - name: updated_at
+            data_type: timestamp with time zone
     ```
 
     Your columns and types may be a little different: list exactly the columns that your `stg_players.sql` selects. Then, in the VS Code terminal, go into the `dbt` folder (`cd dbt`) and run `dbt build`. If a type is wrong, dbt stops and shows you a table:
@@ -104,7 +107,7 @@ CONTRACT_STEP = md("""
 LEVEL = {
     "id": 5,
     "name": "Data Modeling with dbt",
-    "topic": "dbt, staging and marts, tests, star schemas, seeds, data contracts",
+    "topic": "dbt, staging and marts, tests, star schemas, history with snapshots, seeds, data contracts",
     "book": "Fundamentals of Data Engineering, Ch. 8",
     "stage": "Playline grows: 130 people · 250,000 players",
     "blurb": "Playline's SQL lives in twenty scripts nobody dares to touch. Turn it into software with dbt: models that build on each other, tests that catch bad data, and a star schema everyone can understand.",
@@ -668,6 +671,8 @@ LEVEL = {
             """)},
             "debrief": [("priya", "GGR by country and category without writing a single join myself. This is the dream 😭")],
         },
+        # ------------------------------------------------------------------ 5.H
+        HISTORY_TASK,
         # ------------------------------------------------------------------ 5.5
         {
             "id": "5.5",
@@ -775,7 +780,7 @@ LEVEL = {
                  "nudge": "Did Sam know anyone depended on that format?"},
             ],
             "hints": [
-                {"cost": 1, "text": "The join in stg_players:\n\n```sql\nselect p.player_id, p.username,\n       coalesce(c.country, p.country) as country,\n       p.signup_channel, p.registered_at\nfrom {{ source('raw', 'players') }} p\nleft join {{ ref('country_codes') }} c on c.code = p.country\n```\n\nNames don't match any code, so `coalesce` keeps them."},
+                {"cost": 1, "text": "The join in stg_players:\n\n```sql\nselect p.player_id, p.username,\n       coalesce(c.country, p.country) as country,\n       p.signup_channel, p.registered_at, p.updated_at\nfrom {{ source('raw', 'players') }} p\nleft join {{ ref('country_codes') }} c on c.code = p.country\n```\n\nNames don't match any code, so `coalesce` keeps them."},
             ],
             "codex": {"title": "Seeds and data contracts", "text": md("""
                 **Seeds**: small CSV lookups in the dbt project, loaded with `dbt seed`/`dbt build`, joined with `ref()`.

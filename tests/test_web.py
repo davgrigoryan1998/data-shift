@@ -56,7 +56,7 @@ class WebTest(unittest.TestCase):
         """One wrong name in a drawing stops the whole game, and no other test starts a browser."""
         known = {"if", "for", "while", "switch", "return", "catch", "function", "typeof", "of", "in", "async", "await"}
         browser = {"fetch", "setTimeout", "clearTimeout", "setInterval", "clearInterval", "requestAnimationFrame", "cancelAnimationFrame", "matchMedia",
-                   "parseInt", "parseFloat", "isNaN", "encodeURIComponent", "decodeURIComponent", "addEventListener", "removeEventListener", "getComputedStyle", "getSelection", "scrollTo", "alert", "confirm"}
+                   "parseInt", "parseFloat", "isNaN", "isFinite", "encodeURIComponent", "decodeURIComponent", "addEventListener", "removeEventListener", "getComputedStyle", "getSelection", "scrollTo", "alert", "confirm"}
         everywhere = {n for name in SCRIPTS + ("md.js",) for n in re.findall(r"window\.(\w+) = ", read(name))}
         total = 0
         for name in SCRIPTS + ("md.js",):
@@ -103,6 +103,34 @@ class WebTest(unittest.TestCase):
         own = re.search(r"ERRORS\(\{ \.\.\.kit, (.*?) \}\);", read("app.js")).group(1)
         for name in re.findall(r"[\w$]+", wanted):
             self.assertRegex(given + ", " + own + ",", rf"(?<![\w$]){re.escape(name)}\s*[,:]", f"errors.js: {name}")
+
+    def test_the_pictures_of_versions(self):
+        """```timeline in a guide: the drawing counts the bets itself, so its words must fit."""
+        found = 0
+        for mid, m in MISSIONS.items():
+            for src in re.findall(r"```timeline\n(.*?)```", str(m.get("body", "")), re.S):
+                found += 1
+                lines = [line.split(" ", 1) for line in src.strip().splitlines()]
+                (axis, days), (bets, dots), *rest = lines
+                self.assertEqual((axis, bets), ("axis", "bets"), mid)
+                start, end = days.split()
+                dots = dots.split()
+                self.assertTrue(start < min(dots) and max(dots) < end and dots == sorted(dots), mid)
+                views = src.split("view ")[1:]
+                self.assertEqual(len(views), 2, mid)
+                for view in views:
+                    bars = [(name, "" if a == "start" else a, "9" if b == "now" else b) for name, a, b in re.findall(r"^(\w+) (start|[\d-]{10}) (now|[\d-]{10})$", view, re.M)]
+                    counts = [sum(a <= d < b for d in dots) for _, a, b in bars]
+                    lost = len(dots) - sum(counts)
+                    words = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
+                    kind, note = re.search(r"^(note|wrong) (.+)$", view.lower(), re.M).groups()
+                    self.assertEqual(kind == "wrong", view is views[0], mid)       # first the problem, then how it should be
+                    if lost:
+                        self.assertIn(f"{words[lost]} bets belong to no version", note)
+                    for (name, *_), n in zip(bars, counts):
+                        if f"count for {name.lower()}" in note:
+                            self.assertRegex(note, rf"{words[n]} (?:bets )?(?:count )?for {name.lower()}|{words[n]} bets count for", mid)
+        self.assertEqual(found, 2)
 
     def test_the_links_to_the_window_for_errors(self):
         """[paste it here](#error) in a guide: md.js makes a button of it, and app.js opens the window. It's the only link of this kind."""

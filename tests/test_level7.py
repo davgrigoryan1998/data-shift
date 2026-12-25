@@ -27,7 +27,7 @@ FROM averages WHERE day > (SELECT max(day) FROM daily) - 30 ORDER BY day
 PROJECT = {
     "dbt_project.yml": l5.PROJECT_MARTS, "profiles.yml": l5.PROFILES, "seeds/country_codes.csv": l5.SEED,
     "models/staging/_sources.yml": l5.SOURCES, "models/staging/_models.yml": l5.MODELS_YML_CONTRACT.replace("integer", "bigint"),
-    "models/staging/stg_bets.sql": l5.STG_BETS, "models/staging/stg_players.sql": l5.STG_PLAYERS_MAPPED,
+    "models/staging/stg_bets.sql": l5.STG_BETS, **l5.HISTORY_FILES, "models/staging/stg_players.sql": l5.STG_PLAYERS_MAPPED,
     "models/staging/stg_games.sql": l5.STG_GAMES, "tests/won_bets_pay_more.sql": l5.SINGULAR,
     "models/marts/_models.yml": l5.MARTS_TESTS, "models/marts/dim_players.sql": l5.DIM_PLAYERS,
     "models/marts/dim_games.sql": l5.DIM_GAMES, "models/marts/fct_bets.sql": l5.FCT_BETS}
