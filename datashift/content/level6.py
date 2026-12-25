@@ -493,6 +493,8 @@ LEVEL = {
 
                 *You should see* `could not translate host name "db"`: there was no database at that address.
 
+                Real logs are long, and it takes practice to find this line. So compare: copy the whole log with the button above it, and [paste it here](#error). The game should find the same line as you.
+
                 Now click **2**. *You should see* your script's normal message.
 
                 That was a **temporary failure**, and nobody had to wake up. Answer the question below, then run the checks.

@@ -172,7 +172,7 @@ LEVEL = {
 
                 ## Step 6. Run the checks
 
-                Press **Run checks** again. Is there still a red cross? The line under it says what to do. If a program showed you an error, paste it into **Help** in the sidebar.
+                Press **Run checks** again. Is there still a red cross? The line under it says what to do. If a program showed you an error, [paste the message here](#error), and the game tells you what it means.
 
                 ## Plan B: Docker doesn't work on this computer
 

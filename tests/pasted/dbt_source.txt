@@ -1,0 +1,26 @@
+### dbt/models/staging/stg_players.sql
+select
+    p.player_id,
+    p.usernme,
+    coalesce(c.country, p.country) as country,
+    p.signup_channel,
+    p.registered_at
+from {{ source('raw', 'player') }} p
+left join {{ ref('country_codes') }} c on c.code = p.country
+### dbt/models/staging/_sources.yml
+version: 2
+
+sources:
+  - name: raw
+    schema: raw
+    tables:
+      - name: bets
+      - name: players
+      - name: games
+### message
+[0m06:05:00  Running with dbt=1.12.8
+[0m06:05:01  Registered adapter: duckdb=1.12.0
+[0m06:05:01  Unable to do partial parsing because saved manifest not found. Starting full parse.
+[0m06:05:02  [[31mERROR[0m]: Encountered an error:
+Compilation Error
+  Model 'model.playline.stg_players' (models\staging\stg_players.sql) depends on a source named 'raw.player' which was not found

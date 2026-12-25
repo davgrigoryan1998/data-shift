@@ -1,0 +1,61 @@
+### pipelines/load.py
+"""Loads the bets."""
+RATES = {"EUR": 1.0, "SEK": 0.09}
+
+
+def to_euro(amount, currency):
+    return amount * RATES[currency]
+
+
+def main():
+    bets = [(1, 20.0, "EUR"), (2, 50.0, "NOK")]
+    print("Loading", len(bets), "bets ...")
+    for bet_id, stake, currency in bets:
+        print(bet_id, to_euro(stake, currency))
+
+
+if __name__ == "__main__":
+    main()
+### message
+::group::Log message source details
+/opt/airflow/logs/dag_id=nightly/run_id=manual__2026-12-25T06:20:11.627395+00:00/task_id=load/attempt=1.log
+::endgroup::
+[2026-12-25T06:20:12.471094Z] INFO - ::group::Pre Execute
+Task Identity ti_id=01a2abdb-63fd-7ff5-a364-a25e2fa68f6c
+[2026-12-25T06:20:14.963237Z] INFO - DAG bundles loaded: dags-folder
+[2026-12-25T06:20:14.965294Z] INFO - Filling up the DagBag from /opt/airflow/dags/nightly.py
+[2026-12-25T06:20:14.999591Z] INFO - Worker startup parse complete bundle_name=dags-folder  bundle_version=null  dag_file=nightly.py  bundle_prepare_ms=1  dag_file_parse_ms=34 
+[2026-12-25T06:20:15.034077Z] INFO - ::endgroup::
+[2026-12-25T06:20:15.034475Z] INFO - Tmp dir root location: /tmp
+[2026-12-25T06:20:15.034851Z] INFO - Running command: ['/usr/python/bin/bash', '-c', 'cd /opt/project && python pipelines/load.py']
+[2026-12-25T06:20:15.035384Z] INFO - Output:
+[2026-12-25T06:20:15.059155Z] INFO - Loading 2 bets ...
+[2026-12-25T06:20:15.059268Z] INFO - 1 20.0
+[2026-12-25T06:20:15.081476Z] INFO - Traceback (most recent call last):
+[2026-12-25T06:20:15.084746Z] INFO -   File "/opt/project/pipelines/load.py", line 17, in <module>
+[2026-12-25T06:20:15.084847Z] INFO -     main()
+[2026-12-25T06:20:15.084878Z] INFO -     ~~~~^^
+[2026-12-25T06:20:15.084899Z] INFO -   File "/opt/project/pipelines/load.py", line 13, in main
+[2026-12-25T06:20:15.084918Z] INFO -     print(bet_id, to_euro(stake, currency))
+[2026-12-25T06:20:15.084937Z] INFO -                   ~~~~~~~^^^^^^^^^^^^^^^^^
+[2026-12-25T06:20:15.084955Z] INFO -   File "/opt/project/pipelines/load.py", line 6, in to_euro
+[2026-12-25T06:20:15.084973Z] INFO -     return amount * RATES[currency]
+[2026-12-25T06:20:15.084990Z] INFO -                     ~~~~~^^^^^^^^^^
+[2026-12-25T06:20:15.085006Z] INFO - KeyError: 'NOK'
+[2026-12-25T06:20:15.087824Z] INFO - Command exited with return code 1
+[2026-12-25T06:20:15.088494Z] ERROR - Task failed with exceptionAirflowException: Bash command failed. The command returned a non-zero exit code 1.
+    File /home/airflow/.local/lib/python3.13/site-packages/airflow/sdk/execution_time/task_runner.py, line 1680 in _run_task_and_map_outcome
+      result = _execute_task(context=context, ti=ti, log=log)
+    File /home/airflow/.local/lib/python3.13/site-packages/airflow/sdk/execution_time/tracing.py, line 57 in wrapper
+      return f(*inner_args, **inner_kwargs)
+    File /home/airflow/.local/lib/python3.13/site-packages/airflow/sdk/execution_time/task_runner.py, line 2445 in _execute_task
+      result = _run_execute_callable(context, execute, task)
+    File /home/airflow/.local/lib/python3.13/site-packages/airflow/sdk/execution_time/tracing.py, line 57 in wrapper
+      return f(*inner_args, **inner_kwargs)
+    File /home/airflow/.local/lib/python3.13/site-packages/airflow/sdk/bases/operator.py, line 467 in wrapper
+      return func(self, *args, **kwargs)
+    File /home/airflow/.local/lib/python3.13/site-packages/airflow/providers/standard/operators/bash.py, line 225 in execute
+      raise AirflowException(
+
+[2026-12-25T06:20:15.089550Z] INFO - ::group::Post Execute
+[2026-12-25T06:20:15.091384Z] INFO - ::endgroup::

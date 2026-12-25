@@ -191,7 +191,7 @@ LEVEL = {
 
                 ## Step 5. Answer the questions, then run the checks
 
-                The **Questions** card is just above **Run checks**. Something doesn't work? Open **Help** in the sidebar.
+                The **Questions** card is just above **Run checks**. Did dbt show you an error? [Paste the text here](#error), and the game tells you what it means.
             """),
             "objectives": [
                 "`raw._loads` is a source in `_sources.yml`, with `loaded_at_field: loaded_at`.",
@@ -452,7 +452,7 @@ LEVEL = {
 
                 ## Step 6. Answer the questions, then run the checks
 
-                Something doesn't work? Open **Help** in the sidebar.
+                Did dbt show you an error? [Paste the text here](#error), and the game tells you what it means.
             """),
             "objectives": [
                 "`store_failures` is on for every test (`data_tests: +store_failures: true` in `dbt_project.yml`).",

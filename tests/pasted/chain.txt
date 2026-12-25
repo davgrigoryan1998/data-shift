@@ -1,0 +1,54 @@
+### etl/chain.py
+import json
+
+
+def read(text):
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError("the page is broken") from exc
+
+
+def show(text):
+    try:
+        return read(text)["n"]
+    except RuntimeError:
+        print("no JSON:", txt)
+
+
+show("<html>")
+### message
+Traceback (most recent call last):
+  File "<ROOT>\etl\chain.py", line 6, in read
+    return json.loads(text)
+           ~~~~~~~~~~^^^^^^
+  File "C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.13_3.13.3824.0_x64__qbz5n2kfra8p0\Lib\json\__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.13_3.13.3824.0_x64__qbz5n2kfra8p0\Lib\json\decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.13_3.13.3824.0_x64__qbz5n2kfra8p0\Lib\json\decoder.py", line 363, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<ROOT>\etl\chain.py", line 13, in show
+    return read(text)["n"]
+           ~~~~^^^^^^
+  File "<ROOT>\etl\chain.py", line 8, in read
+    raise RuntimeError("the page is broken") from exc
+RuntimeError: the page is broken
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "<ROOT>\etl\chain.py", line 18, in <module>
+    show("<html>")
+    ~~~~^^^^^^^^^^
+  File "<ROOT>\etl\chain.py", line 15, in show
+    print("no JSON:", txt)
+                      ^^^
+NameError: name 'txt' is not defined. Did you mean: 'text'?

@@ -1,0 +1,17 @@
+### dbt/models/marts/dim_players.sql
+select
+    player_id,
+    username,
+    country,
+    signup_channel,
+    registered_at
+from {{ ref('stg_players') }
+### message
+[0m06:04:56  Running with dbt=1.12.8
+[0m06:04:56  Registered adapter: duckdb=1.12.0
+[0m06:04:56  Unable to do partial parsing because saved manifest not found. Starting full parse.
+[0m06:04:58  [[31mERROR[0m]: Encountered an error:
+Compilation Error in model dim_players (models\marts\dim_players.sql)
+  unexpected '}'
+    line 7
+      from {{ ref('stg_players') }

@@ -1,0 +1,57 @@
+### pipelines/load.py
+"""Loads the bets."""
+RATES = {"EUR": 1.0, "SEK": 0.09}
+
+
+def to_euro(amount, currency):
+    return amount * RATES[currency]
+
+
+def main():
+    bets = [(1, 20.0, "EUR"), (2, 50.0, "NOK")]
+    print("Loading", len(bets), "bets ...")
+    for bet_id, stake, currency in bets:
+        print(bet_id, to_euro(stake, currency))
+
+
+if __name__ == "__main__":
+    main()
+### message
+▶ Log message source details▶ Pre Execute
+[2026-12-25 10:20:15] INFO - Tmp dir root location: /tmp
+[2026-12-25 10:20:15] INFO - Running command: ['/usr/python/bin/bash', '-c', 'cd /opt/project && python pipelines/load.py']
+[2026-12-25 10:20:15] INFO - Output:
+[2026-12-25 10:20:15] INFO - Loading 2 bets ...
+[2026-12-25 10:20:15] INFO - 1 20.0
+[2026-12-25 10:20:15] INFO - Traceback (most recent call last):
+[2026-12-25 10:20:15] INFO -   File "/opt/project/pipelines/load.py", line 17, in <module>
+[2026-12-25 10:20:15] INFO -     main()
+[2026-12-25 10:20:15] INFO -     ~~~~^^
+[2026-12-25 10:20:15] INFO -   File "/opt/project/pipelines/load.py", line 13, in main
+[2026-12-25 10:20:15] INFO -     print(bet_id, to_euro(stake, currency))
+[2026-12-25 10:20:15] INFO -                   ~~~~~~~^^^^^^^^^^^^^^^^^
+[2026-12-25 10:20:15] INFO -   File "/opt/project/pipelines/load.py", line 6, in to_euro
+[2026-12-25 10:20:15] INFO -     return amount * RATES[currency]
+[2026-12-25 10:20:15] INFO -                     ~~~~~^^^^^^^^^^
+[2026-12-25 10:20:15] INFO - KeyError: 'NOK'
+[2026-12-25 10:20:15] INFO - Command exited with return code 1
+[2026-12-25 10:20:15] ERROR - Task failed with exception
+AirflowException: Bash command failed. The command returned a non-zero exit code 1.
+File "/home/airflow/.local/lib/python3.13/site-packages/airflow/sdk/execution_time/task_runner.py", line 1680 in _run_task_and_map_outcome
+result = _execute_task(context=context, ti=ti, log=log)
+
+File "/home/airflow/.local/lib/python3.13/site-packages/airflow/sdk/execution_time/tracing.py", line 57 in wrapper
+return f(*inner_args, **inner_kwargs)
+
+File "/home/airflow/.local/lib/python3.13/site-packages/airflow/sdk/execution_time/task_runner.py", line 2445 in _execute_task
+result = _run_execute_callable(context, execute, task)
+
+File "/home/airflow/.local/lib/python3.13/site-packages/airflow/sdk/execution_time/tracing.py", line 57 in wrapper
+return f(*inner_args, **inner_kwargs)
+
+
+File "/home/airflow/.local/lib/python3.13/site-packages/airflow/sdk/bases/operator.py", line 467 in wrapper
+return func(self, *args, **kwargs)
+
+File "/home/airflow/.local/lib/python3.13/site-packages/airflow/providers/standard/operators/bash.py", line 225 in execute
+raise AirflowException(

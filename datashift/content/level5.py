@@ -343,7 +343,7 @@ LEVEL = {
                 Done. PASS=3 WARN=0 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=3
                 ```
 
-                **How to read it:** start with the last line. `ERROR=0` means that everything was built. If there's an error, the lines just above `Done` name the file and the problem.
+                **How to read it:** start with the last line. `ERROR=0` means that everything was built. If there's an error, the lines just above `Done` name the file and the problem. You can also [paste all of the text here](#error), and the game shows you the place in your model.
 
                 ## Step 6. Look at your views
 
@@ -369,7 +369,7 @@ LEVEL = {
 
                 Type `.quit`, then press **Run checks**.
 
-                Something doesn't work? **Help** in the sidebar explains the most common dbt errors.
+                Did dbt show you an error? [Paste the text here](#error), and the game tells you what it means.
             """),
             "objectives": [
                 "`dbt/dbt_project.yml` and `dbt/profiles.yml` exist, and dbt connects to `data/warehouse.duckdb`.",

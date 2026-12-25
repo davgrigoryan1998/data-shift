@@ -1,0 +1,26 @@
+### etl/duck.py
+import duckdb
+
+con = duckdb.connect()
+con.execute("CREATE TABLE bets AS SELECT 1 AS bet_id, 10.5 AS stake, 'won' AS status")
+print(con.sql("SELECT bet_id, stake FROM bets WHERE status = \"won\"").fetchall())
+### message
+Traceback (most recent call last):
+  File "<ROOT>\etl\duck.py", line 5, in <module>
+    print(con.sql("SELECT bet_id, stake FROM bets WHERE status = \"won\"").fetchall())
+          ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\anna\data-shift\.venv\Lib\site-packages\duckdb\_relation.py", line 4351, in _connection_sql
+    return sql(self, query, alias, params)
+  File "C:\Users\anna\data-shift\.venv\Lib\site-packages\duckdb\_relation.py", line 3500, in sql
+    relation = _reading_source(con, text, markers, values, alias, parsed)
+  File "C:\Users\anna\data-shift\.venv\Lib\site-packages\duckdb\_relation.py", line 3422, in _reading_source
+    signature = _seam.bind(con, parsed if parsed is not None else text, capture=True, values=values)
+  File "C:\Users\anna\data-shift\.venv\Lib\site-packages\duckdb\_seam.py", line 83, in bind
+    names, types, parameters, return_type, deferred, captured, writes = con._bind(
+                                                                        ~~~~~~~~~^
+        sql, capture=True, with_writes=True, values=values
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+_duckdb.BinderException: Binder Error: Referenced column "won" not found in FROM clause!
+Candidate bindings: "bet_id"

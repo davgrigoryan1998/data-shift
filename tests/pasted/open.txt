@@ -1,0 +1,14 @@
+### practice/open.py
+bets = [
+    {"player": "anna", "stake": 10},
+    {"player": "ben", "stake": 5}
+
+total = 0
+for bet in bets:
+    total += bet["stake"]
+print(total)
+### message
+  File "<ROOT>\practice\open.py", line 1
+    bets = [
+           ^
+SyntaxError: '[' was never closed

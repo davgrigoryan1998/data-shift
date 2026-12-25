@@ -1,0 +1,55 @@
+### airflow/dags/nightly.py
+from airflow.sdk import dag, task
+from airflow.providers.standard.operators.bash import BashOperator
+
+@dag(schedule=None, catchup=False)
+def nightly():
+    load = BashOperator(task_id="load", bash_command="cd /opt/project && python pipelines/load.py")
+    load
+
+    @task
+    def count():
+        rows = {"bets": 5}
+        print("counting")
+        return rows["players"]
+    count()
+
+    missing = BashOperator(task_id="missing", bash_command="cd /opt/project && python pipelines/lod.py")
+    missing
+
+nightly()
+### message
+::group::Log message source details
+/opt/airflow/logs/dag_id=nightly/run_id=manual__2026-12-25T06:20:11.627395+00:00/task_id=count/attempt=1.log
+::endgroup::
+[2026-12-25T06:20:12.504481Z] INFO - ::group::Pre Execute
+Task Identity ti_id=01a2abdb-63fe-75ba-add3-c6f31ae85571
+[2026-12-25T06:20:14.975853Z] INFO - DAG bundles loaded: dags-folder
+[2026-12-25T06:20:14.977597Z] INFO - Filling up the DagBag from /opt/airflow/dags/nightly.py
+[2026-12-25T06:20:15.009124Z] INFO - Worker startup parse complete bundle_name=dags-folder  bundle_version=null  dag_file=nightly.py  bundle_prepare_ms=1  dag_file_parse_ms=31 
+[2026-12-25T06:20:15.040847Z] INFO - ::endgroup::
+[2026-12-25T06:20:15.042724Z] INFO - counting
+[2026-12-25T06:20:15.042749Z] ERROR - Task failed with exceptionKeyError: 'players'
+    File /home/airflow/.local/lib/python3.13/site-packages/airflow/sdk/execution_time/task_runner.py, line 1680 in _run_task_and_map_outcome
+      result = _execute_task(context=context, ti=ti, log=log)
+    File /home/airflow/.local/lib/python3.13/site-packages/airflow/sdk/execution_time/tracing.py, line 57 in wrapper
+      return f(*inner_args, **inner_kwargs)
+    File /home/airflow/.local/lib/python3.13/site-packages/airflow/sdk/execution_time/task_runner.py, line 2445 in _execute_task
+      result = _run_execute_callable(context, execute, task)
+    File /home/airflow/.local/lib/python3.13/site-packages/airflow/sdk/execution_time/tracing.py, line 57 in wrapper
+      return f(*inner_args, **inner_kwargs)
+    File /home/airflow/.local/lib/python3.13/site-packages/airflow/sdk/bases/operator.py, line 467 in wrapper
+      return func(self, *args, **kwargs)
+    File /home/airflow/.local/lib/python3.13/site-packages/airflow/sdk/bases/decorator.py, line 449 in execute
+      return_value = super().execute(context)
+    File /home/airflow/.local/lib/python3.13/site-packages/airflow/sdk/bases/operator.py, line 467 in wrapper
+      return func(self, *args, **kwargs)
+    File /home/airflow/.local/lib/python3.13/site-packages/airflow/providers/standard/operators/python.py, line 240 in execute
+      return_value = self.execute_callable()
+    File /home/airflow/.local/lib/python3.13/site-packages/airflow/providers/standard/operators/python.py, line 300 in execute_callable
+      return runner.run(*self.op_args, **self.op_kwargs)
+    File /opt/airflow/dags/nightly.py, line 13 in count
+      return rows["players"]
+
+[2026-12-25T06:20:15.047346Z] INFO - ::group::Post Execute
+[2026-12-25T06:20:15.052742Z] INFO - ::endgroup::

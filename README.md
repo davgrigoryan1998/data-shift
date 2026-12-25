@@ -62,14 +62,30 @@ A finished query only shows you its result, not what happened on the way. **Watc
 - In four tasks of Level 1, it also plays **your own file**, on a few small example tables. It never touches your database.
 - The first Python tasks have the same button: there, you see line by line what Python remembers.
 
-## When a query fails
+## When a query or a script fails
 
 `syntax error at or near "WHERE"` is true, but it doesn't help much when you're new. So the game marks the exact place in your query, and says in plain words what's wrong and how to fix it, with the names of your own tables and columns.
 
 - It knows the typical mistakes: one comma too many, a `JOIN` without its `ON`, `"Malta"` instead of `'Malta'`, a column that isn't in the `GROUP BY`, a sum in `WHERE`, clauses in the wrong order, functions from MySQL or SQL Server, and many more.
 - A syntax error can have many reasons, so the game tries out its guesses: it repairs a copy of your query and checks that the database can read more of it now. If no guess helps, it only shows you the place.
 - What the database says itself always stands below. At work, that's often all you get, so read it every time.
-- You see it in the checks of your SQL files, in the interview practice, in "Show what you know" and under "Watch it run", but not during a technical screen. For errors in DBeaver, paste the message on the **Help** page.
+- You see it in the checks of your SQL files, in the interview practice, in "Show what you know" and under "Watch it run". During a technical screen, nobody explains your errors, but after it you see what was wrong.
+
+**Python errors** get the same help, and one thing more: **the values at that moment.** `TypeError: can't multiply sequence by non-int of type 'float'` is hard to understand. `stake = (12, 50)` next to the marked line isn't, and the game adds that the comma in line 2 made two numbers out of `12,50`.
+
+- It knows the typical mistakes: a missing `:` or bracket, wrong spaces at the start of a line, a text where a number should be, a function without its `return`, a key that isn't in the dictionary, and many more. If it doesn't know one, it shows you the place and the values.
+- The values are those of the round in which the script stopped. If only one of a thousand rows is wrong, you see that row.
+- To see the values, the game runs your script from tasks 1.P1 to 1.P3 a second time, and only after an error. The scripts of the later levels write files or tables, so the game doesn't run them again for this. There, you get the place and the reason without the values.
+- The last line of Python's own message always stays, too.
+
+**Errors from everywhere else.** Most errors don't happen in the game: they stand in DBeaver, in the terminal, or in a long log. Copy the whole text, press **Paste an error message** on the page of your task (or open **Help**), and paste it there.
+
+- First you see the few lines that matter: what went wrong, and where. A log of Spark can have hundreds of lines, and two of them tell you the reason.
+- Below them, you get the same explanation as in the checks, the line of your own file with a button that opens it in VS Code, and a tip on how to read such a message without the game.
+- It works with Python, PostgreSQL (in DBeaver, in `psql` or in a script), DuckDB, dbt, pytest, Airflow, Spark and pip, also with the files of your own project in Level 10.
+- DBeaver only says `Position: 17`. Paste your query, too, and the game marks the word.
+- Is the database switched off, or the password wrong? Then your code is fine, and the game says that, and what to do.
+- It never runs your code for this. It only reads: the text, your files, and the names of your tables. Nothing leaves your computer.
 
 ## Daily review
 
@@ -84,7 +100,7 @@ Every finished task unlocks a few **review cards**: short new questions about it
 
 Open **Help** in the sidebar and press **Check my setup**. The setup doctor checks Python, Git, Docker, your container, `.env`, the database port and login, and DBeaver, and explains each problem with its fix. Below it are answers to the most frequent problems.
 
-Do you have an error message? Paste it into the box on the same page. The game knows more than 70 frequent problems, from Python and Docker to Airflow, Spark and Kafka, and shows you the answer to yours.
+Do you have an error message? Paste it into the box at the top of the same page, and the game explains it (see "When a query or a script fails"). It also knows about 100 frequent problems, from Python and Docker to Airflow, Spark and Kafka, and shows you the answer to yours.
 
 ## More ways to practise
 

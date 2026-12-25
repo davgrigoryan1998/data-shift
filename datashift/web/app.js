@@ -130,12 +130,12 @@
 
   let modalReturn = null;
   // A window on top of the page. Its picture and its buttons stay in place, and only the part between them scrolls.
-  function openModal(parts) {
+  function openModal(parts, cls) {
     const m = $("#modal");
     if (m.hidden) modalReturn = document.activeElement;
     const some = (cls) => parts.filter((p) => p && p.classList.contains(cls));
     const art = some("modal-art"), foot = some("modal-actions");
-    const card = h("div", { class: "modal-card", role: "dialog", "aria-modal": "true" }, art,
+    const card = h("div", { class: "modal-card" + (cls ? " " + cls : ""), role: "dialog", "aria-modal": "true" }, art,
       h("div", { class: "modal-body" }, parts.filter((p) => !art.includes(p) && !foot.includes(p))), foot);
     const title = $("h2", card);
     if (title) card.setAttribute("aria-label", title.textContent);
@@ -569,7 +569,7 @@
   // ------------------------------------------------------------ on this page: where you are in a long task
   // toc is a list of { n or icon, title, node, done }. The list marks the part you're reading, and jumps to the others.
   let spy = null;   // called on every scroll while a task is open
-  function outlineEl(toc) {
+  function outlineEl(toc, tools) {
     const rows = toc.map((t) => {
       const dot = h("span", { class: "dot" });
       const li = h("li", { class: t.n == null ? "plain" : "" }, h("button", { type: "button", onclick: () => t.node.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" }) },
@@ -595,7 +595,9 @@
       rows[at].firstChild.setAttribute("aria-current", "true");
       list.scrollLeft = rows[at].offsetLeft - 70;   // in a small window the list is a strip
     };
-    return h("nav", { class: "card outline", "aria-label": "On this page" }, h("p", { class: "outline-title" }, "On this page"), list);
+    return h("nav", { class: "card outline", "aria-label": "On this page" }, h("p", { class: "outline-title" }, "On this page"), list,
+      tools ? h("button", { class: "o-error", type: "button", "aria-label": "Paste an error message", title: "Did something stop with an error? Paste the message, and see what it means", onclick: openErrors },
+        ICON("bug"), h("span", { class: "o-long" }, "Paste an error message"), h("span", { class: "o-short" }, "Error?")) : null);
   }
   addEventListener("scroll", () => { if (spy) spy(); }, { passive: true });
 
@@ -708,7 +710,7 @@
     }
 
     const showHints = m.hints.length && chat.finished && !(m.clarify && !m.clarify.done);
-    const side = toc.length > 2 || showHints ? h("aside", { class: "task-side" }, toc.length > 2 ? outlineEl(toc) : null, showHints ? hintsPanel(m) : null) : null;
+    const side = toc.length > 2 || showHints ? h("aside", { class: "task-side" }, toc.length > 2 ? outlineEl(toc, m.type !== "lore") : null, showHints ? hintsPanel(m) : null) : null;
     return h("div", { class: "view" },
       banner(l, h("a", { class: "back", href: "#/level/" + l.id }, "← Level " + l.id + " · " + l.name), h("h1", null, m.title),
         h("div", { class: "chips" }, chip(t.icon, "Task " + m.id + " · " + t.label), m.skill === t.label ? null : chip(null, m.skill), chip(null, "+" + m.xp + " XP", done ? "" : "gold"), chip("coffee", "+" + m.coffee), timeChip(m),
@@ -758,17 +760,23 @@
   // ------------------------------------------------------------ checks
   // An error of the database in plain words: the place in the query, what's wrong there, and how to fix it (sqlerrors.py). What the database
   // says itself always stands below, because at work it's often all you get.
+  // `why` explains an error of the database, or one of Python. Python's own also have the values at that moment, and maybe words around them.
+  // On the Help page, there's no `said`: the message already stands above.
   function whyEl(why, said) {
-    const place = why.lines.length ? h("div", { class: "why-code", tabindex: "0", role: "group", "aria-label": "The place in your query" }, why.lines.map((l) => h("div", { class: "why-line" + (l.to ? " here" : "") },
+    const python = why.who === "Python", quiet = arguments.length < 2;
+    const place = why.lines.length ? h("div", { class: "why-code", tabindex: "0", role: "group", "aria-label": why.who ? "The place in your code" : "The place in your query" }, why.lines.map((l) => h("div", { class: "why-line" + (l.to ? " here" : "") },
       h("span", { class: "why-n" }, l.n), h("code", null, l.to ? [l.text.slice(0, l.from), h("mark", null, l.text.slice(l.from, l.to) || " "), l.text.slice(l.to)] : l.text)))) : null;
     if (place) requestAnimationFrame(() => {        // on a phone, the place can be far to the right
       const m = place.querySelector("mark");
-      if (m.offsetLeft + m.offsetWidth > place.clientWidth - 12) place.scrollLeft = m.offsetLeft - 60;
+      if (m.offsetLeft + m.offsetWidth > place.clientWidth - 12 && m.offsetLeft > place.clientWidth / 2) place.scrollLeft = m.offsetLeft - 60;
     });
-    return h("div", { class: "why" }, place,
+    const values = python && why.values.length ? h("div", { class: "why-values" }, h("p", { class: "why-said" }, "At that moment:"),
+      h("dl", null, why.values.map((v) => h("div", null, h("dt", null, v.name), h("dd", null, h("code", null, v.is), h("span", null, v.kind)))))) : null;
+    return h("div", { class: "why" }, why.before ? h("p", null, mdInline(why.before)) : null, place, values,
       why.what ? h("p", null, mdInline(why.what)) : null,
       why.fix ? h("p", { class: "why-fix" }, ICON("wrench"), h("span", null, mdInline(why.fix))) : null,
-      h("p", { class: "why-said" }, "The database says:"), h("pre", { class: "lc-plain", tabindex: "0" }, said));
+      quiet ? null : [h("p", { class: "why-said" }, python ? "Python says:" : "The database says:"), h("pre", { class: "lc-plain", tabindex: "0" }, python ? why.said : said)],
+      why.after ? h("p", null, mdInline(why.after)) : null);
   }
   function reportEl(rep) {
     if (!rep) return document.createTextNode("");
@@ -825,7 +833,7 @@
       p.append(h("p", { class: "doctor-link" }, ICON("stethoscope"), h("span", null, "Problems with Docker, .env or the database? ",
         h("a", { href: "#/help", onclick: () => { doc.result = null; setTimeout(runDoctor, 50); } }, "Run the setup doctor →"))));
     } else if (rep && !rep.passed) {
-      p.append(h("p", { class: "doctor-link" }, ICON("help"), h("span", null, "Did a command show an error? ", h("a", { href: "#/help" }, "Look it up in Help →"))));
+      p.append(h("p", { class: "doctor-link" }, ICON("help"), h("span", null, "Did a command show an error? ", h("button", { type: "button", onclick: openErrors }, "Paste it here →"))));
     }
     return p;
   }
@@ -1388,8 +1396,9 @@
   const live = LIVE(kit), ads = JOBS(kit), plan = PLAN(kit);
   const show = SHOW({ ...kit, task: findMission, next: nextOpen, toStep, reward: showReward, desk: live.desk, runEl: live.runEl, filmEl: live.filmEl, dropDraft: live.dropDraft });
 
-  // ------------------------------------------------------------ help: setup doctor + frequent problems
+  // ------------------------------------------------------------ help: a pasted error (errors.js), the setup doctor and the frequent problems
   const doc = { busy: false, result: null };
+  const errors = ERRORS({ ...kit, calm, changed: () => !!filterFaq && filterFaq() });
 
   async function runDoctor() {
     doc.busy = true;
@@ -1399,8 +1408,16 @@
     render();
   }
 
+  // On a task page, it all comes into a window, so nobody loses their place. The guides have links to it, too.
+  function openErrors() {
+    openModal([errors.card(), faqCard(null), h("div", { class: "modal-actions" }, h("button", { class: "btn", type: "button", onclick: closeModal }, "Back to the task"))], "wide");
+    filterFaq();
+    errors.focus();
+  }
+  document.addEventListener("click", (e) => { if (e.target.closest(".to-error")) openErrors(); });
+
+  let filterFaq = null;
   // Does this entry answer the text? 2: it knows the pasted error. 1: it has all the typed words. 0: no.
-  let helpQuery = "";
   function helpHit(entry, text) {
     if (!text) return 1;
     if ((entry.e || []).some((e) => new RegExp(e, "i").test(text))) return 2;
@@ -1408,41 +1425,44 @@
     return text.toLowerCase().split(" ").every((w) => all.includes(w)) ? 1 : 0;
   }
 
-  function faqCard() {
-    const none = h("p", { class: "muted", hidden: true }, "Nothing here matches. Try the last lines of the error, or only one or two words of it.");
+  function faqCard(doctor) {
+    const title = h("h2", { class: "card-title" });
+    const none = h("p", { class: "muted", hidden: true });
     const groups = (window.HELP_FAQ || []).map((g) => {
       const items = g.items.map((f) => ({ f, el: h("details", null, h("summary", null, mdInline(f.q)), md(f.a)) }));
       return { items, el: h("section", { class: "faq-group" }, h("h3", null, g.group), h("div", { class: "faq" }, items.map((x) => x.el))) };
     });
+    const card = h("section", { class: "card" }, title, none, groups.map((g) => g.el));
     // Filter in place, so typing doesn't re-render the page or lose focus.
-    const filter = () => {
-      const text = helpQuery.replace(/\s+/g, " ").trim();
+    filterFaq = () => {
+      const text = errors.words(), found = errors.answer();
       const hits = groups.map((g) => g.items.map((x) => helpHit(x.f, text)));
-      const best = Math.max(...hits.flat());   // an error we know: show only its answers, already open
+      const best = Math.max(...hits.flat());   // an error we know: show only its answers. They're open, if the game can't explain the text itself
       groups.forEach((g, i) => {
         g.items.forEach((x, k) => {
           const show = best > 0 && hits[i][k] === best;
           x.el.hidden = !show;
-          if (best === 2) x.el.open = show;
+          if (best === 2) x.el.open = show && !(found && found.why && found.why.what);
         });
         g.el.hidden = g.items.every((x) => x.el.hidden);
       });
       none.hidden = best > 0;
+      none.textContent = text.length < 60 ? "Nothing here matches. Try only one or two words of it." : "The game doesn't know this message. Look for the line in it that says error or failed, and search for that line on the internet, without your own names, folders and passwords.";
+      title.textContent = best === 2 ? "Frequent problems that fit" : text && best ? "Frequent problems with these words" : "Frequent problems";
+      card.hidden = !best && !!found || !text && !doctor;
+      if (doctor) text ? doctor.before(card) : doctor.after(card);        // what fits stands right under the text
+      return best === 2;
     };
-    const search = h("textarea", { class: "wiki-search help-search", rows: 2, placeholder: "Paste the whole error message here, or type a word like airflow",
-      "aria-label": "Search the frequent problems", oninput: (e) => { helpQuery = e.target.value; filter(); } });
-    search.value = helpQuery;
-    filter();
-    return h("section", { class: "card" }, h("h2", { class: "card-title" }, "Frequent problems"), search, none, groups.map((g) => g.el));
+    return card;
   }
 
   function viewHelp() {
     const v = h("div", { class: "view" });
-    v.append(pageHead("help", "Stuck? Let's find out why", "Do you have an error message? Paste it below, and see if we know it. In the first levels, most problems come from the setup: Docker, the .env file or the database login. The setup doctor checks all of that on your computer, and tells you what to fix first. It only reads, like every check."));
+    v.append(pageHead("help", "Stuck? Let's find out why", "Did something stop with an error? Paste the message below. The game shows you which lines matter, finds the place, and says in plain words what's wrong. Is there no message, or does nothing start at all? Then let the setup doctor look at your computer."));
     const card = h("section", { class: "card doctor" },
       h("div", { class: "doctor-head" }, tile("stethoscope", "t-puzzle"),
         h("div", null, h("h2", { class: "card-title" }, "Setup doctor"),
-          h("p", { class: "muted small" }, doc.result ? doc.result.summary : "Takes a few seconds. Run it again after every fix.")),
+          h("p", { class: "muted small" }, doc.result ? doc.result.summary : "It checks Docker, the .env file, the database login and more, and says what to fix first. It only reads, and takes a few seconds.")),
         h("button", { class: "btn primary" + (doc.busy ? " busy" : ""), type: "button", disabled: doc.busy || null, onclick: runDoctor },
           doc.busy ? [ICON("refresh"), "Checking…"] : doc.result ? "Check again" : "Check my setup")));
     if (doc.result) {
@@ -1453,8 +1473,9 @@
             it.detail ? h("span", { class: "r-detail" }, mdInline(it.detail)) : null,
             it.fix ? h("span", { class: "doctor-fix" }, h("strong", null, "Fix: "), mdInline(it.fix)) : null)))));
     }
-    v.append(card);
-    v.append(faqCard());
+    v.append(errors.card(), card);
+    faqCard(card);
+    filterFaq();
     v.append(h("section", { class: "card" }, h("h2", { class: "card-title" }, "New here?"),
       h("p", { class: "muted" }, "A one-minute tour of how Data Shift works."),
       h("div", { class: "row-actions" }, h("button", { class: "btn", type: "button", onclick: () => showWelcome(0) }, "Show the welcome tour"))));
@@ -1466,7 +1487,7 @@
     { room: 0, title: "Welcome to Playline", text: "You've just joined the data team of **Playline**, a young online sportsbook and casino, as a **data intern**. Over 13 levels, the company grows from 5,000 to two million players, and you grow with it, all the way to **Head of Data**." },
     { room: 3, title: "Real work, in real tools", text: "Your colleagues send you tasks in chat. You do them on your own computer, in **VS Code, the terminal, Docker, Postgres, DBeaver and DuckDB**. Then you press **Run checks**: the game looks at your real files and database, and tells you what's right and what to fix." },
     { room: 8, title: "XP, stars and coffee", text: "Every task turns on a light in the office and gives you **XP**, and XP gives you new job titles. Your review score is 1 to 3 **stars**. Stuck? Spend **coffee** to ask a senior for a hint, but each hint costs a star. Try on your own first." },
-    { room: "review", title: "Five minutes a day", text: "**Daily review** brings back what you learned, just before you'd forget it. **On call** gives you one short bug to find each day. Both keep your **streak** alive. When something doesn't work, the **Help** page checks your setup for you." },
+    { room: "review", title: "Five minutes a day", text: "**Daily review** brings back what you learned, just before you'd forget it. **On call** gives you one short bug to find each day. Both keep your **streak** alive. Did something stop with an error? Paste the message on the **Help** page, and the game tells you what it means." },
   ];
 
   function showWelcome(i) {

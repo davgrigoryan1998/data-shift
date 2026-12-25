@@ -18,6 +18,8 @@
     s = esc(s);
     s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
     s = s.replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>");
+    // [paste it here](#error) opens the window for error messages (app.js)
+    s = s.replace(/\[([^\]]+)\]\(#error\)/g, '<button type="button" class="to-error">$1</button>');
     // [text](address), or an address on its own, without the full stop or comma after it
     s = s.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)|https?:\/\/(?:(?!&quot;)[^\s<>*)])*(?!&quot;)[^\s<>*).,;:!?]/g, (all, text, url) =>
       '<a href="' + (url || all) + '" target="_blank" rel="noopener">' + (text || all) + "</a>");

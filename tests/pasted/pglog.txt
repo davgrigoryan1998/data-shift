@@ -1,0 +1,23 @@
+### message
+	       sum(b.stak) AS total
+	FROM players p
+	JOIN bets b ON b.player_id = p.player_id
+	GROUP BY p.username;
+2026-12-25 06:17:04.548 UTC [192] ERROR:  syntax error at or near "FORM" at character 10
+2026-12-25 06:17:04.548 UTC [192] STATEMENT:  SELECT * FORM players;
+2026-12-25 06:17:04.548 UTC [192] ERROR:  column "players.username" must appear in the GROUP BY clause or be used in an aggregate function at character 17
+2026-12-25 06:17:04.548 UTC [192] STATEMENT:  SELECT country, username, count(*) FROM players GROUP BY country;
+2026-12-25 06:17:04.868 UTC [202] ERROR:  column b.stak does not exist at character 31
+2026-12-25 06:17:04.868 UTC [202] HINT:  Perhaps you meant to reference the column "b.stake".
+2026-12-25 06:17:04.868 UTC [202] STATEMENT:  SELECT p.username,
+	       sum(b.stak) AS total
+	FROM players p
+	JOIN bets b ON b.player_id = p.player_id
+	GROUP BY p.username;
+2026-12-25 06:17:04.868 UTC [202] ERROR:  syntax error at or near "FORM" at character 10
+2026-12-25 06:17:04.868 UTC [202] STATEMENT:  SELECT * FORM players;
+2026-12-25 06:17:04.868 UTC [202] ERROR:  column "players.username" must appear in the GROUP BY clause or be used in an aggregate function at character 17
+2026-12-25 06:17:04.868 UTC [202] STATEMENT:  SELECT country, username, count(*) FROM players GROUP BY country;
+2026-12-25 06:17:05.403 UTC [209] ERROR:  column "usernme" does not exist at character 8
+2026-12-25 06:17:05.403 UTC [209] HINT:  Perhaps you meant to reference the column "players.username".
+2026-12-25 06:17:05.403 UTC [209] STATEMENT:  SELECT usernme FROM players

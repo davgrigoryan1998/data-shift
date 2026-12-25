@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import ast
 import datetime as dt
+import inspect
 import json
 import os
 import re
@@ -17,8 +18,9 @@ import threading
 from pathlib import Path
 from typing import NamedTuple
 
+from .. import pyerrors
 from ..paths import ROOT
-from .base import Report
+from .base import Reason, Report
 from .level1 import COUNTRIES
 
 BET, BETS, PLAYERS = "practice/bet.py", "practice/bets.py", "practice/players.py"
@@ -34,6 +36,8 @@ class Run(NamedTuple):
     out: str
     err: str
     stopped: bool      # the game had to stop it
+    source: str = ""             # what was running, if it isn't the player's own file
+    seen: dict | None = None     # where it stopped, and the values at that moment (pyerrors.remember)
 
 
 def run_python(*args: str, cwd: Path | None = None, seconds: float | None = None, exe: Path | None = None, more: dict[str, str] | None = None) -> Run:
@@ -73,6 +77,42 @@ def run_python(*args: str, cwd: Path | None = None, seconds: float | None = None
     return Run(p.returncode, out, err, stopped or flood.is_set())
 
 
+# Runs a script once more, and writes down the values at the moment of the error. The arguments: where to write them, the name of the
+# player's file, and then the same ones as before.
+WITH_VALUES = "import json, os, sys, traceback\n\n" + inspect.getsource(pyerrors.remember) + '''
+notes, file, first, *rest = sys.argv[1:]
+if first == "-c":       # a program of the game that uses the player's file
+    code, name, sys.argv = rest[0], "<string>", ["-c", *rest[1:]]
+else:
+    with open(first, encoding="utf-8-sig") as f:
+        code, name, sys.argv = f.read(), first, [first, *rest]
+    sys.path[0] = os.path.dirname(os.path.abspath(first))
+code = compile(code, name, "exec")
+try:
+    exec(code, {"__name__": "__main__", "__file__": name})
+except Exception as exc:
+    with open(notes, "w", encoding="utf-8") as f:
+        json.dump({"said": traceback.format_exception_only(exc)[0].splitlines()[0], "seen": remember(exc, file)}, f)
+'''
+
+
+def run_script(name: str, *args: str) -> Run:
+    """Run a practice script. If it stops with an error, it runs a second time, and the game writes down the values at that moment.
+    Only for scripts that do nothing but calculate and print. A script that changes data runs once, with `run_python`."""
+    args = args or (name,)
+    run = run_python(*args)
+    if run.code == 0 or run.stopped or "Traceback" not in run.err:
+        return run
+    with tempfile.TemporaryDirectory(prefix="datashift-", ignore_cleanup_errors=True) as folder:
+        notes = Path(folder) / "values.json"
+        run_python("-c", WITH_VALUES, str(notes), Path(name).name, *args)
+        try:
+            got = json.loads(notes.read_text(encoding="utf-8"))
+        except (OSError, ValueError):       # this time, something else happened
+            return run
+    return run._replace(seen=got["seen"]) if got["said"] == _error(run.err) else run
+
+
 def _code(text: str, most: int = 160) -> str:
     """A piece of text from the player's script, as code in the report."""
     text = " ".join(text.replace("`", "'").split())
@@ -107,6 +147,10 @@ def _in_the_way(run: Run, name: str) -> str | None:
     return None
 
 
+# Python's own message always comes, except when Python itself breaks down, for example in sorted(rows, key=f) inside of f.
+DIED = "Python stopped without a message. That's rare. Usually, a function calls itself again and again."
+
+
 def why(run: Run, name: str) -> str:
     """Why a script failed, the way the guide teaches it: the last line says what, the line with `File` says where."""
     if run.stopped:
@@ -115,12 +159,22 @@ def why(run: Run, name: str) -> str:
     if mine:
         return f"Your folder has a file `{mine}`. `import {mine[:-3]}` opens it, and not Python's own toolbox. Give your file another name."
     what = _error(run.err)
+    if not what and not 0 <= run.code < 256:
+        return DIED
     if not what:
         return "It ended too early, with `exit()`. Delete that line: a script ends by itself after its last line."
     if what.startswith("EOFError"):
         return "The script waits for somebody to type something. The game can't do that: give the values names at the top, without `input()`."
-    lines = re.findall(r'File "[^"\n]*' + re.escape(Path(name).name) + r'", line (\d+)', re.sub(COLOURS, "", run.err))
-    return (f"Python stopped in line {lines[-1]}: " if lines else "Python stopped: ") + _code(what)
+    text = re.sub(COLOURS, "", run.err)
+    places = re.findall(r'File "([^"\n]*' + re.escape(Path(name).name) + r')", line (\d+)', text)
+    said = (f"Python stopped in line {places[-1][1]}: " if places else "Python stopped: ") + _code(what)
+    source = run.source
+    for path in (Path(places[-1][0]), ROOT / name) if places and not source else ():
+        try:
+            source = source or path.read_text(encoding="utf-8-sig")
+        except (OSError, ValueError):       # it ran in a folder that's gone, or it isn't a text
+            pass
+    return Reason.of(said, pyerrors.explain(source, text, Path(name).name, run.seen) if source else None)
 
 
 def find_script(rep: Report, name: str) -> Path | None:
@@ -174,7 +228,7 @@ def try_values(path: Path, values: dict[str, str]) -> tuple[Run, list[str]]:
     with tempfile.TemporaryDirectory(prefix="datashift-") as folder:
         copy = Path(folder) / path.name
         copy.write_text(source, encoding="utf-8")
-        return run_python(str(copy)), missing
+        return run_script(str(copy))._replace(source=source), missing
 
 
 # ---------------------------------------------------------------- 1.P1 Your first Python script
@@ -188,7 +242,7 @@ def first_script(ctx) -> Report:
     path = find_script(rep, BET)
     if not path:
         return rep
-    run = run_python(BET)
+    run = run_script(BET)
     if not rep.check("It runs without an error", run.code == 0 and not run.stopped,
                      f"It says: {_code(_last_line(run.out))}" if run.code == 0 and not run.stopped else why(run, BET)):
         return rep
@@ -251,7 +305,7 @@ def bets_in_a_loop(ctx) -> Report:
     path = find_script(rep, BETS)
     if not path:
         return rep
-    run = run_python(BETS)
+    run = run_script(BETS)
     if not rep.check("It runs without an error", run.code == 0 and not run.stopped,
                      "" if run.code == 0 and not run.stopped else why(run, BETS)):
         return rep
@@ -355,7 +409,7 @@ def make_players(ctx) -> Report:
     path = find_script(rep, PLAYERS)
     if not path:
         return rep
-    run = run_python("-c", CALLER, PLAYERS, str(CALLS))
+    run = run_script(PLAYERS, "-c", CALLER, PLAYERS, str(CALLS))
     ended = run.code == 0 and not run.stopped
     got = json.loads(_last_line(run.out)) if ended else {"found": False}
     if not rep.check("The game can import your file and call `make_player`", got["found"],
@@ -389,7 +443,7 @@ def make_players(ctx) -> Report:
               "" if quiet else f"It says {_code(got['said'].strip().splitlines()[0])}. Delete the `print` lines from the earlier steps, "
               "and call `main()` only below `if __name__ == \"__main__\":` (step 6).")
 
-    run = run_python(PLAYERS)
+    run = run_script(PLAYERS)
     lines = [line for line in run.out.splitlines() if line.strip()]
     ok = run.code == 0 and not run.stopped and len(lines) >= 5
     rep.check("When you start it yourself, it shows five players", ok,

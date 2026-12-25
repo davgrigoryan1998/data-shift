@@ -1,0 +1,3 @@
+### message
+ERROR: Could not find a version that satisfies the requirement fakr (from versions: none)
+ERROR: No matching distribution found for fakr

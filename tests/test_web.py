@@ -13,7 +13,7 @@ from datashift.content.experience import ITEMS
 from datashift.content.interview import COMPANIES
 
 WEB = REPO / "datashift" / "web"
-SCRIPTS = ("app.js", "guide.js", "film.js", "sqlfilm.js", "art.js", "chart.js", "icons.js", "live.js", "rounds.js", "jobs.js", "plan.js", "show.js")
+SCRIPTS = ("app.js", "guide.js", "film.js", "sqlfilm.js", "art.js", "chart.js", "icons.js", "live.js", "rounds.js", "jobs.js", "plan.js", "show.js", "errors.js")
 
 
 def read(name: str) -> str:
@@ -32,7 +32,7 @@ class WebTest(unittest.TestCase):
         self.assertGreater(len(ICONS), 40)
         used = set(re.findall(r'data-icon="([\w-]+)"', read("index.html")))
         used |= {x["icon"] for x in ITEMS} | {x["icon"] for c in CASES for x in c["slots"]}
-        for name in ("app.js", "guide.js", "film.js", "live.js", "rounds.js", "jobs.js", "plan.js", "show.js"):
+        for name in ("app.js", "guide.js", "film.js", "live.js", "rounds.js", "jobs.js", "plan.js", "show.js", "errors.js"):
             for found in re.findall(r'(?:ICON|tile|medal|nudgeEl)\("([\w-]+)"|icon: "([\w-]+)"|button\("[^"]*", "[^"]*", "([\w-]+)"', read(name)):
                 used.add("".join(found))
         self.assertGreater(len(used), 25)
@@ -98,6 +98,18 @@ class WebTest(unittest.TestCase):
         own = re.search(r"SHOW\(\{ \.\.\.kit, (.*?) \}\);", read("app.js")).group(1)
         for name in re.findall(r"[\w$]+", wanted):
             self.assertRegex(given + ", " + own + ",", rf"(?<![\w$]){re.escape(name)}\s*[,:]", f"show.js: {name}")
+
+        wanted = re.search(r"const \{([^}]*)\} = kit;", read("errors.js")).group(1)
+        own = re.search(r"ERRORS\(\{ \.\.\.kit, (.*?) \}\);", read("app.js")).group(1)
+        for name in re.findall(r"[\w$]+", wanted):
+            self.assertRegex(given + ", " + own + ",", rf"(?<![\w$]){re.escape(name)}\s*[,:]", f"errors.js: {name}")
+
+    def test_the_links_to_the_window_for_errors(self):
+        """[paste it here](#error) in a guide: md.js makes a button of it, and app.js opens the window. It's the only link of this kind."""
+        guides = "".join(f.read_text(encoding="utf-8") for f in (REPO / "datashift" / "content").glob("*.py"))
+        self.assertEqual(set(re.findall(r"\]\((#[^)]*)\)", guides)), {"#error"})
+        self.assertIn('class="to-error"', read("md.js"))
+        self.assertIn('closest(".to-error")) openErrors()', read("app.js"))
 
     def test_every_part_of_an_interview_has_a_picture(self):
         drawn = set(re.findall(r"^    (\w+): \(\) => rect\(0, 0, 320, 150", read("art.js"), re.M))

@@ -1,0 +1,252 @@
+### pipeline/revenue.py
+def newest(orders):
+    last = {}
+    for order in orders:
+        last[order["id"]] = order
+    return list(last.values())
+
+
+def revenue(orders, rates):
+    days = {}
+    for order in newest(orders):
+        if order["status"] != "paid":
+            continue
+        euros = order["price"] / rates[order["currency"]]
+        days[order["day"]] = days.get(order["day"], 0) + euros
+    return sorted(days.items())
+
+
+def share(part, whole):
+    return part / whole
+### tests/test_a.py
+import pytest
+
+from pipeline.revenue import newest, revenue, share
+
+ORDERS = [
+    {"id": 1, "day": "2026-12-01", "price": 0.1, "currency": "EUR", "status": "paid"},
+    {"id": 2, "day": "2026-12-01", "price": 0.2, "currency": "EUR", "status": "paid"},
+]
+
+
+def test_decimals():
+    assert revenue(ORDERS, {"EUR": 1})[0][1] == 0.3
+
+
+def test_list():
+    assert revenue(ORDERS, {"EUR": 1}) == [("2026-12-01", 0.4)]
+
+
+def test_dict():
+    assert newest(ORDERS)[0] == {"id": 1, "day": "2026-12-01", "price": 0.1, "currency": "SEK", "status": "paid"}
+
+
+def test_missing_rate():
+    result = revenue(ORDERS, {"SEK": 11.0})
+    assert result == []
+
+
+def test_length():
+    assert len(newest(ORDERS)) == 3
+
+
+def test_in():
+    assert "2026-12-02" in [day for day, _ in revenue(ORDERS, {"EUR": 1})]
+
+
+def test_message():
+    total = share(1, 4)
+    assert total > 0.5, "too small"
+
+
+def test_zero():
+    share(1, 0)
+
+
+def test_text():
+    assert str(share(1, 4)) == 0.25
+
+
+def test_none():
+    assert ORDERS.sort(key=lambda o: o["id"])
+
+
+def test_raises():
+    with pytest.raises(KeyError):
+        share(1, 2)
+
+
+@pytest.fixture
+def folder(tmp_path):
+    return tmp_path.joinpth("out")
+
+
+def test_fixture(folder):
+    assert folder
+
+
+def test_no_fixture(tmp_dir):
+    assert tmp_dir
+### message
+============================= test session starts =============================
+platform win32 -- Python 3.13.14, pytest-9.2.0, pluggy-1.7.0
+rootdir: <ROOT>
+plugins: anyio-4.16.0, Faker-40.63.0
+collected 13 items
+
+tests\test_a.py FFFFFFFFFFFEE                                            [100%]
+
+=================================== ERRORS ====================================
+_______________________ ERROR at setup of test_fixture ________________________
+
+tmp_path = WindowsPath('C:/Users/anna/AppData/Local/Temp/pytest-of-anna/pytest-112/test_fixture0')
+
+    @pytest.fixture
+    def folder(tmp_path):
+>       return tmp_path.joinpth("out")
+               ^^^^^^^^^^^^^^^^
+E       AttributeError: 'WindowsPath' object has no attribute 'joinpth'. Did you mean: 'joinpath'?
+
+tests\test_a.py:60: AttributeError
+______________________ ERROR at setup of test_no_fixture ______________________
+file <ROOT>\tests\test_a.py, line 67
+  def test_no_fixture(tmp_dir):
+E       fixture 'tmp_dir' not found
+>       available fixtures: _session_faker, anyio_backend, anyio_backend_name, anyio_backend_options, capfd, capfdbinary, caplog, capsys, capsysbinary, capteesys, doctest_namespace, faker, folder, free_tcp_port, free_tcp_port_factory, free_udp_port, free_udp_port_factory, monkeypatch, pytestconfig, record_property, record_testsuite_property, record_xml_attribute, recwarn, subtests, tmp_path, tmp_path_factory, tmpdir, tmpdir_factory
+>       use 'pytest --fixtures [testpath]' for help on them.
+
+<ROOT>\tests\test_a.py:67
+================================== FAILURES ===================================
+________________________________ test_decimals ________________________________
+
+    def test_decimals():
+>       assert revenue(ORDERS, {"EUR": 1})[0][1] == 0.3
+E       assert 0.30000000000000004 == 0.3
+
+tests\test_a.py:12: AssertionError
+__________________________________ test_list __________________________________
+
+    def test_list():
+>       assert revenue(ORDERS, {"EUR": 1}) == [("2026-12-01", 0.4)]
+E       AssertionError: assert [('2026-12-01...000000000004)] == [('2026-12-01', 0.4)]
+E         
+E         At index 0 diff: ('2026-12-01', 0.30000000000000004) != ('2026-12-01', 0.4)
+E         Use -v to get more diff
+
+tests\test_a.py:16: AssertionError
+__________________________________ test_dict __________________________________
+
+    def test_dict():
+>       assert newest(ORDERS)[0] == {"id": 1, "day": "2026-12-01", "price": 0.1, "currency": "SEK", "status": "paid"}
+E       AssertionError: assert {'id': 1, 'da...': 'EUR', ...} == {'id': 1, 'da...': 'SEK', ...}
+E         
+E         Omitting 4 identical items, use -vv to show
+E         Differing items:
+E         {'currency': 'EUR'} != {'currency': 'SEK'}
+E         Use -v to get more diff
+
+tests\test_a.py:20: AssertionError
+______________________________ test_missing_rate ______________________________
+
+    def test_missing_rate():
+>       result = revenue(ORDERS, {"SEK": 11.0})
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_a.py:24: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+orders = [{'id': 1, 'day': '2026-12-01', 'price': 0.1, 'currency': 'EUR', ...}, {'id': 2, 'day': '2026-12-01', 'price': 0.2, 'currency': 'EUR', ...}]
+rates = {'SEK': 11.0}
+
+    def revenue(orders, rates):
+        days = {}
+        for order in newest(orders):
+            if order["status"] != "paid":
+                continue
+>           euros = order["price"] / rates[order["currency"]]
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^
+E           KeyError: 'EUR'
+
+pipeline\revenue.py:13: KeyError
+_________________________________ test_length _________________________________
+
+    def test_length():
+>       assert len(newest(ORDERS)) == 3
+E       AssertionError: assert 2 == 3
+E        +  where 2 = len([{'id': 1, 'day': '2026-12-01', 'price': 0.1, 'currency': 'EUR', ...}, {'id': 2, 'day': '2026-12-01', 'price': 0.2, 'currency': 'EUR', ...}])
+E        +    where [{'id': 1, 'day': '2026-12-01', 'price': 0.1, 'currency': 'EUR', ...}, {'id': 2, 'day': '2026-12-01', 'price': 0.2, 'currency': 'EUR', ...}] = newest([{'id': 1, 'day': '2026-12-01', 'price': 0.1, 'currency': 'EUR', ...}, {'id': 2, 'day': '2026-12-01', 'price': 0.2, 'currency': 'EUR', ...}])
+
+tests\test_a.py:29: AssertionError
+___________________________________ test_in ___________________________________
+
+    def test_in():
+>       assert "2026-12-02" in [day for day, _ in revenue(ORDERS, {"EUR": 1})]
+E       AssertionError: assert '2026-12-02' in ['2026-12-01']
+
+tests\test_a.py:33: AssertionError
+________________________________ test_message _________________________________
+
+    def test_message():
+        total = share(1, 4)
+>       assert total > 0.5, "too small"
+E       AssertionError: too small
+E       assert 0.25 > 0.5
+
+tests\test_a.py:38: AssertionError
+__________________________________ test_zero __________________________________
+
+    def test_zero():
+>       share(1, 0)
+
+tests\test_a.py:42: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+part = 1, whole = 0
+
+    def share(part, whole):
+>       return part / whole
+               ^^^^^^^^^^^^
+E       ZeroDivisionError: division by zero
+
+pipeline\revenue.py:19: ZeroDivisionError
+__________________________________ test_text __________________________________
+
+    def test_text():
+>       assert str(share(1, 4)) == 0.25
+E       AssertionError: assert '0.25' == 0.25
+E        +  where '0.25' = str(0.25)
+E        +    where 0.25 = share(1, 4)
+
+tests\test_a.py:46: AssertionError
+__________________________________ test_none __________________________________
+
+    def test_none():
+>       assert ORDERS.sort(key=lambda o: o["id"])
+E       AssertionError: assert None
+E        +  where None = <built-in method sort of list object at 0x00000266D7A00F80>(key=<function test_none.<locals>.<lambda> at 0x00000266D7ABD3A0>)
+E        +    where <built-in method sort of list object at 0x00000266D7A00F80> = [{'id': 1, 'day': '2026-12-01', 'price': 0.1, 'currency': 'EUR', ...}, {'id': 2, 'day': '2026-12-01', 'price': 0.2, 'currency': 'EUR', ...}].sort
+
+tests\test_a.py:50: AssertionError
+_________________________________ test_raises _________________________________
+
+    def test_raises():
+>       with pytest.raises(KeyError):
+             ^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE KeyError
+
+tests\test_a.py:54: Failed
+=========================== short test summary info ===========================
+FAILED tests/test_a.py::test_decimals - assert 0.30000000000000004 == 0.3
+FAILED tests/test_a.py::test_list - AssertionError: assert [('2026-12-01...00...
+FAILED tests/test_a.py::test_dict - AssertionError: assert {'id': 1, 'da...':...
+FAILED tests/test_a.py::test_missing_rate - KeyError: 'EUR'
+FAILED tests/test_a.py::test_length - AssertionError: assert 2 == 3
+FAILED tests/test_a.py::test_in - AssertionError: assert '2026-12-02' in ['20...
+FAILED tests/test_a.py::test_message - AssertionError: too small
+FAILED tests/test_a.py::test_zero - ZeroDivisionError: division by zero
+FAILED tests/test_a.py::test_text - AssertionError: assert '0.25' == 0.25
+FAILED tests/test_a.py::test_none - AssertionError: assert None
+FAILED tests/test_a.py::test_raises - Failed: DID NOT RAISE KeyError
+ERROR tests/test_a.py::test_fixture - AttributeError: 'WindowsPath' object ha...
+ERROR tests/test_a.py::test_no_fixture
+======================== 11 failed, 2 errors in 0.47s =========================

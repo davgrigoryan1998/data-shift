@@ -85,7 +85,8 @@ class Case:
     def __init__(self, sql: str, text: str, place: tuple[int, int] | None, tables: Callable[[], dict[str, list[str]]] | None) -> None:
         self.sql, self.text, self.toks = sql, text, tokens(sql)
         self._tables, self._known = tables, None
-        self.offers = [name.rpartition(".")[2] for name in re.findall(r'"([^"]+)"', text.split("Candidate bindings:", 1)[1].split("\n")[0])] if "Candidate bindings:" in text else []
+        offers = re.search(r"(?:Candidate bindings|Did you mean):(.*)", text)
+        self.offers = [name.rpartition(".")[2] for name in re.findall(r'"([^"]+)"', offers[1])] if offers else []
         self._con = None
         self.place, self.at = place, self.whole(place) if place else None
 
@@ -276,14 +277,16 @@ class Case:
             return self.no_sign(t.text)
         if p and p.up == "TOP" and t.text.isdigit():
             return Advice("`TOP` is from SQL Server.", f"In PostgreSQL, it's the last line of the query: `LIMIT {t.text}`.", (p.a, t.b))
-        if t.up == "BY" and p and p.up not in ("GROUP", "ORDER", "PARTITION"):
-            return Advice("Before `BY`, a word is missing.", "Is it `GROUP BY`, `ORDER BY` or `PARTITION BY`?")
+        for k in (i, i - 1):                # PostgreSQL reads the BY in FROM bets BY status as a short name
+            if k > 0 and ts[k].up == "BY" and ts[k - 1].up not in ("GROUP", "ORDER", "PARTITION"):
+                return Advice("Before `BY`, a word is missing.", "Is it `GROUP BY`, `ORDER BY` or `PARTITION BY`?", (ts[k].a, ts[k].b))
         if p and p.up in ("GROUP", "ORDER", "PARTITION") and good(put(t.a, "BY "), almost=True):
             return Advice(f"After `{p.text}`, the word `BY` is missing.", f"Write `{p.text} BY {t.text}`.", (p.a, t.b))
-        if p and p.text == "," and (t.up in {*ORDER, ")"} or end):
+        if p and p.text == "," and t.up in {*ORDER, ")"}:
             return Advice(f"There's one comma too many before `{t.text}`: nothing comes after it." if t.up != "SELECT" else "There's a comma after the last `WITH` block, but no other block comes.", "Delete the comma.", (p.a, p.b))
-        if p and p.text == "," and t.up in KEYWORDS and good(put(p.a, " ", p.b)):
-            return Advice(f"There's one comma too many before `{t.text}`.", "Delete it.", (p.a, p.b))
+        for k in (i, i - 1, i - 2):         # PostgreSQL first reads the JOIN after a comma as a name
+            if k > 0 and ts[k - 1].text == "," and ts[k].up in KEYWORDS and (k == i or ts[k].up in ("JOIN", "LEFT", "RIGHT", "INNER", "FULL", "CROSS")) and good(put(ts[k - 1].a, " ", ts[k - 1].b)):
+                return Advice(f"There's one comma too many before `{ts[k].text}`.", "Delete it.", (ts[k - 1].a, ts[k - 1].b))
         if p and p.text == "," and t.up == "AS":
             return self.nameless(i)
         if (late := self.too_late(i, good)) is not None:
@@ -294,8 +297,9 @@ class Case:
             return alone
         if p and p.text[0] == "'" and p.b == t.a and p.text[-1] == "'" and t.text[0].isalnum() and good(put(p.b - 1, "''", p.b), almost=True):
             return Advice(f"The quote before `{t.text}` ends the text too early.", "A quote inside of a text is written twice: " + f"`{p.text[:-1]}''{t.text}…`.", (p.a, t.b))
-        if self.clause(t.a) == "SELECT" and t.text.lower() in {*self.tables, *self.blocks()} and good(put(t.a, "FROM "), almost=True):
-            return Advice(f"There's no `FROM` before `{t.text}`.", f"Write `FROM {t.text}`.")
+        for x in (t, p):
+            if x and self.clause(x.a) == "SELECT" and x.text.lower() in {*self.tables, *self.blocks()} and good(put(x.a, "FROM "), almost=True):
+                return Advice(f"There's no `FROM` before `{x.text}`.", f"Write `FROM {x.text}`.", (x.a, x.b))
         if before is None:
             return self.somewhere(t)
 
@@ -371,6 +375,10 @@ class Case:
             return Advice("The pattern after `LIKE` is a text, so it needs single quotes.", f"Write `{b.text} '{c.text}%'`." if b.up in ("LIKE", "ILIKE") else "For example `LIKE '%win'`.", (c.a, t.b))
         if t.text != "(" and c.up == "OVER" or c.up == "PARTITION" and b.up == "OVER" or t.text == "(" and c.up == "PARTITION" and b.up == "OVER":
             return Advice("After `OVER`, there must be brackets.", "Everything about the window stands in them: `OVER (PARTITION BY … ORDER BY …)`.", ((c if c.up == "OVER" else b).a, t.b))
+        if a.up == "OVER" and b.up == "PARTITION" and c.up == "BY":                 # PostgreSQL only gets lost after the BY
+            return Advice("After `OVER`, there must be brackets.", "Everything about the window stands in them: `OVER (PARTITION BY … ORDER BY …)`.", (a.a, t.b))
+        if t.up in ("DESC", "ASC") and c.up == "BY" and b.up == "ORDER":
+            return Advice("After `ORDER BY`, the column is missing.", f"Write it before `{t.text}`: `ORDER BY … {t.text}`.", (b.a, t.b))
         if t.text == "(" and i + 1 < len(ts) and ts[i + 1].up in ("PARTITION", "ORDER") and c.text == ")":
             return Advice("Before this bracket, the word `OVER` is missing.", "Write `OVER (PARTITION BY … ORDER BY …)`.", (t.a, ts[i + 1].b))
         if t.text == "," and a.up == "EXTRACT" and b.text == "(":
@@ -510,7 +518,7 @@ class Case:
             return missing
         if raw and raw[0] in FINE and i < len(self.toks):
             return self.fine_quotes(self.toks[i])
-        near = difflib.get_close_matches(plain.lower(), mine, 1, 0.75)
+        near = [x for x in difflib.get_close_matches(plain.lower(), mine, 2, 0.75) if x.lower() != plain.lower()]       # PostgreSQL also offers b.stake for p.stake
         if (big := next((x for x in mine if x != x.lower() and x.lower() == plain.lower()), "")) and not raw.startswith('"'):
             return Advice(f"This column has capital letters in its name: `{big}`. Without quotes, the database looks for `{big.lower()}`.", f"Write it in double quotes: `\"{big}\"`.")
         if raw.startswith('"') and plain.lower() in mine:
@@ -524,6 +532,8 @@ class Case:
                 return self.window_in(word, plain)
             if clause in ("WHERE", "GROUP") and inside & SUMS:
                 return self.sum_in(word, plain)
+            if clause == "SELECT" and plain.lower() in inside:          # cast(stak AS int) AS stak: that's a typing mistake
+                return self.too_early(plain)
             if clause == "SELECT":
                 return Advice(f"`{plain}` is a new name from the same `SELECT`. All its columns are made at the same moment, so they can't use each other.", f"Write the whole thing again: `{behind}`. Or make it in a `WITH` block first.")
             return Advice(f"`{plain}` is a new name from your `SELECT`. But `{word}` runs before `SELECT`, so the name doesn't exist yet.", f"Write the whole thing again: `{behind}`. Or put the query in a `WITH` block, and use the name in a second one.")
@@ -545,7 +555,7 @@ class Case:
             return Advice(f"`{self.toks[i - 2].text}()` needs a text here, and without quotes, `{raw}` is the name of a column.", f"Write `'{raw}'`.")
         if i and raw.isidentifier() and (self.toks[i - 1].text in {*OPERATORS, "(", ","} and clause in ("WHERE", "ON", "HAVING") or self.toks[i - 1].up == "THEN"):
             return Advice(f"There's no column `{raw}` in the tables of this query.", f"If it's a text, it needs single quotes: `'{raw}'`.")
-        listed = next(((sources[a] or a, columns) for a, columns in real.items() if not t or a == t.lower()), None)
+        listed = next(((sources[a] or a, columns) for a, columns in real.items() if columns and (not t or a == t.lower())), None)
         return Advice(f"There's no column `{plain}` in the tables of this query." if not t else f"`{t}` has no column `{plain}`.",
                       f"`{listed[0]}` has {_list(listed[1]) if len(listed[1]) < 13 else ', '.join(f'`{x}`' for x in listed[1][:12]) + ', and more'}." if listed else "")
 
@@ -580,6 +590,7 @@ class Case:
 
     def table(self, t: str) -> Advice:
         name = t.rpartition(".")[2].lower()
+        self.at = self.at or self.find(t)           # DELETE and DROP don't say where it stands
         if "." not in t:
             with_schema = [x for x in self.tables if x.endswith("." + name)]
             if with_schema:
@@ -592,6 +603,9 @@ class Case:
             k = next(k for k, x in enumerate(self.toks[:-2]) if x.text.strip('"').lower() == name and self.toks[k + 1].up == "AS" and self.toks[k + 2].text == "(")
             if self.toks[k].a < self.at[0] < self.toks[self.pair(k + 2)].a:
                 return self.itself(t)
+        offer = re.search(r'Did you mean "([^"]+)"', self.text)         # DuckDB knows the tables, also when the game doesn't
+        if offer and not self.tables and name not in self.blocks() and difflib.get_close_matches(name, [offer[1].rpartition(".")[2].lower()], 1, 0.7):
+            return Advice(f"There's no table `{t}`.", f"Do you mean `{offer[1]}`?")
         if name in self.blocks():
             return Advice(f"`{t}` is a `WITH` block, but it's not ready here yet.", "A block can only use the blocks that stand before it. And a `;` ends the query with all its blocks.")
         return Advice(f"There's no table `{t}`.", f"Your tables are {_list(list(self.tables)[:12])}." if self.tables else "The database has no tables yet." if self._tables else "")
@@ -638,6 +652,9 @@ class Case:
                           "A condition for single rows belongs in `WHERE`, before `GROUP BY`." if group else "A condition for single rows belongs in `WHERE`: write that word instead of `HAVING`.")
         if not group:
             scope = self.scope(at)
+            having = next((self.toks[i] for i in scope if self.toks[i].up == "HAVING"), None)
+            if having and not any(self.toks[i].text.lower() in SUMS for i in scope):
+                return Advice("`HAVING` is for piles, and there's no `GROUP BY` here.", "A condition for single rows belongs in `WHERE`: write that word instead of `HAVING`.", (having.a, having.b))
             made = next((self.sql[self.toks[i].a:self.toks[self.on(i)].b] for i in scope if self.toks[i].text.lower() in SUMS and i + 1 < len(self.toks) and self.toks[i + 1].text == "("), "count(*)")
             return Advice(f"`{' '.join(made.split())}` makes one row out of all the rows. But `{c}` can be different in each of them, so it doesn't fit.", f"Do you want one row for every `{c}`? Then add `GROUP BY {c}`.")
         return Advice(f"`GROUP BY {group}` makes one row out of every pile. `{c}` isn't in the `GROUP BY`, and a pile can have many of them, so the database doesn't know which one to show.",
@@ -660,6 +677,12 @@ class Case:
         if not name:
             name, at = self.used(clause)
         if clause == "WHERE":
+            scope = self.scope((at or self.at or (0, 0))[0])
+            words = [self.toks[k].up for k in scope]
+            if scope and scope[0] and "SELECT" in words and "FROM" not in words:         # … WHERE salary < (SELECT max(salary) employees)
+                table = next((self.toks[k] for k in scope if self.toks[k].text.lower() in self.tables), None)
+                return Advice("The query in these brackets has no `FROM`, so the database doesn't know where it should look.", f"Write `FROM {table.text}`." if table else "Write `FROM` and the table before the `)`.",
+                              (table.a, table.b) if table else (self.toks[scope[0]].a, self.toks[scope[-1]].b))
             return Advice((f"`{name}` is made from many rows. But " if name else "") + "`WHERE` looks at single rows, before `GROUP BY` puts them on piles. So there's nothing to count or add up yet.",
                           "Move this condition to `HAVING`, after the `GROUP BY`" + (f", and write the whole thing there: `{self.new_name(name.strip(chr(34)), (at or self.at)[0])}`." if name else "."), at)
         if clause.startswith("GROUP"):
@@ -799,9 +822,63 @@ class Case:
                 return Advice(f"`{name}()` needs numbers, but this column is a text.", "Is it the right column? If there are really numbers in it, turn them into numbers first: `x::numeric`.", at)
             if kinds and kinds[-1] == "a text" and name in ("date_trunc", "to_char", "extract", "date_part"):
                 return Advice(f"`{name}()` needs a date, but this column is a text.", "Is it the right column? If there are really dates in it, turn them into dates first: `x::timestamp`.", at)
+            if not kinds:
+                return Advice(f"`{name}()` needs something in its brackets.", "Most of the time, it's a column.", at)
             return Advice(f"`{name}()` exists, but not for these values" + (f": you gave it {' and '.join(kinds)}." if kinds else "."), "Look at the order of the values in the brackets, and at their types.", at)
         near = difflib.get_close_matches(name, REAL, 1, 0.7)
         return Advice(f"There's no function `{name}()`.", f"Do you mean `{near[0]}()`?" if near else "", at)
+
+    def nothing_to_count(self) -> Advice:
+        return Advice("`count()` needs something in its brackets.", "Write `count(*)` to count the rows.")
+
+    def schema(self, s: str) -> Advice | None:
+        """coalesce(b.ended_at 'infinity'): PostgreSQL reads b.ended_at as a type, like in date '2027-03-01'."""
+        i = self.on(self.index(self.at[0])) if self.at else len(self.toks)
+        if i + 1 < len(self.toks) and self.toks[i + 1].text[0] == "'":
+            name, value = self.sql[self.at[0]:self.toks[i].b], self.toks[i + 1]
+            return Advice(f"Between `{name}` and `{value.text}`, something is missing.", "Is it a comma, or a sign like `=`?", (self.at[0], value.b))
+        if self.toks and self.toks[0].up == "CREATE":
+            return Advice(f"The schema `{s}` isn't there yet, so nothing can be made in it.", f"Make it first: `CREATE SCHEMA IF NOT EXISTS {s};`.", self.find(s))
+        return Advice(f"There's no schema `{s}` in this database.", "Is it the right database? If DuckDB doesn't find a file, it makes a new, empty one with that name.")
+
+    # ------------------------------------------------------------ CREATE, INSERT and UPDATE
+    def find(self, name: str, n: int = 0) -> tuple[int, int] | None:
+        """The place of a name in the query, if the message has none."""
+        found = [(t.a, t.b) for t in self.toks if t.text.strip('"').lower() == name.rpartition(".")[2].lower()]
+        return found[n] if n < len(found) else None
+
+    def there_already(self, name: str, kind: str = "table") -> Advice:
+        kind = next((t.text.lower() for t in self.toks if t.up in ("TABLE", "VIEW", "SCHEMA", "INDEX")), "table") if kind.lower() == "relation" else kind.lower()
+        new = f"`CREATE OR REPLACE VIEW {name} AS …` changes it." if kind == "view" else f"To make it in another way, delete it first, with all its rows: `DROP TABLE {name};`." if kind == "table" else ""
+        return Advice(f"There's already a {kind} with the name `{name}`.", f"Did you run this before? Then it worked the first time, and you can go on. {new}".rstrip(), self.find(name))
+
+    def column_already(self, name: str, t: str = "") -> Advice:
+        if self.toks[0].up == "CREATE" and self.find(name, 1):
+            return self.named_twice(name)
+        return Advice(f"{f'`{t}`' if t else 'The table'} already has a column `{name}`.", "Did you run this before? Then it worked the first time, and you can go on.", self.find(name))
+
+    def not_in_table(self, c: str, t: str = "") -> Advice:
+        columns = self.tables.get(t.lower()) or self.offers
+        near = difflib.get_close_matches(c.lower(), columns, 1, 0.7)
+        return Advice(f"{f'`{t}`' if t else 'The table'} has no column `{c}`.", f"Do you mean `{near[0]}`?" if near else f"Its columns are {_list(columns[:12])}." if columns else "Is there a typing mistake?", self.find(c))
+
+    def counts(self, more: str = "", columns: str = "", values: str = "") -> Advice:
+        says = f"there {'is' if columns == '1' else 'are'} {columns} column{'s' * (columns != '1')}, and {values} value{'s' * (values != '1')}" if columns else \
+            "there are more values than columns" if more == "expressions" else "there are more columns than values"
+        return Advice(f"Every column needs exactly one value, but here, {says}.", "Write down which columns you fill, then it's easy to compare: `INSERT INTO … (a, b) VALUES (1, 2)`.")
+
+    def named_twice(self, c: str) -> Advice:
+        return Advice(f"The column `{c}` stands twice in this list.", "Delete one of them, or give it another name.", self.find(c, 1))
+
+    def too_early(self, c: str) -> Advice:
+        """SELECT cast(stak AS int) AS stak: the only `stak` that DuckDB knows is the new name behind AS."""
+        ts = self.toks
+        at = next(((t.a, t.b) for i, t in enumerate(ts) if t.text.strip('"').lower() == c.lower() and not (i and ts[i - 1].up == "AS")), None)
+        behind = self.new_name(c, at[0]) if at else ""
+        if any(t.text.strip('"').lower() == c.lower() for t in tokens(behind)):
+            near = difflib.get_close_matches(c.lower(), [x for columns in self.tables.values() for x in columns], 1, 0.7)
+            return Advice(f"Your tables have no column `{c}`. The only `{c}` is the new name that you write after `AS`, and that doesn't exist yet.", f"Do you mean `{near[0]}`?" if near else "Look for a typing mistake in the first one.", at)
+        return Advice(f"`{c}` is a new name from the same `SELECT`, but it comes later in the list.", "Move it before this column" + (f", or write the whole thing again: `{behind}`." if behind else "."), at)
 
     def zero(self) -> Advice:
         found = [i for i, t in enumerate(self.toks) if t.text in ("/", "%")]
@@ -820,6 +897,15 @@ class Case:
 RULES = [(re.compile(rule, re.I), call) for rule, call in (
     (r"unterminated (?:quoted string|string literal|quoted identifier)", "open_text"),
     (r"syntax error (?:at or near|at end)", "syntax"),
+    (r"column (?:with name )?\"(?P<name>[^\"]+)\"(?: of relation \"(?P<t>[^\"]+)\")? already exists", "column_already"),
+    (r"(?P<kind>relation|table|view|schema)(?: with name)? \"?(?P<name>[^\"]+?)\"? already exists", "there_already"),
+    (r"column \"(?P<c>[^\"]+)\" of relation \"(?P<t>[^\"]+)\" does not exist", "not_in_table"),
+    (r"table \"(?P<t>[^\"]+)\" does not have a column with name \"(?P<c>[^\"]+)\"", "not_in_table"),
+    (r"Referenced update column (?P<c>\S+) not found in table", "not_in_table"),
+    (r"INSERT has more (?P<more>expressions|target columns) than", "counts"),
+    (r"(?:has|expected) (?P<columns>\d+) columns but (?P<values>\d+) values were supplied", "counts"),
+    (r"column \"(?P<c>[^\"]+)\" specified more than once|Duplicate column name \"(?P<c2>[^\"]+)\"", "named_twice"),
+    (r"Column \"(?P<c>[^\"]+)\" referenced that exists in the SELECT clause", "too_early"),
     (r"argument of (?:WHERE|AND|OR|NOT|HAVING|JOIN/ON|CASE/WHEN) must be type boolean, not type (?P<kind>.+)", "not_a_question"),
     (r"Could not convert string .+ to BOOL", "not_a_question"),
     (r"(?:Table|Values list) \"(?P<t>[^\"]+)\" does not have a column named \"(?P<c>[^\"]+)\"", "column"),
@@ -827,13 +913,13 @@ RULES = [(re.compile(rule, re.I), call) for rule, call in (
     (r"column (?P<t>\w+)\.\"?(?P<c>[^\"\s]+)\"? does not exist", "column"),
     (r"(?:Ambiguous reference to column name|column reference) \"(?P<c>[^\"]+)\"", "ambiguous"),
     (r"(?:Referenced table|missing FROM-clause entry for table|invalid reference to FROM-clause entry for table) \"(?P<t>[^\"]+)\"", "no_source"),
-    (r"relation \"(?P<t>[^\"]+)\" does not exist", "table"),
+    (r"(?:relation|table|view) \"(?P<t>[^\"]+)\" does not exist(?! because)", "table"),
     (r"Circular reference to CTE \"(?P<t>[^\"]+)\"", "itself"),
     (r"SELECT clause without selection list", "nothing_selected"),
     (r"Chained comparisons are not supported", "chained"),
     (r"\* expression without FROM clause|SELECT \* with no tables specified", "no_from"),
     (r"(?:Type with name |type \")(?P<name>[\w.]+)\"? does not exist", "no_type"),
-    (r"Table with name \"?(?P<t>[\w.]+)\"? does not exist", "table"),
+    (r"(?:Table|View) with name \"?(?P<t>[\w.]+)\"? does not exist", "table"),
     (r"column \"(?P<c>[^\"]+)\" must appear in the GROUP BY clause", "not_grouped"),
     (r"(?P<clause>WHERE|GROUP BY|ON) clause cannot contain aggregates", "sum_in"),
     (r"aggregate functions are not allowed in (?P<clause>WHERE|GROUP BY|JOIN conditions|FILTER)", "sum_in"),
@@ -861,6 +947,8 @@ RULES = [(re.compile(rule, re.I), call) for rule, call in (
     (r"No function matches the given name and argument types '(?P<f>\w+)\((?P<given>.*?)\)'", "function"),
     (r"for the function call \"(?P<f>\w+)\((?P<given>.*?)\)\"", "function"),
     (r"division by zero", "zero"),
+    (r"count\(\*\) must be used to call a parameterless aggregate", "nothing_to_count"),
+    (r"schema(?: with name)? \"?(?P<s>[^\"\s]+)\"? does not exist", "schema"),
     (r"cannot execute (?P<what>[A-Z ]+?) in a read-only transaction", "only_reads"),
 )]
 
@@ -935,6 +1023,15 @@ def explain(sql: str, error, tables: Callable[[], dict[str, list[str]]] | None =
 
 
 def _explain(sql: str, error, tables: Callable[[], dict[str, list[str]]] | None) -> dict | None:
+    found = advise(sql, error, tables)
+    if found is None:
+        return None
+    said, at = found
+    return {"what": said.what if said else "", "fix": said.fix if said else "", "lines": _lines(sql, *at) if at else []}
+
+
+def advise(sql: str, error, tables: Callable[[], dict[str, list[str]]] | None = None) -> tuple[Advice | None, tuple[int, int] | None] | None:
+    """What's wrong, and the place in the query. pasted.py uses the place on its own: there, the query can be a part of a script."""
     diag = getattr(error, "diag", None)
     if diag is not None and diag.message_primary:
         text = diag.message_primary
@@ -949,11 +1046,12 @@ def _explain(sql: str, error, tables: Callable[[], dict[str, list[str]]] | None)
     if not case.toks:
         return None
     said = None
+    quote = next((t for t in case.toks if t.text == "`"), None)
+    if quote and re.search("syntax error|operator does not exist", text):       # for PostgreSQL, ` is a sign like +, so it complains much later
+        case.place, text = (quote.a, quote.a), "syntax error at or near"
     for rule, call in RULES:
         if m := rule.search(text):
             said = getattr(case, call)(**{k.rstrip("2"): v for k, v in m.groupdict().items() if v is not None})
             break
     at = said.at if said and said.at else case.at
-    if not said and not at:
-        return None
-    return {"what": said.what if said else "", "fix": said.fix if said else "", "lines": _lines(sql, *at) if at else []}
+    return (said, at) if said or at else None

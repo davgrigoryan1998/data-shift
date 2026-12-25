@@ -17,6 +17,27 @@ class NotReady(Exception):
     """An in-game question needs the player's own files or data, and they aren't there yet."""
 
 
+class Reason(str):
+    """The reason for an error as a sentence, together with its explanation from pyerrors.py.
+
+    It behaves like every other text. A check can write something before or after it, and the page shows that around the explanation."""
+
+    why: dict | None = None
+    before = after = ""
+
+    @classmethod
+    def of(cls, text: str, why: dict | None, before: str = "", after: str = "") -> Reason:
+        out = cls(before + text + after)
+        out.text, out.why, out.before, out.after = text, why, before, after
+        return out
+
+    def __radd__(self, other: str) -> Reason:
+        return Reason.of(self.text, self.why, other + self.before, self.after)
+
+    def __add__(self, other: str) -> Reason:
+        return Reason.of(self.text, self.why, self.before, self.after + other)
+
+
 class Report:
     """A list of pass/fail lines shown in the game after you press Verify."""
 
@@ -26,6 +47,10 @@ class Report:
 
     def check(self, label: str, ok: bool, detail: str = "") -> bool:
         self.items.append({"label": label, "ok": bool(ok), "detail": detail})
+        if isinstance(detail, Reason):
+            self.items[-1]["detail"] = str(detail)
+            if detail.why and not ok:
+                self.items[-1]["why"] = {**detail.why, "before": detail.before.strip(), "after": detail.after.strip().removeprefix(".").strip()}
         return bool(ok)
 
     def fail(self, label: str, detail: str = "", why: dict | None = None) -> bool:

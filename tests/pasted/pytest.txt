@@ -1,0 +1,62 @@
+### tests/test_clean.py
+import sys; sys.path.insert(0, "etl")
+from helpers import clean
+
+
+def test_stake():
+    row = {"player": "anna", "stake": "12.50"}
+    assert clean(row)["stake"] == 12.0
+
+
+def test_names():
+    row = {"Player": "anna", "stake": "12.50"}
+    assert clean(row)["player"] == "anna"
+### etl/helpers.py
+def clean(row):
+    return {
+        "player": row["player"].strip(),
+        "stake": float(row["stake"]),
+    }
+### message
+============================= test session starts =============================
+platform win32 -- Python 3.13.14, pytest-9.2.0, pluggy-1.7.0
+rootdir: <ROOT>
+plugins: anyio-4.16.0, Faker-40.63.0
+collected 2 items
+
+tests\test_clean.py FF                                                   [100%]
+
+================================== FAILURES ===================================
+_________________________________ test_stake __________________________________
+
+    def test_stake():
+        row = {"player": "anna", "stake": "12.50"}
+>       assert clean(row)["stake"] == 12.0
+E       assert 12.5 == 12.0
+
+tests\test_clean.py:7: AssertionError
+_________________________________ test_names __________________________________
+
+    def test_names():
+        row = {"Player": "anna", "stake": "12.50"}
+>       assert clean(row)["player"] == "anna"
+               ^^^^^^^^^^
+
+tests\test_clean.py:12: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+row = {'Player': 'anna', 'stake': '12.50'}
+
+    def clean(row):
+        return {
+>           "player": row["player"].strip(),
+                      ^^^^^^^^^^^^^
+            "stake": float(row["stake"]),
+        }
+E       KeyError: 'player'
+
+etl\helpers.py:3: KeyError
+=========================== short test summary info ===========================
+FAILED tests/test_clean.py::test_stake - assert 12.5 == 12.0
+FAILED tests/test_clean.py::test_names - KeyError: 'player'
+============================== 2 failed in 0.26s ==============================

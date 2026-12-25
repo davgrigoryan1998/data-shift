@@ -1,0 +1,45 @@
+### pipeline/revenue.py
+def share(part, whole)
+    return part / whole
+### tests/test_c.py
+from pipeline.revenue import share
+
+
+def test_share():
+    assert share(1, 2) == 0.5
+### message
+============================= test session starts =============================
+platform win32 -- Python 3.13.14, pytest-9.2.0, pluggy-1.7.0
+rootdir: <ROOT>
+plugins: anyio-4.16.0, Faker-40.63.0
+collected 0 items / 1 error
+
+=================================== ERRORS ====================================
+______________________ ERROR collecting tests/test_c.py _______________________
+..\..\pytest\_pytest\python.py:528: in importtestmodule
+    mod = import_path(
+..\..\pytest\_pytest\pathlib.py:640: in import_path
+    importlib.import_module(module_name)
+C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.13_3.13.3824.0_x64__qbz5n2kfra8p0\Lib\importlib\__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<frozen importlib._bootstrap>:1395: in _gcd_import
+    ???
+<frozen importlib._bootstrap>:1360: in _find_and_load
+    ???
+<frozen importlib._bootstrap>:1331: in _find_and_load_unlocked
+    ???
+<frozen importlib._bootstrap>:935: in _load_unlocked
+    ???
+..\..\pytest\_pytest\assertion\rewrite.py:185: in exec_module
+    exec(co, module.__dict__)
+tests\test_c.py:1: in <module>
+    from pipeline.revenue import share
+E     File "<ROOT>\pipeline\revenue.py", line 1
+E       def share(part, whole)
+E                             ^
+E   SyntaxError: expected ':'
+=========================== short test summary info ===========================
+ERROR tests/test_c.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+============================== 1 error in 0.27s ===============================

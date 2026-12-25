@@ -1,0 +1,48 @@
+### pipeline/revenue.py
+def newest(orders):
+    last = {}
+    for order in orders:
+        last[order["id"]] = order
+    return list(last.values())
+
+
+def revenue(orders, rates):
+    days = {}
+    for order in newest(orders):
+        if order["status"] != "paid":
+            continue
+        euros = order["price"] / rates[order["currency"]]
+        days[order["day"]] = days.get(order["day"], 0) + euros
+    return sorted(days.items())
+
+
+def share(part, whole):
+    return part / whole
+### tests/test_b.py
+from pipelin.revenue import share
+
+
+def test_share():
+    assert share(1, 2) == 0.5
+### message
+============================= test session starts =============================
+platform win32 -- Python 3.13.14, pytest-9.2.0, pluggy-1.7.0
+rootdir: <ROOT>
+plugins: anyio-4.16.0, Faker-40.63.0
+collected 0 items / 1 error
+
+=================================== ERRORS ====================================
+______________________ ERROR collecting tests/test_b.py _______________________
+ImportError while importing test module '<ROOT>\tests\test_b.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.13_3.13.3824.0_x64__qbz5n2kfra8p0\Lib\importlib\__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_b.py:1: in <module>
+    from pipelin.revenue import share
+E   ModuleNotFoundError: No module named 'pipelin'
+=========================== short test summary info ===========================
+ERROR tests/test_b.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+============================== 1 error in 0.24s ===============================

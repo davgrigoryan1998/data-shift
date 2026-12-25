@@ -403,7 +403,7 @@ LEVEL = {
 
                 `tmp_path` is a present from pytest: an empty folder that belongs only to this test. So two tests can never disturb each other.
 
-                Run `python -m pytest`. *You should see* `1 passed`. If it's red, read the lines with `E`: the text after `returncode` is the error message of your own pipeline.
+                Run `python -m pytest`. *You should see* `1 passed`. If it's red, read the lines with `E`: the text after `returncode` is the error message of your own pipeline. You can also [paste all of it here](#error).
 
                 ## Step 4. Only the newest version counts
 

@@ -1,0 +1,29 @@
+### message
+SELECT p.username,
+       sum(b.stak) AS total
+FROM players p
+JOIN bets b ON b.player_id = p.player_id
+GROUP BY p.username;
+SELECT * FORM players;
+SELECT country, username, count(*) FROM players GROUP BY country;
+psql (16.16 (Debian 16.16-1.pgdg13+1))
+Type "help" for help.
+
+test=# SELECT p.username,
+test-#        sum(b.stak) AS total
+test-# FROM players p
+test-# JOIN bets b ON b.player_id = p.player_id
+test-# GROUP BY p.username;
+ERROR:  column b.stak does not exist
+LINE 2:        sum(b.stak) AS total
+                   ^
+HINT:  Perhaps you meant to reference the column "b.stake".
+test=# SELECT * FORM players;
+ERROR:  syntax error at or near "FORM"
+LINE 1: SELECT * FORM players;
+                 ^
+test=# SELECT country, username, count(*) FROM players GROUP BY country;
+ERROR:  column "players.username" must appear in the GROUP BY clause or be used in an aggregate function
+LINE 1: SELECT country, username, count(*) FROM players GROUP BY cou...
+                        ^
+test=# \q

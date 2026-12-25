@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import game, jobs, live, plan, rounds, shortcut
+from . import game, jobs, live, pasted, plan, rounds, shortcut
 from .paths import WEB
 
 app = FastAPI(title="Data Shift", docs_url=None, redoc_url=None)
@@ -54,6 +54,11 @@ class InterviewIn(BaseModel):
 
 class CodeIn(BaseModel):
     code: str
+
+
+class ErrorIn(BaseModel):
+    text: str
+    code: str = ""          # the query or the script, if the message alone isn't enough
 
 
 class AskIn(BaseModel):
@@ -194,6 +199,11 @@ def watch_file(mid: str):
 def doctor():
     from .checks.doctor import diagnose
     return diagnose()
+
+
+@app.post("/api/explain")
+def explain(body: ErrorIn):
+    return pasted.explain(body.text, body.code)
 
 
 @app.get("/api/company")

@@ -1,0 +1,66 @@
+### dbt/models/staging/_models.yml
+version: 2
+
+models:
+  -name: stg_bets
+    columns:
+      -name: bet_id
+        data_tests:
+          - unique
+          - not_null
+      -name: status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['won', 'lost', 'open', 'cancelled']
+      -name: player_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_players')
+                field: player_id
+
+  -name: stg_players
+    config:
+      contract:
+        enforced: true
+      meta:
+        owner: "Data team (you). Source: Sam, app team"
+    columns:
+      -name: player_id
+        data_type: bigint
+        data_tests: [unique]
+      -name: username
+        data_type: varchar
+      -name: country
+        data_type: varchar
+        description: "Full English name of one of our 8 markets. Codes are mapped in staging. The app team warns us two weeks before any change."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Malta', 'Estonia', 'Finland', 'Ireland', 'Germany', 'Sweden', 'Spain', 'Brazil']
+      -name: signup_channel
+        data_type: varchar
+      -name: registered_at
+        data_type: timestamp with time zone
+### message
+[0m06:05:06  Running with dbt=1.12.8
+[0m06:05:07  Registered adapter: duckdb=1.12.0
+[0m06:05:07  Unable to do partial parsing because saved manifest not found. Starting full parse.
+[0m06:05:07  [[31mERROR[0m]: Encountered an error:
+Parsing Error
+  Error reading playline: staging\_models.yml - Runtime Error
+    Syntax error near line 5
+    ------------------------------
+    2  | 
+    3  | models:
+    4  |   -name: stg_bets
+    5  |     columns:
+    6  |       -name: bet_id
+    7  |         data_tests:
+    8  |           - unique
+    
+    Raw Error:
+    ------------------------------
+    mapping values are not allowed in this context
+      in "<unicode string>", line 5, column 12

@@ -197,6 +197,20 @@ class ScreenTest(LiveCase):
         self.assertEqual(self.record("ab-spent")["in_time"], True)
         self.assertEqual(live.overview()["screens"][0]["right"], 2)
 
+    def test_nobody_explains_an_error(self):
+        """In the practice, the game says what's wrong in plain words. In a real interview, there's only the message."""
+        with mock.patch.object(live, "_pick", lambda s, c: ["ab-spent", "ab-revenue", "ab-names"]):
+            live.screen_start("applebox")
+        call = PROBLEM["ab-revenue"]["call"]
+        for pid, wrong, said in (("ab-spent", "SELECT customer_id FORM orders", "syntax error"), ("ab-spent", "SELECT customer FROM orders", "customer"),
+                                 ("ab-revenue", f"def {call}(items)\n    pass", "SyntaxError"), ("ab-revenue", f"def {call}(items):\n    return items + 5", "TypeError")):
+            with self.subTest(wrong):
+                for out in (live.run(pid, wrong), live.screen_submit(pid, wrong)):
+                    self.assertIn(said, json.dumps(out))
+                    self.assertNotIn('"why"', json.dumps(out))
+        end = live.screen_finish({"ab-spent": "SELECT customer FROM orders"})            # after it, the game may explain again
+        self.assertIn("why", end["results"][0]["report"]["checks"][0])
+
     def test_one_coffee_a_day_and_an_offer(self):
         coffee = game.load()["coffee"]
         for company, got in (("applebox", 1), ("hummi", 0)):

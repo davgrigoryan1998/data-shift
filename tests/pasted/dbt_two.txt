@@ -1,0 +1,76 @@
+### dbt/models/staging/stg_bets.sql
+select
+    bet_id,
+    player_id,
+    game_id,
+    cast(stak as decimal(10, 2))  as stak,
+    cast(payout as decimal(10, 2)) as payout,
+    lower(status)                  as status,
+    placed_at,
+    settled_at,
+    updated_at
+from {{ source('raw', 'bets') }}
+### dbt/models/staging/stg_games.sql
+select
+    game_id,
+    name,
+    category,
+    cast(min_stake as decimal(10, 2)) as min_stake
+from {{ source('raw', 'games') }}
+;
+### dbt/models/staging/stg_players.sql
+select
+    p.player_id,
+    p.usernme,
+    coalesce(c.country, p.country) as country,
+    p.signup_channel,
+    p.registered_at
+from {{ source('raw', 'players') }} p
+left join {{ ref('country_codes') }} c on c.code = p.country
+### message
+[0m06:05:01  Running with dbt=1.12.8
+[0m06:05:01  Registered adapter: duckdb=1.12.0
+[0m06:05:01  Unable to do partial parsing because saved manifest not found. Starting full parse.
+[0m06:05:03  Found 6 models, 12 data tests, 1 seed, 3 sources, 530 macros
+[0m06:05:03  
+[0m06:05:03  Concurrency: 4 threads (target='dev')
+[0m06:05:03  
+[0m06:05:04  1 of 19 START sql view model main.stg_bets ..................................... [RUN]
+[0m06:05:04  2 of 19 START sql view model main.stg_games .................................... [RUN]
+[0m06:05:04  3 of 19 START seed file main.country_codes ..................................... [RUN]
+[0m06:05:04  1 of 19 ERROR creating sql view model main.stg_bets ............................ [[31mERROR[0m in 0.14s]
+[0m06:05:04  2 of 19 ERROR creating sql view model main.stg_games ........................... [[31mERROR[0m in 0.14s]
+[0m06:05:04  3 of 19 OK loaded seed file main.country_codes ................................. [[32mINSERT 8[0m in 0.14s]
+[0m06:05:04  9 of 19 ERROR creating sql view model main.stg_players ......................... [[31mERROR[0m in 0.04s]
+[0m06:05:04  
+[0m06:05:04  Finished running 1 seed, 3 table models, 12 data tests, 3 view models in 0 hours 0 minutes and 0.42 seconds (0.42s).
+[0m06:05:04  
+[0m06:05:04  [31mCompleted with 3 errors, 0 partial successes, and 0 warnings:[0m
+[0m06:05:04  
+[0m06:05:04  [[31mERROR[0m]: in model stg_bets (models\staging\stg_bets.sql)
+[0m06:05:04    Runtime Error in model stg_bets (models\staging\stg_bets.sql)
+  Binder Error: Column "stak" referenced that exists in the SELECT clause - but this column cannot be referenced before it is defined
+[0m06:05:04  
+[0m06:05:04    compiled code at target\compiled\playline\models\staging\stg_bets.sql
+[0m06:05:04  
+[0m06:05:04  [[31mERROR[0m]: in model stg_games (models\staging\stg_games.sql)
+[0m06:05:04    Runtime Error in model stg_games (models\staging\stg_games.sql)
+  Parser Error: syntax error at or near ";"
+  
+  LINE 11: ;
+           ^
+[0m06:05:04  
+[0m06:05:04    compiled code at target\compiled\playline\models\staging\stg_games.sql
+[0m06:05:04  
+[0m06:05:04  [[31mERROR[0m]: in model stg_players (models\staging\stg_players.sql)
+[0m06:05:04    Runtime Error in model stg_players (models\staging\stg_players.sql)
+  Binder Error: Table "p" does not have a column named "usernme"
+  
+  Candidate bindings: : "username"
+  
+  LINE 5:     p.usernme,
+              ^^^^^^^^^
+[0m06:05:04  
+[0m06:05:04    compiled code at target\compiled\playline\models\staging\stg_players.sql
+[0m06:05:04  
+[0m06:05:04  Done. PASS=1 WARN=0 ERROR=3 SKIP=15 NO-OP=0 REUSED=0 TOTAL=19

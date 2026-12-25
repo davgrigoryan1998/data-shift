@@ -112,7 +112,14 @@ QUERIES = [
     ("WITH a AS (SELECT 1 AS x) b AS (SELECT 2 AS y) SELECT * FROM a, b", "b", "a comma is missing", "always a comma"),
     ("WITH a AS SELECT 1) SELECT * FROM a", "a AS SELECT", "no `(`", "`a AS (SELECT …)`"),
     ("SELECT FROM bets", "SELECT FROM", "the columns are missing", "`*`"),
+    ("SELECT * FROM bets ORDER BY DESC", "ORDER BY DESC", "the column is missing", "before `DESC`"),
+    ("SELECT * FROM bets WHERE stake < (SELECT max(stake) bets)", "bets", "has no `FROM`", "Write `FROM bets`"),
+    ("SELECT * FROM bets WHERE stake < (SELECT max(stake))", "SELECT max(stake)", "has no `FROM`", "the table"),
     # functions, types and values
+    ("SELECT sum() FROM bets", "sum()", "needs something in its brackets", "a column"),
+    ("SELECT * FROM raw.bets", "raw.bets", "no table `raw.bets`", "`bets`"),
+    ("SELECT cast(stak AS INT) AS stak FROM bets", "stak", "no column `stak`", "`stake`?"),
+    ("SELECT stke + 1 AS total, 5 AS stke FROM bets", "stke", "a new name from the same `SELECT`", "Move it before this column"),
     ("SELECT rond(stake, 2) FROM bets", "rond(stake, 2)", "no function `rond()`", "`round()`?"),
     ("SELECT getdate()", "getdate()", "from another database", "`now()`"),
     ("SELECT sum(status) FROM bets", "sum(status)", "needs numbers", "`x::numeric`"),
@@ -178,7 +185,19 @@ MESSAGES = [
     ("SELECT * FROM players p JOIN bets b", "syntax error at end of input", "", "JOIN bets b", "no `ON`", "`JOIN bets b ON … = …`"),
     ("SELECT * FROM players WHERE country = 'Malta", "unterminated quoted string at or near \"'Malta\"", "'Malta", "'Malta", "no quote at its end", "second `'`"),
     ("SELECT * FROM order", 'syntax error at or near "order"', "order", "order", "a word of SQL itself", "`\"order\"`"),
-    ("SELECT `username` FROM players", 'syntax error at or near "`"', "`", "`username`", "from MySQL", "without them"),
+    # for PostgreSQL, ` is a sign like +, so it gets lost later, or finds an operator that doesn't exist
+    ("SELECT `username` FROM players", 'syntax error at or near "FROM"', "FROM", "`username`", "from MySQL", "without them"),
+    ("SELECT * FROM `players`", 'syntax error at or near "`"', "`", "`players`", "from MySQL", "without them"),
+    ("SELECT `stake` + 1 FROM bets", "operator does not exist: ` numeric", "`stake", "`stake`", "from MySQL", "without them"),
+    ("SELECT count() FROM bets", "count(*) must be used to call a parameterless aggregate function", "count", "count()", "needs something", "`count(*)`"),
+    ("SELECT coalesce(b.status 'open') FROM bets b", 'schema "b" does not exist', "b.status", "b.status 'open'", "something is missing", "a comma"),
+    ("SELECT rank() OVER PARTITION BY status ORDER BY stake) FROM bets", 'syntax error at or near "status"', "status", "OVER PARTITION BY status", "there must be brackets", "`OVER (PARTITION BY"),
+    ("SELECT * FROM players p, JOIN bets b ON true", 'syntax error at or near "bets"', "bets", ",", "too many before `JOIN`", "Delete it"),
+    ("SELECT * FROM players p, LEFT JOIN bets b ON true", 'syntax error at or near "JOIN"', "JOIN", ",", "too many before `LEFT`", "Delete it"),
+    ("SELECT p.username players p WHERE p.player_id > 5", 'syntax error at or near "p"', "p WHERE", "players", "no `FROM`", "`FROM players`"),
+    ("SELECT * FROM bets BY status", 'syntax error at or near "status"', "status", "BY", "a word is missing", "`GROUP BY`"),
+    ("SELECT * FROM bets WHERE stake IN (5, 10", "syntax error at end of input", "", "(", "nothing closes it", "at the end"),
+    ("SELECT bet_id FROM bets HAVING stake > 5", 'column "bets.bet_id" must appear in the GROUP BY clause or be used in an aggregate function', "bet_id", "HAVING", "no `GROUP BY` here", "instead of `HAVING`"),
     ("SELECT [username] FROM players", 'syntax error at or near "["', "[", "[username]", "from SQL Server", "without them"),
     ("SELECT TOP 5 username FROM players", 'syntax error at or near "5"', "5", "TOP 5", "from SQL Server", "`LIMIT 5`"),
     ("SELECT * FROM bets WHERE stake BETWEEN 5", "syntax error at end of input", "", "BETWEEN 5", "two values", "`BETWEEN 5 AND …`"),
@@ -189,6 +208,28 @@ MESSAGES = [
     ("CREATE TABLE x AS SELECT 1", "cannot execute CREATE TABLE AS in a read-only transaction", None, "CREATE", "only reads", "DBeaver"),
     ("SELECT stake / (stake - stake) FROM bets", "division by zero", None, "stake / (stake - stake)", "divided by 0", "`nullif(x, 0)`"),
 ]
+
+# Statements that change something. The game never runs them, but the player does: in DBeaver, or in a script of their own.
+# The statement, PostgreSQL's message, the text at its position, and then the same as above. DuckDB says it in other words.
+WRITES = [
+    ("CREATE TABLE bets (a INT)", 'relation "bets" already exists', None, "bets", "already a table with the name `bets`", "`DROP TABLE bets;`"),
+    ("CREATE VIEW big_bets AS SELECT 1 AS a", 'relation "big_bets" already exists', None, "big_bets", "already a view", "`CREATE OR REPLACE VIEW big_bets AS …`"),
+    ("CREATE TABLE raw.x (a INT)", 'schema "raw" does not exist', "raw", "raw", "The schema `raw` isn't there yet", "`CREATE SCHEMA IF NOT EXISTS raw;`"),
+    ("CREATE TABLE x (a INT, a INT)", 'column "a" specified more than once', None, "a", "`a` stands twice", "another name"),
+    ("CREATE TABLE x (a txt)", 'type "txt" does not exist', "txt", "txt", "no type `txt`", "`text`?"),
+    ("ALTER TABLE players ADD COLUMN country TEXT", 'column "country" of relation "players" already exists', None, "country", "already has a column `country`", "it worked the first time"),
+    ("INSERT INTO players (player_id, countr) VALUES (1, 'MT')", 'column "countr" of relation "players" does not exist', "countr", "countr", "`players` has no column `countr`", "`country`?"),
+    ("INSERT INTO players (player_id, player_id) VALUES (1, 2)", 'column "player_id" specified more than once', "player_id)", "player_id", "`player_id` stands twice", "Delete one of them"),
+    ("INSERT INTO players (player_id) VALUES (1, 2)", "INSERT has more expressions than target columns", "2)", None, "Every column needs exactly one value", "`INSERT INTO … (a, b) VALUES (1, 2)`"),
+    ("INSERT INTO players (player_id, username) VALUES (1)", "INSERT has more target columns than expressions", "username", None, "Every column needs exactly one value", "Write down which columns you fill"),
+    ("UPDATE players SET countr = 'MT'", 'column "countr" of relation "players" does not exist', "countr", "countr", "has no column `countr`", "`country`?"),
+    ("DELETE FROM player", 'relation "player" does not exist', "player", "player", "no table `player`", "`players`?"),
+    ("DROP TABLE playrs", 'table "playrs" does not exist', None, "playrs", "no table `playrs`", "`players`?"),
+    ("DROP VIEW big_bts", 'view "big_bts" does not exist', None, "big_bts", "`big_bts`", "`big_bets`?"),
+]
+
+
+HINT = 'Perhaps you meant to reference the column "b.stake".'
 
 
 class Postgres(Exception):
@@ -229,8 +270,21 @@ class SqlErrorsTest(unittest.TestCase):
             with self.subTest(sql):
                 self.says(sqlerrors._explain(sql, Postgres(message, position(sql, at)), lambda: TABLES), mark, what, fix, sql)
 
+    def test_what_both_say_about_a_change(self):
+        import duckdb
+        tables = {**TABLES, "big_bets": ["a"]}
+        for sql, message, at, mark, what, fix in WRITES:
+            with self.subTest(sql), duckdb.connect() as con:
+                self.says(sqlerrors._explain(sql, Postgres(message, position(sql, at)), lambda: tables), mark, what, fix, sql)
+                for table, columns in SAMPLE["tables"].items():
+                    con.execute(f"CREATE TABLE {table} ({', '.join(columns)})")
+                con.execute("CREATE VIEW big_bets AS SELECT 1 AS a")
+                with self.assertRaises(duckdb.Error) as said:
+                    con.execute(sql)
+                self.says(sqlerrors._explain(sql, str(said.exception), sqlerrors.tables_of(con)), mark, what, fix, sql)
+
     def test_every_sentence_is_whole(self):
-        texts = []
+        texts = [w[k] for sql, message, at, *_ in WRITES for w in [sqlerrors._explain(sql, Postgres(message, position(sql, at)), lambda: TABLES)] for k in ("what", "fix")]
         with livecode.database("sample") as con:
             for sql, *_ in QUERIES:
                 try:
@@ -332,6 +386,10 @@ class PlaceTest(unittest.TestCase):
         hint = 'Perhaps you meant to reference the column "players.username".'
         why = sqlerrors.explain(sql, Postgres('column "usernme" does not exist', 8, hint), broken)
         self.assertEqual(why["fix"], "Do you mean `username`?")
+        # the right name, but in another table: "Do you mean `p.stake`?" would be the mistake itself
+        sql = "SELECT p.stake FROM players p JOIN bets b ON b.player_id = p.player_id"
+        why = sqlerrors._explain(sql, Postgres("column p.stake does not exist", 8, HINT), lambda: TABLES)
+        self.assertEqual((why["what"], why["fix"]), ("`p` is the table `players`, and it has no column `stake`.", "`bets` has one, so write `b.stake`."))
         why = sqlerrors.explain("SELECT Country FROM players", Postgres('column "country" does not exist', 8), lambda: {"players": ["Country"]})
         self.assertEqual(why["fix"], 'Write it in double quotes: `"Country"`.')
         asked = mock.Mock(return_value=TABLES)
@@ -430,10 +488,33 @@ class RealPostgresTest(unittest.TestCase):
                 self.assertIn(what, why["what"])
                 self.assertIn(fix, why["fix"])
 
+    def test_the_messages_about_a_change(self):
+        import psycopg
+        for sql, message, at, mark, what, fix in WRITES:
+            with self.subTest(sql), psycopg.connect(**base.conn_params()) as conn:
+                conn.execute("CREATE VIEW big_bets AS SELECT 1 AS a")
+                with conn.transaction(force_rollback=True), self.assertRaises(psycopg.Error) as said:
+                    conn.execute(sql)
+                diag = said.exception.diag
+                self.assertEqual((diag.message_primary, diag.statement_position), (message, None if at is None else str(position(sql, at))))
+                why = sqlerrors._explain(sql, said.exception, sqlerrors.tables_of(conn))
+                self.assertIn(what, why["what"])
+                self.assertIn(fix, why["fix"])
+                conn.rollback()
+
+    def test_a_hint_with_another_table(self):
+        import psycopg
+        sql = "SELECT p.stake FROM players p JOIN bets b ON b.player_id = p.player_id"
+        with base.connect() as conn, self.assertRaises(psycopg.Error) as said:
+            conn.execute(sql)
+        self.assertEqual(said.exception.diag.message_hint, HINT)
+
     def test_the_queries_of_duckdb(self):
         """Postgres says it in other words, but the reason stays the same."""
         import psycopg
         for sql, mark, what, fix in QUERIES:
+            if sql == "SELECT FROM bets":       # PostgreSQL allows it: a table without columns
+                continue
             with self.subTest(sql), base.connect() as conn:
                 with self.assertRaises(psycopg.Error) as said:
                     conn.execute(sql).fetchall()

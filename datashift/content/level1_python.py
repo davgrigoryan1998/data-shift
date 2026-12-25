@@ -139,6 +139,10 @@ PYTHON_TASKS = [
             1. **The last line says what's wrong.** Python doesn't know the name `mony`. It even guesses what you meant.
             2. **The line with `File` says where:** in `bet.py`, in line 6. VS Code shows the line numbers on the left.
 
+            Now let the game read it, too. Mark the whole message in the terminal with the mouse, copy it with **Ctrl+C**, and [paste it here](#error). *You should see* the two lines that matter, the place in your file, and what's wrong in plain words.
+
+            This works with every error in this course, also with SQL and with the tools of the next levels. You find the same button on every task page: **Paste an error message**, or just **Error?** in a small window.
+
             Put the right name back, and run it until your sentence is there again. These four will visit you often:
 
             | the last line starts with | it usually means |

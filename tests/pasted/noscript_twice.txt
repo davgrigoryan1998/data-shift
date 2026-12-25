@@ -1,0 +1,9 @@
+### practice/bet.py
+player = "anna"
+stake = 10
+odds = 2.5
+money = stake * odds
+if money > 20:
+    print(f"{player} gets {mony:.2f} euros")
+### message
+C:\Users\anna\data-shift\.venv\Scripts\python.exe: can't open file '<ROOT\\>\\practice\\practice\\bet.py': [Errno 2] No such file or directory

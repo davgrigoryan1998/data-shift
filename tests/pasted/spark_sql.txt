@@ -1,0 +1,29 @@
+### cloud/jobs/sql.py
+from pyspark.sql import SparkSession
+
+spark = SparkSession.builder.appName("sql").getOrCreate()
+spark.createDataFrame([(1, 7, 20.0)], "bet_id INT, player_id INT, stake DOUBLE").createOrReplaceTempView("bets")
+spark.sql("""
+    SELECT player_id, sum(stak) AS staked
+    FROM bets
+    GROUP BY player_id
+""").show()
+### message
+WARNING: Using incubator modules: jdk.incubator.vector
+Using Spark's default log4j profile: org/apache/spark/log4j2-defaults.properties
+26/12/25 06:17:11 INFO SparkContext: Running Spark version 4.3.0
+26/12/25 06:17:11 INFO SparkContext: OS info Linux, 6.18.58.1-microsoft-standard-WSL2, amd64
+26/12/25 06:17:11 INFO SparkContext: Java version 21.0.13+9-LTS
+26/12/25 06:17:12 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+{"ts": "2026-12-25 06:17:17.554", "level": "ERROR", "logger": "SQLQueryContextLogger", "msg": "[UNRESOLVED_COLUMN.WITH_SUGGESTION] A column, variable, or function parameter with name `stak` cannot be resolved. Did you mean one of the following? [`stake`, `bet_id`, `player_id`]. SQLSTATE: 42703", "context": {"errorClass": "UNRESOLVED_COLUMN.WITH_SUGGESTION"}, "exception": {"class": "Py4JJavaError", …
+Traceback (most recent call last):
+  File "/cloud/jobs/sql.py", line 5, in <module>
+    spark.sql("""
+  File "/opt/spark/python/lib/pyspark.zip/pyspark/sql/session.py", line 1934, in sql
+  File "/opt/spark/python/lib/py4j-0.10.9.9-src.zip/py4j/java_gateway.py", line 1362, in __call__
+  File "/opt/spark/python/lib/pyspark.zip/pyspark/errors/exceptions/captured.py", line 262, in deco
+pyspark.errors.exceptions.captured.AnalysisException: [UNRESOLVED_COLUMN.WITH_SUGGESTION] A column, variable, or function parameter with name `stak` cannot be resolved. Did you mean one of the following? [`stake`, `bet_id`, `player_id`]. SQLSTATE: 42703; line 2 pos 26;
+'Aggregate [player_id#1], [player_id#1, 'sum('stak) AS staked#3]
++- SubqueryAlias bets
+   +- View (`bets`, [bet_id#0, player_id#1, stake#2])
+      +- LogicalRDD [bet_id#0, player_id#1, stake#2], false

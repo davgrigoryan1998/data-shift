@@ -1,0 +1,117 @@
+### dbt/models/staging/_models.yml
+version: 2
+
+models:
+  - name: stg_bets
+    columns:
+      - name: bet_id
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2]
+          - not_null
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['won', 'lost', 'open', 'cancelled']
+      - name: player_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_players')
+                field: player_id
+
+  - name: stg_players
+    config:
+      contract:
+        enforced: true
+      meta:
+        owner: "Data team (you). Source: Sam, app team"
+    columns:
+      - name: player_id
+        data_type: bigint
+        data_tests: [unique]
+      - name: username
+        data_type: varchar
+      - name: country
+        data_type: varchar
+        description: "Full English name of one of our 8 markets. Codes are mapped in staging. The app team warns us two weeks before any change."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Malta', 'Estonia', 'Finland', 'Ireland', 'Germany', 'Sweden', 'Spain', 'Brazil']
+      - name: signup_channel
+        data_type: varchar
+      - name: registered_at
+        data_type: timestamp with time zone
+### dbt/models/staging/stg_games.sql
+select
+    game_id,
+    name,
+    category,
+    cast(min_stake as decimal(10, 2)) as min_stake
+from {{ source('raw', 'games') }}
+;
+### dbt/models/staging/stg_players.sql
+select
+    p.player_id,
+    p.username,
+    coalesce(c.country, p.country) as country,
+    p.signup_channel,
+    p.registered_at
+from {{ source('raw', 'players') }} p
+left join {{ ref('country_codes') }} c on c.code = p.country
+### message
+[0m06:05:09  Running with dbt=1.12.8
+[0m06:05:09  Registered adapter: duckdb=1.12.0
+[0m06:05:10  Unable to do partial parsing because saved manifest not found. Starting full parse.
+[0m06:05:11  Found 6 models, 12 data tests, 1 seed, 3 sources, 530 macros
+[0m06:05:11  
+[0m06:05:11  Concurrency: 4 threads (target='dev')
+[0m06:05:11  
+[0m06:05:11  2 of 19 START sql view model main.stg_games .................................... [RUN]
+[0m06:05:11  1 of 19 START sql view model main.stg_bets ..................................... [RUN]
+[0m06:05:11  3 of 19 START seed file main.country_codes ..................................... [RUN]
+[0m06:05:11  3 of 19 OK loaded seed file main.country_codes ................................. [[32mINSERT 8[0m in 0.11s]
+[0m06:05:11  2 of 19 ERROR creating sql view model main.stg_games ........................... [[31mERROR[0m in 0.12s]
+[0m06:05:11  4 of 19 ERROR creating sql view model main.stg_players ......................... [[31mERROR[0m in 0.08s]
+[0m06:05:11  5 of 19 FAIL 99998 accepted_values_stg_bets_bet_id__1__2 ....................... [[31mFAIL 99998[0m in 0.07s]
+[0m06:05:11  
+[0m06:05:11  Finished running 1 seed, 3 table models, 12 data tests, 3 view models in 0 hours 0 minutes and 0.36 seconds (0.36s).
+[0m06:05:11  
+[0m06:05:11  [31mCompleted with 3 errors, 0 partial successes, and 0 warnings:[0m
+[0m06:05:11  
+[0m06:05:11  [[31mERROR[0m]: in model stg_games (models\staging\stg_games.sql)
+[0m06:05:11    Runtime Error in model stg_games (models\staging\stg_games.sql)
+  Parser Error: syntax error at or near ";"
+  
+  LINE 11: ;
+           ^
+[0m06:05:11  
+[0m06:05:11    compiled code at target\compiled\playline\models\staging\stg_games.sql
+[0m06:05:11  
+[0m06:05:11  [[31mERROR[0m]: in model stg_players (models\staging\stg_players.sql)
+[0m06:05:11    Compilation Error in model stg_players (models\staging\stg_players.sql)
+  This model has an enforced contract that failed.
+  Please ensure the name, data_type, and number of columns in your contract match the columns in your model's definition.
+  
+  | column_name | definition_type | contract_type | mismatch_reason    |
+  | ----------- | --------------- | ------------- | ------------------ |
+  | player_id   | INTEGER         | BIGINT        | data type mismatch |
+  
+  
+  > in macro assert_columns_equivalent (macros\relations\column\columns_spec_ddl.sql)
+  > called by macro default__get_assert_columns_equivalent (macros\relations\column\columns_spec_ddl.sql)
+  > called by macro get_assert_columns_equivalent (macros\relations\column\columns_spec_ddl.sql)
+  > called by macro duckdb__create_view_as (macros\adapters.sql)
+  > called by macro create_view_as (macros\relations\view\create.sql)
+[0m06:05:11  
+[0m06:05:11    compiled code at target\compiled\playline\models\staging\stg_players.sql
+[0m06:05:11  
+[0m06:05:11  [[31mERROR[0m]: in test accepted_values_stg_bets_bet_id__1__2 (models\staging\_models.yml)
+[0m06:05:11    Got 99998 results, configured to fail if != 0
+[0m06:05:11  
+[0m06:05:11    compiled code at target\compiled\playline\models\staging\_models.yml\accepted_values_stg_bets_bet_id__1__2.sql
+[0m06:05:11  
+[0m06:05:11  Done. PASS=4 WARN=0 ERROR=3 SKIP=12 NO-OP=0 REUSED=0 TOTAL=19

@@ -1,0 +1,105 @@
+### dbt/models/marts/dim_players.sql
+select
+    player_id,
+    username,
+    country,
+    signup_channel,
+    registered_at
+from stg_playrs
+### dbt/models/marts/fct_bets.sql
+select
+    bet_id,
+    player_id,
+    game_id,
+    stake,
+    payout,
+    status,
+    placed_at,
+    settled_at,
+    case when status in ('won', 'lost') then stake - payout else 0 end as ggr
+form {{ ref('stg_bets') }}
+### dbt/models/staging/stg_games.sql
+select
+    game_id,
+    name,
+    category,
+    cast(min_stake as decimal(10, 2)) as min_stake
+from {{ source('raw', 'games') }}
+;
+### dbt/models/staging/stg_players.sql
+select
+    p.player_id,
+    p.username,
+    coalesce(c.country, p.country) as country,
+    p.signup_channel,
+    p.registered_at
+from {{ source('raw', 'players') }} p
+left join {{ ref('country_codes') }} c on c.code = p.country
+### message
+[0m06:05:09  Running with dbt=1.12.8
+[0m06:05:09  Registered adapter: duckdb=1.12.0
+[0m06:05:09  Unable to do partial parsing because saved manifest not found. Starting full parse.
+[0m06:05:11  Found 6 models, 12 data tests, 1 seed, 3 sources, 530 macros
+[0m06:05:11  
+[0m06:05:11  Concurrency: 4 threads (target='dev')
+[0m06:05:11  
+[0m06:05:11  1 of 6 START sql table model main.dim_players .................................. [RUN]
+[0m06:05:11  3 of 6 START sql view model main.stg_games ..................................... [RUN]
+[0m06:05:11  4 of 6 START sql view model main.stg_players ................................... [RUN]
+[0m06:05:11  2 of 6 START sql view model main.stg_bets ...................................... [RUN]
+[0m06:05:11  4 of 6 ERROR creating sql view model main.stg_players .......................... [[31mERROR[0m in 0.12s]
+[0m06:05:11  3 of 6 ERROR creating sql view model main.stg_games ............................ [[31mERROR[0m in 0.14s]
+[0m06:05:11  1 of 6 ERROR creating sql table model main.dim_players ......................... [[31mERROR[0m in 0.15s]
+[0m06:05:11  6 of 6 ERROR creating sql table model main.fct_bets ............................ [[31mERROR[0m in 0.01s]
+[0m06:05:11  
+[0m06:05:11  Finished running 3 table models, 3 view models in 0 hours 0 minutes and 0.30 seconds (0.30s).
+[0m06:05:11  
+[0m06:05:11  [31mCompleted with 4 errors, 0 partial successes, and 0 warnings:[0m
+[0m06:05:11  
+[0m06:05:11  [[31mERROR[0m]: in model stg_players (models\staging\stg_players.sql)
+[0m06:05:11    Compilation Error in model stg_players (models\staging\stg_players.sql)
+  This model has an enforced contract that failed.
+  Please ensure the name, data_type, and number of columns in your contract match the columns in your model's definition.
+  
+  | column_name | definition_type | contract_type | mismatch_reason    |
+  | ----------- | --------------- | ------------- | ------------------ |
+  | player_id   | INTEGER         | BIGINT        | data type mismatch |
+  
+  
+  > in macro assert_columns_equivalent (macros\relations\column\columns_spec_ddl.sql)
+  > called by macro default__get_assert_columns_equivalent (macros\relations\column\columns_spec_ddl.sql)
+  > called by macro get_assert_columns_equivalent (macros\relations\column\columns_spec_ddl.sql)
+  > called by macro duckdb__create_view_as (macros\adapters.sql)
+  > called by macro create_view_as (macros\relations\view\create.sql)
+[0m06:05:11  
+[0m06:05:11    compiled code at target\compiled\playline\models\staging\stg_players.sql
+[0m06:05:11  
+[0m06:05:11  [[31mERROR[0m]: in model stg_games (models\staging\stg_games.sql)
+[0m06:05:11    Runtime Error in model stg_games (models\staging\stg_games.sql)
+  Parser Error: syntax error at or near ";"
+  
+  LINE 11: ;
+           ^
+[0m06:05:11  
+[0m06:05:11    compiled code at target\compiled\playline\models\staging\stg_games.sql
+[0m06:05:11  
+[0m06:05:11  [[31mERROR[0m]: in model dim_players (models\marts\dim_players.sql)
+[0m06:05:11    Runtime Error in model dim_players (models\marts\dim_players.sql)
+  Catalog Error: Table with name stg_playrs does not exist!
+  Did you mean "stg_players"?
+  
+  LINE 16: from stg_playrs
+                ^^^^^^^^^^
+[0m06:05:11  
+[0m06:05:11    compiled code at target\compiled\playline\models\marts\dim_players.sql
+[0m06:05:11  
+[0m06:05:11  [[31mERROR[0m]: in model fct_bets (models\marts\fct_bets.sql)
+[0m06:05:11    Runtime Error in model fct_bets (models\marts\fct_bets.sql)
+  Parser Error: syntax error at or near "form"
+  
+  LINE 20: form "warehouse"."main"."stg_bets"
+           ^^^^
+[0m06:05:11  
+[0m06:05:11    compiled code at target\compiled\playline\models\marts\fct_bets.sql
+[0m06:05:11  
+[0m06:05:11  Done. PASS=1 WARN=0 ERROR=4 SKIP=1 NO-OP=0 REUSED=0 TOTAL=6

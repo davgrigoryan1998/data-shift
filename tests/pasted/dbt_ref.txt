@@ -1,0 +1,26 @@
+### dbt/models/staging/stg_players.sql
+select
+    p.player_id,
+    p.usernme,
+    coalesce(c.country, p.country) as country,
+    p.signup_channel,
+    p.registered_at
+from {{ source('raw', 'players') }} p
+left join {{ ref('country_code') }} c on c.code = p.country
+### dbt/seeds/country_codes.csv
+code,country
+MT,Malta
+EE,Estonia
+FI,Finland
+IE,Ireland
+DE,Germany
+SE,Sweden
+ES,Spain
+BR,Brazil
+### message
+[0m06:04:56  Running with dbt=1.12.8
+[0m06:04:56  Registered adapter: duckdb=1.12.0
+[0m06:04:56  Unable to do partial parsing because saved manifest not found. Starting full parse.
+[0m06:04:58  [[31mERROR[0m]: Encountered an error:
+Compilation Error
+  Model 'model.playline.stg_players' (models\staging\stg_players.sql) depends on a node named 'country_code' which was not found

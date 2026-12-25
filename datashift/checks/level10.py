@@ -316,7 +316,7 @@ def own_repository(ctx) -> Report:
             return rep
         run = _pipeline(folder)
         if not _worked(run) and "ModuleNotFoundError" in run.err:
-            ready = rep.fail("It runs in a clean copy of your last commit", f"{why(run, 'pipeline.py')} Is it only installed in the other project? "
+            ready = rep.fail("It runs in a clean copy of your last commit", why(run, "pipeline.py") + " Is it only installed in the other project? "
                              "Run `.venv\\Scripts\\python -m pip install -r requirements.txt`.")
         elif ready:
             ready = _result(rep, "It runs in a clean copy of your last commit", run, folder / "output", files, "The numbers are right, too")

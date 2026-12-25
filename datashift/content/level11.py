@@ -829,7 +829,7 @@ LEVEL = {
 
                 Your first row should have the same numbers. (Only a newer version of DuckDB may have made slightly different events. The checks compare with yours.)
 
-                **Did something go wrong?** Spark's errors are very long. Most lines start with `at` and don't help you. Look for the first line with `Error` or `Exception`, or for the last line of your own file.
+                **Did something go wrong?** Spark's errors are very long, and most of their lines are about Spark itself. Look for the word `Traceback`: below it stands the line of your own file, and the last line of this part says what went wrong. Or copy everything, and [paste it here](#error).
 
                 ## Step 4. Read Spark's diary
 

@@ -21,10 +21,11 @@ from collections import Counter
 from decimal import Decimal
 from pathlib import Path
 
+from .. import pyerrors
 from ..content import interview, sample, shortcuts
 from ..sqlerrors import explain, tables_of
-from .base import Report
-from .python_task import Run, _code, _error, run_python
+from .base import Reason, Report
+from .python_task import DIED, Run, _code, _error, run_python
 from .sqlgrade import _close
 
 PROBLEM = {**interview.PROBLEM, **shortcuts.PROBLEM}
@@ -257,9 +258,9 @@ def _with_question(wrong: str, ask: dict, asked: bool, name: str) -> str:
     if not wrong.endswith((".", "?", "!")):
         wrong += "."
     if "q" not in ask:      # a short way: nobody was there to ask, and the page names the step of the guide
-        return f"{wrong} {ask['miss']}"
+        return wrong + f" {ask['miss']}"
     question = f"{name} told you: “{ask['a']}”" if asked else f"You could have asked {name}: “{ask['q']}”"
-    return f"{wrong} {ask['miss']} {question}"
+    return wrong + f" {ask['miss']} {question}"
 
 
 # ---------------------------------------------------------------- Python
@@ -281,7 +282,7 @@ def plain(v):
 
 # Runs in a process of its own: opens the player's file, calls the function, and writes each result down at once.
 # If one call never ends, the results before it are still there.
-RUNNER = "import importlib.util, json, pickle, sys, traceback\n\n" + inspect.getsource(plain) + '''
+RUNNER = "import importlib.util, json, pickle, sys, traceback\n\n" + inspect.getsource(plain) + "\n" + inspect.getsource(pyerrors.remember) + '''
 
 sys.path[0] = ""
 with open("calls.pickle", "rb") as f:
@@ -292,10 +293,15 @@ with open("results.jsonl", "w", encoding="utf-8") as out:
     def say(**what):
         out.write(json.dumps(what) + "\\n")
         out.flush()
+    def values(exc):
+        try:
+            return remember(exc, "answer.py")
+        except Exception:
+            return None
     try:
         spec.loader.exec_module(module)
-    except (Exception, SystemExit):
-        say(broken=traceback.format_exc())
+    except (Exception, SystemExit) as exc:
+        say(broken=traceback.format_exc(), seen=values(exc))
         sys.exit(0)
     call = getattr(module, name, None)
     if not callable(call):
@@ -304,8 +310,8 @@ with open("results.jsonl", "w", encoding="utf-8") as out:
     for args in calls:
         try:
             say(value=plain(call(*args)))
-        except (Exception, SystemExit):
-            say(error=traceback.format_exc()[-4000:])
+        except (Exception, SystemExit) as exc:
+            say(error=traceback.format_exc()[-4000:], seen=values(exc))
 '''
 
 
@@ -329,17 +335,22 @@ def _call(p: dict, code: str, calls: list[tuple]) -> tuple[Run, list[dict]]:
             said.append(json.loads(line))
         except ValueError:      # the last line, if the game stopped the program while it was writing
             break
+    for r in said:
+        for kind in {"error", "broken"} & r.keys():
+            r[kind] = _python_error(r[kind], code, r["seen"])
     return run, said
 
 
-def _python_error(text: str) -> str:
+def _python_error(text: str, code: str, seen: dict | None = None) -> str:
     what = _error(text)
     if what.startswith("EOFError"):
         return "The code waits for somebody to type something. Work with the arguments of the function, without `input()`."
     if what.startswith("SystemExit"):
         return "`exit()` ends the whole program. Delete it: a function ends with `return`."
+    if not what:
+        return DIED
     lines = re.findall(r'File "[^"\n]*' + re.escape(FILE) + r'", line (\d+)', text)
-    return (f"Python stopped in line {lines[-1]}: " if lines else "Python stopped: ") + _code(what)
+    return Reason.of((f"Python stopped in line {lines[-1]}: " if lines else "Python stopped: ") + _code(what), pyerrors.explain(code, text, FILE, seen, practice=True))
 
 
 def _same(a, b) -> bool:
@@ -380,7 +391,7 @@ def _written(p: dict, args: tuple) -> str:
 def _wrong(p: dict, args: tuple, want, result: dict) -> str:
     """What's wrong with one call, or nothing."""
     if "error" in result:
-        return _python_error(result["error"])
+        return result["error"]
     got = result["value"]
     if _same(want, got):
         return ""
@@ -406,9 +417,9 @@ def _grade_python(p: dict, code: str, asked: set[int], name: str) -> Report:
     if "broken" in first or "missing" in first or not said:
         others = ", ".join(f"`{n}`" for n in first.get("missing", []))
         rep.fail("Your function runs",
-                 _python_error(first["broken"]) if "broken" in first else
+                 first["broken"] if "broken" in first else
                  f"There's no function `{p['call']}`." + (f" I can see {others}." if others else "") if "missing" in first else
-                 f"It didn't come to an end in {SECONDS} seconds. Is there a loop that never ends?" if run.stopped else _python_error(run.err))
+                 f"It didn't come to an end in {SECONDS} seconds. Is there a loop that never ends?" if run.stopped else _python_error(run.err, code))
         return rep
     rep.check("Your function runs", True)
 
@@ -437,6 +448,12 @@ def grade(pid: str, code: str, asked=()) -> Report:
     return (_grade_sql if p["kind"] == "sql" else _grade_python)(p, code, set(asked), name)
 
 
+def _said(error: str) -> dict:
+    """An error for the page, with its explanation if there is one."""
+    why = getattr(error, "why", None)
+    return {"error": str(error), **({"why": why} if why else {})}
+
+
 def try_out(pid: str, code: str) -> dict:
     """The Run button: what the code gives, without a word about right or wrong in SQL, like in a real shared editor."""
     p = PROBLEM[pid]
@@ -454,17 +471,22 @@ def try_out(pid: str, code: str) -> dict:
     printed = run.out[:20_000]
     first = said[0] if said else {}
     if "broken" in first:
-        return {"error": _python_error(first["broken"]), "printed": printed}
+        return {**_said(first["broken"]), "printed": printed}
     if "missing" in first:
         return {"error": f"There's no function `{p['call']}` in your code.", "printed": printed}
     if len(said) < len(p["examples"]):
-        return {"error": f"It didn't come to an end in {SECONDS} seconds. Is there a loop that never ends?" if run.stopped else _python_error(run.err),
+        return {**_said(f"It didn't come to an end in {SECONDS} seconds. Is there a loop that never ends?" if run.stopped else _python_error(run.err, code)),
                 "printed": printed}
-    calls = []
+    calls, explained = [], set()
     for args, want, r in zip(p["examples"], _expected(pid, -1), said):
         ok = "error" not in r and _same(want, r["value"])
-        calls.append({"call": _written(p, args), "ok": ok, "error": _python_error(r["error"]) if "error" in r else None,
+        calls.append({"call": _written(p, args), "ok": ok, **(_said(r["error"]) if "error" in r else {"error": None}),
                       "gives": None if "error" in r else text(r["value"])[:2000], "want": text(want)})
+        if why := calls[-1].get("why"):
+            line = why["lines"][-1]["n"]
+            if line in explained:       # one explanation for a line is enough
+                del calls[-1]["why"]
+            explained.add(line)
     return {"calls": calls, "printed": printed}
 
 

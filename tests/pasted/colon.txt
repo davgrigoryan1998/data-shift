@@ -1,0 +1,11 @@
+### practice/colon.py
+status = "won"
+stake = 10
+
+if status == "won"
+    print(stake)
+### message
+  File "<ROOT>\practice\colon.py", line 4
+    if status == "won"
+                      ^
+SyntaxError: expected ':'

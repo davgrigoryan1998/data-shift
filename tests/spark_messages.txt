@@ -1,0 +1,430 @@
+### bets.where("stak > 5")
+---
+pyspark.errors.exceptions.captured.AnalysisException: [UNRESOLVED_COLUMN.WITH_SUGGESTION] A column, variable, or function parameter with name `stak` cannot be resolved. Did you mean one of the following? [`stake`, `day`, `status`, `bet_id`, `player_id`]. SQLSTATE: 42703; line 1 pos 0;
+'Filter ('stak > 5)
++- LogicalRDD [bet_id#0, player_id#1, stake#2, status#3, day#4], false
+### bets.select("bet_id", "usernme")
+---
+pyspark.errors.exceptions.captured.AnalysisException: [UNRESOLVED_COLUMN.WITH_SUGGESTION] A column, variable, or function parameter with name `usernme` cannot be resolved. Did you mean one of the following? [`stake`, `bet_id`, `day`, `status`, `player_id`]. SQLSTATE: 42703;
+'Project [bet_id#0, 'usernme]
++- LogicalRDD [bet_id#0, player_id#1, stake#2, status#3, day#4], false
+### bets["stak"]
+---
+pyspark.errors.exceptions.captured.AnalysisException: [UNRESOLVED_COLUMN.WITH_SUGGESTION] A column, variable, or function parameter with name `stak` cannot be resolved. Did you mean one of the following? [`bet_id`, `player_id`, `stake`, `status`, `day`]. SQLSTATE: 42703
+### bets.stak
+---
+pyspark.errors.exceptions.base.PySparkAttributeError: [ATTRIBUTE_NOT_SUPPORTED] Attribute `stak` is not supported.
+### bets.groupby("player_id").summ("stake")
+---
+AttributeError: 'GroupedData' object has no attribute 'summ'
+### bets.groupBy("player_id").show()
+---
+AttributeError: 'GroupedData' object has no attribute 'show'
+### bets.filtr("stake > 5")
+---
+pyspark.errors.exceptions.base.PySparkAttributeError: [ATTRIBUTE_NOT_SUPPORTED] Attribute `filtr` is not supported.
+### spark.sql("SELECT * FROM bet")
+---
+pyspark.errors.exceptions.captured.AnalysisException: [TABLE_OR_VIEW_NOT_FOUND] The table or view `bet` cannot be found. Verify the spelling and correctness of the schema and catalog.
+Search path: [`system`.`builtin`, `system`.`session`, `spark_catalog`.`default`].
+If you did not qualify the name with a schema, verify the current_schema() output, or qualify the name with the correct schema and catalog.
+To tolerate the error on drop use DROP VIEW IF EXISTS or DROP TABLE IF EXISTS. SQLSTATE: 42P01; line 1 pos 14;
+'Project [*]
++- 'UnresolvedRelation [bet], [], false
+### spark.table("bet")
+---
+pyspark.errors.exceptions.captured.AnalysisException: [TABLE_OR_VIEW_NOT_FOUND] The table or view `bet` cannot be found. Verify the spelling and correctness of the schema and catalog.
+Search path: [`system`.`builtin`, `system`.`session`, `spark_catalog`.`default`].
+If you did not qualify the name with a schema, verify the current_schema() output, or qualify the name with the correct schema and catalog.
+To tolerate the error on drop use DROP VIEW IF EXISTS or DROP TABLE IF EXISTS. SQLSTATE: 42P01;
+'UnresolvedRelation [bet], [], false
+### spark.sql("SELCT * FROM bets")
+---
+pyspark.errors.exceptions.captured.ParseException: 
+[PARSE_SYNTAX_ERROR] Syntax error at or near 'SELCT'. SQLSTATE: 42601 (line 1, pos 0)
+
+== SQL ==
+SELCT * FROM bets
+^^^
+### spark.sql("SELECT player_id sum(stake) FROM bets GROUP BY player_id")
+---
+pyspark.errors.exceptions.captured.ParseException: 
+[PARSE_SYNTAX_ERROR] Syntax error at or near '('. SQLSTATE: 42601 (line 1, pos 20)
+
+== SQL ==
+SELECT player_id sum(stake) FROM bets GROUP BY player_id
+--------------------^^^
+### bets.where("stake > ")
+---
+pyspark.errors.exceptions.captured.ParseException: 
+[PARSE_SYNTAX_ERROR] Syntax error at or near end of input. SQLSTATE: 42601 (line 1, pos 8)
+
+== SQL ==
+stake >
+--------^^^
+### bets.where("status = 'won")
+---
+pyspark.errors.exceptions.captured.ParseException: 
+[PARSE_SYNTAX_ERROR] Syntax error at or near '''. SQLSTATE: 42601 (line 1, pos 9)
+
+== SQL ==
+status = 'won
+---------^^^
+### spark.sql("SELECT player_id, stake FROM bets GROUP BY player_id")
+---
+pyspark.errors.exceptions.captured.AnalysisException: [MISSING_AGGREGATION] The non-aggregating expression "stake" is based on columns which are not participating in the GROUP BY clause.
+Add the columns or the expression to the GROUP BY, aggregate the expression, or use "any_value(stake)" if you do not care which of the values within a group is returned. SQLSTATE: 42803;
+Aggregate [player_id#1], [player_id#1, stake#2]
++- SubqueryAlias bets
+   +- View (`bets`, [bet_id#0, player_id#1, stake#2, status#3, day#4])
+      +- LogicalRDD [bet_id#0, player_id#1, stake#2, status#3, day#4], false
+### spark.sql("SELECT player_id, sum(stake) FROM bets")
+---
+pyspark.errors.exceptions.captured.AnalysisException: [MISSING_GROUP_BY] The query does not include a GROUP BY clause. Add GROUP BY or turn it into the window functions using OVER clauses. SQLSTATE: 42803; line 1 pos 0;
+Aggregate [player_id#1, sum(stake#2) AS sum(stake)#9]
++- SubqueryAlias bets
+   +- View (`bets`, [bet_id#0, player_id#1, stake#2, status#3, day#4])
+      +- LogicalRDD [bet_id#0, player_id#1, stake#2, status#3, day#4], false
+### joined.select("player_id")
+---
+pyspark.errors.exceptions.captured.AnalysisException: [AMBIGUOUS_REFERENCE] Reference `player_id` is ambiguous, could be: [`player_id`, `player_id`]. SQLSTATE: 42704
+### joined.groupBy("player_id").count()
+---
+pyspark.errors.exceptions.captured.AnalysisException: [AMBIGUOUS_REFERENCE] Reference `player_id` is ambiguous, could be: [`player_id`, `player_id`]. SQLSTATE: 42704
+### bets.union(players)
+---
+pyspark.errors.exceptions.captured.AnalysisException: [NUM_COLUMNS_MISMATCH] UNION can only be performed on inputs with the same number of columns, but the first input has 5 columns and the second input has 3 columns. SQLSTATE: 42826;
+'Union false, false
+:- LogicalRDD [bet_id#0, player_id#1, stake#2, status#3, day#4], false
++- LogicalRDD [player_id#5, username#6, country#7], false
+### bets.unionByName(players)
+---
+pyspark.errors.exceptions.captured.AnalysisException: [UNRESOLVED_COLUMN_AMONG_FIELD_NAMES] Cannot resolve column name "bet_id" among (player_id, username, country). SQLSTATE: 42703
+### bets.write.parquet("/tmp/there")
+---
+pyspark.errors.exceptions.captured.AnalysisException: [PATH_ALREADY_EXISTS] Path file:/tmp/there already exists. Set mode as "overwrite" to overwrite the existing path. SQLSTATE: 42K04
+### spark.read.parquet("/cloud/lake/bets")
+---
+pyspark.errors.exceptions.captured.AnalysisException: [PATH_NOT_FOUND] Path does not exist: file:/cloud/lake/bets. SQLSTATE: 42K03
+### spark.read.json("s3a://lake/raw/bets")
+---
+py4j.protocol.Py4JJavaError: An error occurred while calling o203.json.
+: java.lang.RuntimeException: java.lang.ClassNotFoundException: Class org.apache.hadoop.fs.s3a.S3AFileSystem not found
+### bets.where(F.col("stake") > 5 & F.col("status") == "won")
+---
+pyspark.errors.exceptions.base.PySparkValueError: [CANNOT_CONVERT_COLUMN_INTO_BOOL] Cannot convert column into bool (offending column: >(stake, and(status, 5))): please use '&' for 'and', '|' for 'or', '~' for 'not' when building DataFrame boolean expressions.
+### bets.where(F.col("stake") > 5 and F.col("status") == "won")
+---
+pyspark.errors.exceptions.base.PySparkValueError: [CANNOT_CONVERT_COLUMN_INTO_BOOL] Cannot convert column into bool (offending column: >(stake, 5)): please use '&' for 'and', '|' for 'or', '~' for 'not' when building DataFrame boolean expressions.
+### bets.where(F.col("status") == "won" & F.col("stake") > 5)
+---
+pyspark.errors.exceptions.base.PySparkValueError: [CANNOT_CONVERT_COLUMN_INTO_BOOL] Cannot convert column into bool (offending column: =(status, and(stake, 'won'))): please use '&' for 'and', '|' for 'or', '~' for 'not' when building DataFrame boolean expressions.
+### 1 if bets.stake > 5 else 0
+---
+pyspark.errors.exceptions.base.PySparkValueError: [CANNOT_CONVERT_COLUMN_INTO_BOOL] Cannot convert column into bool (offending column: >(stake, 5)): please use '&' for 'and', '|' for 'or', '~' for 'not' when building DataFrame boolean expressions.
+### bets.withColumn("x", 5)
+---
+pyspark.errors.exceptions.base.PySparkTypeError: [NOT_EXPECTED_TYPE] Argument `col` should be Column, got int.
+### bets.select(5)
+---
+pyspark.errors.exceptions.base.PySparkTypeError: [NOT_EXPECTED_TYPE] Argument `col` should be Column or str, got int.
+### bets.where(5)
+---
+pyspark.errors.exceptions.base.PySparkTypeError: [NOT_EXPECTED_TYPE] Argument `condition` should be Column or str, got int.
+### bets.agg("stake")
+---
+AssertionError: all exprs should be Column
+### spark.sql("SELECT summ(stake) FROM bets")
+---
+pyspark.errors.exceptions.captured.AnalysisException: [UNRESOLVED_ROUTINE] Cannot resolve routine `summ` on search path [`system`.`builtin`, `system`.`session`, `spark_catalog`.`default`]. SQLSTATE: 42883; line 1 pos 7
+### F.summ("stake")
+---
+AttributeError: module 'pyspark.sql.functions' has no attribute 'summ'
+### spark.sql("SELECT round(stake, 2, 3) FROM bets")
+---
+pyspark.errors.exceptions.captured.AnalysisException: [WRONG_NUM_ARGS.WITHOUT_SUGGESTION] The `round` requires [1, 2] parameters but the actual number is 3. Please, refer to 'https://spark.apache.org/docs/latest/sql-ref-functions.html' for a fix. SQLSTATE: 42605; line 1 pos 7
+### spark.sql("SELECT cast(day AS date) FROM bets").show()
+---
+pyspark.errors.exceptions.captured.DateTimeException: [CAST_INVALID_INPUT] The value 'x' of the type "STRING" cannot be cast to "DATE" because it is malformed. Correct the value as per the syntax, or change its target type. Use `try_cast` to tolerate malformed input and return NULL instead. SQLSTATE: 22018
+== SQL (line 1, position 8) ==
+SELECT cast(day AS date) FROM bets
+       ^^^^^^^^^^^^^^^^^
+### bets.select(F.to_date("day")).show()
+---
+pyspark.errors.exceptions.captured.DateTimeException: [CAST_INVALID_INPUT] The value 'x' of the type "STRING" cannot be cast to "DATE" because it is malformed. Correct the value as per the syntax, or change its target type. Use `try_cast` to tolerate malformed input and return NULL instead. SQLSTATE: 22018
+== DataFrame ==
+"to_date" was called from
+java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+### spark.sql("SELECT cast(status AS int) FROM bets").show()
+---
+pyspark.errors.exceptions.captured.NumberFormatException: [CAST_INVALID_INPUT] The value 'won' of the type "STRING" cannot be cast to "INT" because it is malformed. Correct the value as per the syntax, or change its target type. Use `try_cast` to tolerate malformed input and return NULL instead. SQLSTATE: 22018
+== SQL (line 1, position 8) ==
+SELECT cast(status AS int) FROM bets
+       ^^^^^^^^^^^^^^^^^^^
+### spark.sql("SELECT stake / 0 FROM bets").show()
+---
+pyspark.errors.exceptions.captured.ArithmeticException: [DIVIDE_BY_ZERO] Division by zero. Use `try_divide` to tolerate divisor being 0 and return NULL instead. If necessary set "spark.sql.ansi.enabled" to "false" to bypass this error. SQLSTATE: 22012
+== SQL (line 1, position 8) ==
+SELECT stake / 0 FROM bets
+       ^^^^^^^^^
+### spark.sql("SELECT player_id FROM bets WHERE sum(stake) > 5 GROUP BY player_id")
+---
+pyspark.errors.exceptions.captured.AnalysisException: [INVALID_WHERE_CONDITION] The WHERE condition "(sum(stake) > 5)" contains invalid expressions: sum(bets.stake).
+Rewrite the query to avoid window functions, aggregate functions, and generator functions in the WHERE clause. SQLSTATE: 42903; line 1 pos 0;
+Aggregate [player_id#1], [player_id#1]
++- Filter (sum(stake#2) > cast(5 as double))
+   +- SubqueryAlias bets
+      +- View (`bets`, [bet_id#0, player_id#1, stake#2, status#3, day#4])
+         +- LogicalRDD [bet_id#0, player_id#1, stake#2, status#3, day#4], false
+### bets.where(F.sum("stake") > 5)
+---
+pyspark.errors.exceptions.captured.AnalysisException: [INVALID_WHERE_CONDITION] The WHERE condition "(sum(stake) > 5)" contains invalid expressions: sum(stake).
+Rewrite the query to avoid window functions, aggregate functions, and generator functions in the WHERE clause. SQLSTATE: 42903;
+Filter (sum(stake#2) > cast(5 as double))
++- LogicalRDD [bet_id#0, player_id#1, stake#2, status#3, day#4], false
+### spark.sql("SELECT player_id FROM bets WHERE row_number() OVER (ORDER BY stake) = 1")
+---
+pyspark.errors.exceptions.captured.AnalysisException: [WINDOW_FUNCTION_NOT_ALLOWED_IN_CLAUSE] It is not allowed to use window functions inside WHERE clause. SQLSTATE: 42601
+### bets.withColumn("n", F.row_number().over(Window.partitionBy("player_id")))
+---
+pyspark.errors.exceptions.captured.AnalysisException: [WINDOW_FUNCTION_FRAME_NOT_ORDERED] Window function row_number requires the window to be ordered. You need to add an ORDER BY clause. For example: SELECT row_number() OVER (PARTITION BY window_partition ORDER BY window_ordering) FROM table. SQLSTATE: 42601
+### [x for x in F.col("stake")]
+---
+pyspark.errors.exceptions.base.PySparkTypeError: [NOT_ITERABLE] Column is not iterable.
+### sum(bets.stake)
+---
+pyspark.errors.exceptions.base.PySparkTypeError: [NOT_ITERABLE] Column is not iterable.
+### spark.sql("SELECT stake + status FROM bets").show()
+---
+pyspark.errors.exceptions.captured.NumberFormatException: [CAST_INVALID_INPUT] The value 'won' of the type "STRING" cannot be cast to "DOUBLE" because it is malformed. Correct the value as per the syntax, or change its target type. Use `try_cast` to tolerate malformed input and return NULL instead. SQLSTATE: 22018
+== SQL (line 1, position 8) ==
+SELECT stake + status FROM bets
+       ^^^^^^^^^^^^^^
+### spark.sql("SELECT * FROM bets WHERE day > 5").show()
+---
+pyspark.errors.exceptions.captured.NumberFormatException: [CAST_INVALID_INPUT] The value 'x' of the type "STRING" cannot be cast to "BIGINT" because it is malformed. Correct the value as per the syntax, or change its target type. Use `try_cast` to tolerate malformed input and return NULL instead. SQLSTATE: 22018
+== SQL (line 1, position 26) ==
+SELECT * FROM bets WHERE day > 5
+                         ^^^^^^^
+### spark.sql("SELECT * FROM bets WHERE stake")
+---
+pyspark.errors.exceptions.captured.AnalysisException: [DATATYPE_MISMATCH.FILTER_NOT_BOOLEAN] Cannot resolve "stake" due to data type mismatch: Filter expression "stake" of type "DOUBLE" is not a boolean. SQLSTATE: 42K09; line 1 pos 0;
+Project [bet_id#0, player_id#1, stake#2, status#3, day#4]
++- Filter stake#2: double
+   +- SubqueryAlias bets
+      +- View (`bets`, [bet_id#0, player_id#1, stake#2, status#3, day#4])
+         +- LogicalRDD [bet_id#0, player_id#1, stake#2, status#3, day#4], false
+### spark.sql("SELECT sum(array(1,2)) FROM bets")
+---
+pyspark.errors.exceptions.captured.AnalysisException: [DATATYPE_MISMATCH.UNEXPECTED_INPUT_TYPE] Cannot resolve "sum(array(1, 2))" due to data type mismatch: The first parameter requires the "NUMERIC" or "ANSI INTERVAL" type, however "array(1, 2)" has the type "ARRAY<INT>". SQLSTATE: 42K09; line 1 pos 7;
+'Aggregate [unresolvedalias(sum(array(1, 2)))]
++- SubqueryAlias bets
+   +- View (`bets`, [bet_id#0, player_id#1, stake#2, status#3, day#4])
+      +- LogicalRDD [bet_id#0, player_id#1, stake#2, status#3, day#4], false
+### spark.createDataFrame([(1, "a")], "id INT, stake DOUBLE")
+---
+pyspark.errors.exceptions.base.PySparkTypeError: [FIELD_DATA_TYPE_UNACCEPTABLE_WITH_NAME] field stake: DoubleType() can not accept object 'a' in type <class 'str'>.
+### spark.createDataFrame([(1, 5)], "id INT, stake DOUBLE")
+---
+pyspark.errors.exceptions.base.PySparkTypeError: [FIELD_DATA_TYPE_UNACCEPTABLE_WITH_NAME] field stake: DoubleType() can not accept object 5 in type <class 'int'>.
+### spark.createDataFrame([], ["a"])
+---
+pyspark.errors.exceptions.base.PySparkValueError: [CANNOT_INFER_EMPTY_SCHEMA] Can not infer schema from an empty dataset.
+### bets.write.partitionBy("dayy").mode("overwrite").parquet("/tmp/p")
+---
+pyspark.errors.exceptions.captured.AnalysisException: Partition column `dayy` not found in schema struct<bet_id:int,player_id:int,stake:double,status:string,day:string>.
+### joined.write.mode("overwrite").parquet("/tmp/d")
+---
+pyspark.errors.exceptions.captured.AnalysisException: [COLUMN_ALREADY_EXISTS] The column `player_id` already exists. Choose another name or rename the existing column. SQLSTATE: 42711
+### bets.write.mode("overwritee").parquet("/tmp/d")
+---
+pyspark.errors.exceptions.captured.AnalysisException: [INVALID_SAVE_MODE] The specified save mode "overwritee" is invalid. Valid save modes include "append", "overwrite", "ignore", "error", "errorifexists", and "default". SQLSTATE: 42000
+### spark.read.format("parqet").load("/tmp/there")
+---
+py4j.protocol.Py4JJavaError: An error occurred while calling o411.load.
+: org.apache.spark.SparkClassNotFoundException: [DATA_SOURCE_NOT_FOUND] Failed to find the data source: parqet. Make sure the provider name is correct and the package is properly registered and compatible with your Spark version. SQLSTATE: 42K02
+### spark.readStream.format("kafka").option("subscribe", "bets").load()
+---
+pyspark.errors.exceptions.captured.AnalysisException: [KAFKA_DATA_SOURCE_NOT_ENABLED] Failed to find data source: kafka. Please deploy the application as per the deployment section of Structured Streaming + Kafka Integration Guide. SQLSTATE: 42K02
+### spark.stop(); bets.count()
+---
+py4j.protocol.Py4JJavaError: An error occurred while calling o38.count.
+: java.lang.NullPointerException: Cannot invoke "org.apache.spark.scheduler.DAGScheduler.cleanupQueryJobs(long)" because the return value of "org.apache.spark.SparkContext.dagScheduler()" is null
+### bets.where(F.col("status") in ["won", "void"]).count()
+---
+pyspark.errors.exceptions.base.PySparkValueError: [CANNOT_CONVERT_COLUMN_INTO_BOOL] Cannot convert column into bool (offending column: =(status, 'won')): please use '&' for 'and', '|' for 'or', '~' for 'not' when building DataFrame boolean expressions.
+### bets.where(1 < F.col("stake") < 6).count()
+---
+pyspark.errors.exceptions.base.PySparkValueError: [CANNOT_CONVERT_COLUMN_INTO_BOOL] Cannot convert column into bool (offending column: >(stake, 1)): please use '&' for 'and', '|' for 'or', '~' for 'not' when building DataFrame boolean expressions.
+### bets.where(not F.col("stake") > 5).count()
+---
+pyspark.errors.exceptions.base.PySparkValueError: [CANNOT_CONVERT_COLUMN_INTO_BOOL] Cannot convert column into bool (offending column: >(stake, 5)): please use '&' for 'and', '|' for 'or', '~' for 'not' when building DataFrame boolean expressions.
+### bets.withColumn("m", max(F.col("stake"), F.col("bet_id"))).count()
+---
+pyspark.errors.exceptions.base.PySparkValueError: [CANNOT_CONVERT_COLUMN_INTO_BOOL] Cannot convert column into bool (offending column: >(bet_id, stake)): please use '&' for 'and', '|' for 'or', '~' for 'not' when building DataFrame boolean expressions.
+### spark.sql("""
+    SELECT player_id,
+           cast(day AS date) AS day
+    FROM bets
+""").show()
+---
+pyspark.errors.exceptions.captured.DateTimeException: [CAST_INVALID_INPUT] The value 'x' of the type "STRING" cannot be cast to "DATE" because it is malformed. Correct the value as per the syntax, or change its target type. Use `try_cast` to tolerate malformed input and return NULL instead. SQLSTATE: 22018
+== SQL (line 3, position 12) ==
+           cast(day AS date) AS day
+           ^^^^^^^^^^^^^^^^^
+### spark.sql("""
+    SELECT player_id,
+           sum(stake) / (count(*) - 2) AS average
+    FROM bets
+    GROUP BY player_id
+""").show()
+---
+pyspark.errors.exceptions.captured.ArithmeticException: [DIVIDE_BY_ZERO] Division by zero. Use `try_divide` to tolerate divisor being 0 and return NULL instead. If necessary set "spark.sql.ansi.enabled" to "false" to bypass this error. SQLSTATE: 22012
+== SQL (line 3, position 12) ==
+           sum(stake) / (count(*) - 2) AS average
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+### spark.sql("""
+    SELECT b.player_id,
+           sum(b.stak) AS staked
+    FROM bets b
+    JOIN players p ON p.player_id = b.player_id
+    GROUP BY b.player_id
+""").show()
+---
+pyspark.errors.exceptions.captured.AnalysisException: [UNRESOLVED_COLUMN.WITH_SUGGESTION] A column, variable, or function parameter with name `b`.`stak` cannot be resolved. Did you mean one of the following? [`b`.`stake`, `b`.`day`, `b`.`status`, `b`.`bet_id`, `p`.`country`]. SQLSTATE: 42703; line 3 pos 15;
+'Aggregate [player_id#1], [player_id#1, 'sum('b.stak) AS staked#175]
++- Join Inner, (player_id#5 = player_id#1)
+   :- SubqueryAlias b
+   :  +- SubqueryAlias bets
+   :     +- View (`bets`, [bet_id#0, player_id#1, stake#2, status#3, day#4])
+   :        +- LogicalRDD [bet_id#0, player_id#1, stake#2, status#3, day#4], false
+   +- SubqueryAlias p
+      +- SubqueryAlias players
+         +- View (`players`, [player_id#5, username#6, country#7])
+            +- LogicalRDD [player_id#5, username#6, country#7], false
+### spark.sql("""
+    SELECT p.country, p.username, count(*) AS bets
+    FROM bets b
+    JOIN players p ON p.player_id = b.player_id
+    GROUP BY p.country
+""").show()
+---
+pyspark.errors.exceptions.captured.AnalysisException: [MISSING_AGGREGATION] The non-aggregating expression "username" is based on columns which are not participating in the GROUP BY clause.
+Add the columns or the expression to the GROUP BY, aggregate the expression, or use "any_value(username)" if you do not care which of the values within a group is returned. SQLSTATE: 42803;
+Aggregate [country#7], [country#7, username#6, count(1) AS bets#176L]
++- Join Inner, (player_id#5 = player_id#1)
+   :- SubqueryAlias b
+   :  +- SubqueryAlias bets
+   :     +- View (`bets`, [bet_id#0, player_id#1, stake#2, status#3, day#4])
+   :        +- LogicalRDD [bet_id#0, player_id#1, stake#2, status#3, day#4], false
+   +- SubqueryAlias p
+      +- SubqueryAlias players
+         +- View (`players`, [player_id#5, username#6, country#7])
+            +- LogicalRDD [player_id#5, username#6, country#7], false
+### spark.sql("""
+    SELECT player_id
+    FROM bets b
+    JOIN players p ON p.player_id = b.player_id
+""").show()
+---
+pyspark.errors.exceptions.captured.AnalysisException: [AMBIGUOUS_REFERENCE] Reference `player_id` is ambiguous, could be: [`b`.`player_id`, `p`.`player_id`]. SQLSTATE: 42704; line 2 pos 11
+### spark.sql("""
+    SELECT player_id
+           sum(stake) AS staked
+    FROM bets
+    GROUP BY player_id
+""").show()
+---
+pyspark.errors.exceptions.captured.ParseException: 
+[PARSE_SYNTAX_ERROR] Syntax error at or near '('. SQLSTATE: 42601 (line 3, pos 14)
+
+== SQL ==
+
+    SELECT player_id
+           sum(stake) AS staked
+--------------^^^
+    FROM bets
+    GROUP BY player_id
+### spark.sql("""
+    SELECT player_id
+    FORM bets
+""").show()
+---
+pyspark.errors.exceptions.captured.ParseException: 
+[PARSE_SYNTAX_ERROR] Syntax error at or near 'bets': extra input 'bets'. SQLSTATE: 42601 (line 3, pos 9)
+
+== SQL ==
+
+    SELECT player_id
+    FORM bets
+---------^^^
+### spark.sql("""
+    SELECT player_id, sum(stake) AS staked
+    FROM bets
+    WHERE sum(stake) > 5
+    GROUP BY player_id
+""").show()
+---
+pyspark.errors.exceptions.captured.AnalysisException: [INVALID_WHERE_CONDITION] The WHERE condition "(sum(stake) > 5)" contains invalid expressions: sum(bets.stake).
+Rewrite the query to avoid window functions, aggregate functions, and generator functions in the WHERE clause. SQLSTATE: 42903; line 2 pos 4;
+Aggregate [player_id#1], [player_id#1, sum(stake#2) AS staked#178]
++- Filter (sum(stake#2) > cast(5 as double))
+   +- SubqueryAlias bets
+      +- View (`bets`, [bet_id#0, player_id#1, stake#2, status#3, day#4])
+         +- LogicalRDD [bet_id#0, player_id#1, stake#2, status#3, day#4], false
+### spark.sql("SELECT stake * 2 AS d FROM bets WHERE d > 5").show()
+---
+pyspark.errors.exceptions.captured.AnalysisException: [UNRESOLVED_COLUMN.WITH_SUGGESTION] A column, variable, or function parameter with name `d` cannot be resolved. Did you mean one of the following? [`day`, `bet_id`, `stake`, `status`, `player_id`]. SQLSTATE: 42703; line 1 pos 38;
+'Project [('stake * 2) AS d#181]
++- 'Filter ('d > 5)
+   +- SubqueryAlias bets
+      +- View (`bets`, [bet_id#0, player_id#1, stake#2, status#3, day#4])
+         +- LogicalRDD [bet_id#0, player_id#1, stake#2, status#3, day#4], false
+### spark.sql("SELECT `stake` FROM bets WHERE status = won").show()
+---
+pyspark.errors.exceptions.captured.AnalysisException: [UNRESOLVED_COLUMN.WITH_SUGGESTION] A column, variable, or function parameter with name `won` cannot be resolved. Did you mean one of the following? [`day`, `stake`, `bet_id`, `status`, `player_id`]. SQLSTATE: 42703; line 1 pos 40;
+'Project ['stake]
++- 'Filter (status#3 = 'won)
+   +- SubqueryAlias bets
+      +- View (`bets`, [bet_id#0, player_id#1, stake#2, status#3, day#4])
+         +- LogicalRDD [bet_id#0, player_id#1, stake#2, status#3, day#4], false
+### spark.sql("SELECT player_id FROM bets UNION SELECT player_id, username FROM players").show()
+---
+pyspark.errors.exceptions.captured.AnalysisException: [NUM_COLUMNS_MISMATCH] UNION can only be performed on inputs with the same number of columns, but the first input has 1 columns and the second input has 2 columns. SQLSTATE: 42826; line 1 pos 0;
+'Distinct
++- 'Union false, false
+   :- Project [player_id#1]
+   :  +- SubqueryAlias bets
+   :     +- View (`bets`, [bet_id#0, player_id#1, stake#2, status#3, day#4])
+   :        +- LogicalRDD [bet_id#0, player_id#1, stake#2, status#3, day#4], false
+   +- Project [player_id#5, username#6]
+      +- SubqueryAlias players
+         +- View (`players`, [player_id#5, username#6, country#7])
+            +- LogicalRDD [player_id#5, username#6, country#7], false
+### spark.sql("SELECT * FROM bets WHERE stake && 5").show()
+---
+pyspark.errors.exceptions.captured.ParseException: 
+[PARSE_SYNTAX_ERROR] Syntax error at or near '&'. SQLSTATE: 42601 (line 1, pos 32)
+
+== SQL ==
+SELECT * FROM bets WHERE stake && 5
+--------------------------------^^^
+### bets.select(F.expr("stake * ods")).show()
+---
+pyspark.errors.exceptions.captured.AnalysisException: [UNRESOLVED_COLUMN.WITH_SUGGESTION] A column, variable, or function parameter with name `ods` cannot be resolved. Did you mean one of the following? [`day`, `bet_id`, `stake`, `status`, `player_id`]. SQLSTATE: 42703; line 1 pos 8;
+'Project [unresolvedalias((stake#2 * 'ods))]
++- LogicalRDD [bet_id#0, player_id#1, stake#2, status#3, day#4], false
+### bets.groupBy("player_id").agg(F.sum("stake").alias("staked")).where("stake > 5").show()
+---
+pyspark.errors.exceptions.captured.AnalysisException: [UNRESOLVED_COLUMN.WITH_SUGGESTION] A column, variable, or function parameter with name `stake` cannot be resolved. Did you mean one of the following? [`staked`, `player_id`]. SQLSTATE: 42703; line 1 pos 0;
+'Filter ('stake > cast(5 as double))
++- Aggregate [player_id#1], [player_id#1, sum(stake#2) AS staked#182]
+   +- LogicalRDD [bet_id#0, player_id#1, stake#2, status#3, day#4], false
+### bets.show().count()
+---
+AttributeError: 'NoneType' object has no attribute 'count'
+### bets.withColumn("n", F.explode("day")).show()
+---
+pyspark.errors.exceptions.captured.AnalysisException: [DATATYPE_MISMATCH.UNEXPECTED_INPUT_TYPE] Cannot resolve "explode(day)" due to data type mismatch: The first parameter requires the ("ARRAY" or "MAP") type, however "day" has the type "STRING". SQLSTATE: 42K09;
+'Project [bet_id#0, player_id#1, stake#2, status#3, day#4, explode(day#4) AS n#205]
++- LogicalRDD [bet_id#0, player_id#1, stake#2, status#3, day#4], false

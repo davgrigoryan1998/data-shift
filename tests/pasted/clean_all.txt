@@ -1,0 +1,20 @@
+### etl/clean_all.py
+from helpers import clean
+
+rows = [{"player": " anna ", "stake": "12.50"}, {"player": "ben", "stake": "free"}]
+print([clean(r) for r in rows])
+### etl/helpers.py
+def clean(row):
+    return {
+        "player": row["player"].strip(),
+        "stake": float(row["stake"]),
+    }
+### message
+Traceback (most recent call last):
+  File "<ROOT>\etl\clean_all.py", line 4, in <module>
+    print([clean(r) for r in rows])
+           ~~~~~^^^
+  File "<ROOT>\etl\helpers.py", line 4, in clean
+    "stake": float(row["stake"]),
+             ~~~~~^^^^^^^^^^^^^^
+ValueError: could not convert string to float: 'free'

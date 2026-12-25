@@ -44,7 +44,7 @@ LEVEL = {
 
                 Being stuck is a normal part of this job, also for seniors. It helps to have a routine:
 
-                - Read the **last line** of the error message first.
+                - Read the **last line** of the error message first. Is it hard to understand? [Paste the whole message here](#error). The game can read the errors of your own project, too.
                 - Make the problem **smaller**: one file, one order, one column.
                 - Say out loud what you expect, and what you see. The bug is between these two.
                 - Search the documentation for the *thing*, for example "duckdb read json", and not for your whole problem.

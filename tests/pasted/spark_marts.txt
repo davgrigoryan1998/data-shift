@@ -1,0 +1,30 @@
+### cloud/jobs/marts.py
+"""Totals per player."""
+from pyspark.sql import SparkSession, functions as F
+
+spark = SparkSession.builder.appName("marts").getOrCreate()
+bets = spark.createDataFrame([(1, 7, 20.0, "won"), (2, 7, 5.0, "lost")], "bet_id INT, player_id INT, stake DOUBLE, status STRING")
+
+totals = (bets
+          .where(F.col("status") != "void")
+          .groupBy("player_id")
+          .agg(F.sum("stak").alias("staked")))
+totals.show()
+### message
+WARNING: Using incubator modules: jdk.incubator.vector
+Using Spark's default log4j profile: org/apache/spark/log4j2-defaults.properties
+26/12/25 06:17:11 INFO SparkContext: Running Spark version 4.3.0
+26/12/25 06:17:11 INFO SparkContext: OS info Linux, 6.18.58.1-microsoft-standard-WSL2, amd64
+26/12/25 06:17:11 INFO SparkContext: Java version 21.0.13+9-LTS
+26/12/25 06:17:12 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+{"ts": "2026-12-25 06:17:17.370", "level": "ERROR", "logger": "DataFrameQueryContextLogger", "msg": "[UNRESOLVED_COLUMN.WITH_SUGGESTION] A column, variable, or function parameter with name `stak` cannot be resolved. Did you mean one of the following? [`stake`, `status`, `bet_id`, `player_id`]. SQLSTATE: 42703", "context": {"file": "java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(D …
+Traceback (most recent call last):
+  File "/cloud/jobs/marts.py", line 10, in <module>
+    .agg(F.sum("stak").alias("staked")))
+  File "/opt/spark/python/lib/pyspark.zip/pyspark/sql/group.py", line 190, in agg
+  File "/opt/spark/python/lib/py4j-0.10.9.9-src.zip/py4j/java_gateway.py", line 1362, in __call__
+  File "/opt/spark/python/lib/pyspark.zip/pyspark/errors/exceptions/captured.py", line 262, in deco
+pyspark.errors.exceptions.captured.AnalysisException: [UNRESOLVED_COLUMN.WITH_SUGGESTION] A column, variable, or function parameter with name `stak` cannot be resolved. Did you mean one of the following? [`stake`, `status`, `bet_id`, `player_id`]. SQLSTATE: 42703;
+'Aggregate [player_id#1], [player_id#1, 'sum('stak) AS staked#4]
++- Filter NOT (status#3 = void)
+   +- LogicalRDD [bet_id#0, player_id#1, stake#2, status#3], false

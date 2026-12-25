@@ -1,0 +1,56 @@
+### airflow/dags/nightly.py
+from airflow.sdk import dag, task
+from airflow.providers.standard.operators.bash import BashOperator
+
+@dag(schedule=None, catchup=False)
+def nightly():
+    load = BashOperator(task_id="load", bash_command="cd /opt/project && python pipelines/load.py")
+    load
+
+    @task
+    def count():
+        rows = {"bets": 5}
+        print("counting")
+        return rows["players"]
+    count()
+
+    missing = BashOperator(task_id="missing", bash_command="cd /opt/project && python pipelines/lod.py")
+    missing
+
+nightly()
+### message
+▶ Log message source details▶ Pre Execute
+[2026-12-25 10:20:15] INFO - counting
+[2026-12-25 10:20:15] ERROR - Task failed with exception
+KeyError: 'players'
+File "/home/airflow/.local/lib/python3.13/site-packages/airflow/sdk/execution_time/task_runner.py", line 1680 in _run_task_and_map_outcome
+result = _execute_task(context=context, ti=ti, log=log)
+
+File "/home/airflow/.local/lib/python3.13/site-packages/airflow/sdk/execution_time/tracing.py", line 57 in wrapper
+return f(*inner_args, **inner_kwargs)
+
+File "/home/airflow/.local/lib/python3.13/site-packages/airflow/sdk/execution_time/task_runner.py", line 2445 in _execute_task
+result = _run_execute_callable(context, execute, task)
+
+File "/home/airflow/.local/lib/python3.13/site-packages/airflow/sdk/execution_time/tracing.py", line 57 in wrapper
+return f(*inner_args, **inner_kwargs)
+
+
+File "/home/airflow/.local/lib/python3.13/site-packages/airflow/sdk/bases/operator.py", line 467 in wrapper
+return func(self, *args, **kwargs)
+
+File "/home/airflow/.local/lib/python3.13/site-packages/airflow/sdk/bases/decorator.py", line 449 in execute
+return_value = super().execute(context)
+
+File "/home/airflow/.local/lib/python3.13/site-packages/airflow/sdk/bases/operator.py", line 467 in wrapper
+return func(self, *args, **kwargs)
+
+File "/home/airflow/.local/lib/python3.13/site-packages/airflow/providers/standard/operators/python.py", line 240 in execute
+return_value = self.execute_callable()
+
+File "/home/airflow/.local/lib/python3.13/site-packages/airflow/providers/standard/operators/python.py", line 300 in execute_callable
+return runner.run(*self.op_args, **self.op_kwargs)
+
+
+File "/opt/airflow/dags/nightly.py", line 13 in count
+return rows["players"]

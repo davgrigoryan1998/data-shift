@@ -212,11 +212,12 @@ def ask(pid: str, n: int) -> dict:
 
 
 def run(pid: str, code: str) -> dict:
-    """The Run button. It changes nothing in the game. In a technical screen, an error is only the message of the database, like in a real one."""
+    """The Run button. It changes nothing in the game. In a technical screen, an error is only the message of the database or of Python, like in a real one."""
     _problem(pid)
     out = livecode.try_out(pid, _code(code))
     if _on_screen(pid):
-        out.pop("why", None)
+        for part in (out, *out.get("calls", [])):
+            part.pop("why", None)
     return out
 
 
@@ -376,7 +377,7 @@ def screen_submit(pid: str, code: str) -> dict:
             c["passed"][pid] = round(seconds)
             c["answers"][pid] = code
         save(s)
-    checks, special = rep.items[:2], rep.items[2:]
+    checks, special = [{k: v for k, v in i.items() if k != "why"} for i in rep.items[:2]], rep.items[2:]     # nobody explains an error in a real one
     right = sum(i["ok"] for i in special)
     if special:
         checks = checks + [{"ok": right == len(special), "label": "The special cases", "detail": f"It works for {right} of {len(special)}."}]

@@ -142,7 +142,7 @@
       } else {
         for (const c of res.calls) {
           out.push(h("div", { class: "lc-call " + (c.ok ? "ok" : "bad") }, mark(c.ok), h("div", null, h("code", null, c.call),
-            c.error ? h("p", { class: "lc-gives" }, mdInline(c.error)) : h("p", { class: "lc-gives" }, "gives ", h("code", null, c.gives)),
+            c.why ? whyEl(c.why) : c.error ? h("p", { class: "lc-gives" }, mdInline(c.error)) : h("p", { class: "lc-gives" }, "gives ", h("code", null, c.gives)),
             c.ok ? null : h("p", { class: "lc-gives" }, "should be ", h("code", null, c.want)))));
         }
       }

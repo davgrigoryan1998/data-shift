@@ -1,0 +1,18 @@
+### cloud/jobs/typo.py
+from pyspark.sql import SparkSession, functions as F
+
+spark = SparkSession.builder.appName("typo").getOrCreate()
+bets = spark.range(5).withColumn("stake", F.lit(2))
+print(bets.stak)
+### message
+WARNING: Using incubator modules: jdk.incubator.vector
+Using Spark's default log4j profile: org/apache/spark/log4j2-defaults.properties
+26/12/25 06:17:11 INFO SparkContext: Running Spark version 4.3.0
+26/12/25 06:17:11 INFO SparkContext: OS info Linux, 6.18.58.1-microsoft-standard-WSL2, amd64
+26/12/25 06:17:11 INFO SparkContext: Java version 21.0.13+9-LTS
+26/12/25 06:17:12 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+Traceback (most recent call last):
+  File "/cloud/jobs/typo.py", line 5, in <module>
+    print(bets.stak)
+  File "/opt/spark/python/lib/pyspark.zip/pyspark/sql/classic/dataframe.py", line 1094, in __getattr__
+pyspark.errors.exceptions.base.PySparkAttributeError: [ATTRIBUTE_NOT_SUPPORTED] Attribute `stak` is not supported.

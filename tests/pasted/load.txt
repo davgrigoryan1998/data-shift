@@ -1,0 +1,42 @@
+### etl/load.py
+import psycopg
+
+from helpers import clean
+
+QUERY = """
+SELECT p.username,
+       sum(b.stak) AS total
+FROM players p
+JOIN bets b ON b.player_id = p.player_id
+GROUP BY p.username
+"""
+
+
+def main():
+    rows = [{"player": " anna ", "stake": "12.50"}, {"player": "ben", "stake": "free"}]
+    try:
+        print([clean(r) for r in rows])
+    except ValueError as exc:
+        print("skipped:", exc)
+    with psycopg.connect(host="127.0.0.1", port=55439, user="test", password="test-only", dbname="test") as con:
+        for row in con.execute(QUERY):
+            print(row)
+
+
+if __name__ == "__main__":
+    main()
+### message
+skipped: could not convert string to float: 'free'
+Traceback (most recent call last):
+  File "<ROOT>\etl\load.py", line 26, in <module>
+    main()
+    ~~~~^^
+  File "<ROOT>\etl\load.py", line 21, in main
+    for row in con.execute(QUERY):
+               ~~~~~~~~~~~^^^^^^^
+  File "C:\Users\anna\data-shift\.venv\Lib\site-packages\psycopg\connection.py", line 304, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedColumn: column b.stak does not exist
+LINE 3:        sum(b.stak) AS total
+                   ^
+HINT:  Perhaps you meant to reference the column "b.stake".

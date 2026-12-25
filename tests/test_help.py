@@ -41,6 +41,12 @@ REAL_ERRORS = {
         "WSL or Docker says that virtualization",
     "failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine; check if the path is correct and if the daemon is running: open //./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified.":
         "Docker says failed to connect",
+    "no configuration file provided: not found":
+        "Docker says no configuration file provided",
+    'service "db" is not running':
+        'Docker says service "db" is not running',
+    'service "db" has no container to start':
+        'Docker says service "db" is not running',
     "Error response from daemon: failed to set up container networking: driver failed programming external connectivity on endpoint data-shift-db-1 (d5292ac7805e): Bind for 0.0.0.0:5432 failed: port is already allocated":
         "port is already allocated when I start the database",
     "Error response from daemon: failed to set up container networking: driver failed programming external connectivity on endpoint data-shift-airflow-1 (d5292ac7805e): Bind for 127.0.0.1:8080 failed: port is already allocated":

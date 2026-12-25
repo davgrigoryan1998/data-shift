@@ -249,7 +249,7 @@ LEVEL = {
 
                 Press **Run checks** below. The game reads your files and connects to your database. It never changes anything. If a check fails, its message tells you what to fix.
 
-                Something doesn't work? Open **Help** in the sidebar: the setup doctor checks your computer, and the frequent problems explain the most common errors.
+                Did a program show you an error? [Paste the message here](#error), and the game tells you what it means. And if something doesn't start at all, open **Help** in the sidebar: the setup doctor checks your computer.
 
                 ## Plan B: PostgreSQL installed on Windows (no Docker)
 
@@ -478,7 +478,7 @@ LEVEL = {
 
                 Press **Run checks**. Every check tells you what it looked at, and what to fix if it failed.
 
-                Something doesn't work? Open **Help** in the sidebar: the setup doctor checks your computer, and the frequent problems explain the most common errors.
+                Did a program show you an error? [Paste the message here](#error), and the game tells you what it means. And if something doesn't start at all, open **Help** in the sidebar: the setup doctor checks your computer.
             """),
             "objectives": [
                 "**Steps 1–5:** `generator/generate.py` connects using `.env` (no password in the code), creates `players` with its constraints, and inserts 1,000 players.",
@@ -762,7 +762,7 @@ LEVEL = {
                 python generator/generate.py
                 ```
 
-                *You should see,* after a few seconds: `Inserted 1000 players, 20 games, 100000 bets, 2000 transactions` (with your own number of games). An error? Read its last line, fix it and run it again. Nothing was saved, so nothing can be half done.
+                *You should see,* after a few seconds: `Inserted 1000 players, 20 games, 100000 bets, 2000 transactions` (with your own number of games). An error? Read its last line, or [paste all of it here](#error). Then fix it, and run the script again. Nothing was saved, so nothing can be half done.
 
                 ## Step 7. Look at the business
 
@@ -802,7 +802,7 @@ LEVEL = {
 
                 Press **Run checks**. If a rule is broken, the message tells you by how many rows.
 
-                Something doesn't work? Open **Help** in the sidebar: the setup doctor checks your computer, and the frequent problems explain the most common errors.
+                Did a program show you an error? [Paste the message here](#error), and the game tells you what it means. And if something doesn't start at all, open **Help** in the sidebar: the setup doctor checks your computer.
             """),
             "objectives": [
                 "**Step 1:** `games`, `bets` and `transactions` exist, with primary keys, foreign keys and money as `numeric`.",

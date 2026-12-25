@@ -1,0 +1,11 @@
+### message
+psql:/tmp/q.sql:5: ERROR:  column b.stak does not exist
+LINE 2:        sum(b.stak) AS total
+                   ^
+HINT:  Perhaps you meant to reference the column "b.stake".
+psql:/tmp/q.sql:6: ERROR:  syntax error at or near "FORM"
+LINE 1: SELECT * FORM players;
+                 ^
+psql:/tmp/q.sql:7: ERROR:  column "players.username" must appear in the GROUP BY clause or be used in an aggregate function
+LINE 1: SELECT country, username, count(*) FROM players GROUP BY cou...
+                        ^

@@ -1,0 +1,25 @@
+### cloud/jobs/read.py
+from pyspark.sql import SparkSession
+
+spark = SparkSession.builder.appName("read").getOrCreate()
+bets = spark.read.parquet("/cloud/lake/bets")
+print(bets.count())
+### message
+WARNING: Using incubator modules: jdk.incubator.vector
+Using Spark's default log4j profile: org/apache/spark/log4j2-defaults.properties
+26/12/25 06:17:11 INFO SparkContext: Running Spark version 4.3.0
+26/12/25 06:17:11 INFO SparkContext: OS info Linux, 6.18.58.1-microsoft-standard-WSL2, amd64
+26/12/25 06:17:11 INFO SparkContext: Java version 21.0.13+9-LTS
+26/12/25 06:17:12 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+java.io.FileNotFoundException: File /cloud/lake/bets does not exist
+	at org.apache.hadoop.fs.RawLocalFileSystem.deprecatedGetFileStatus(RawLocalFileSystem.java:980)
+	at org.apache.hadoop.fs.RawLocalFileSystem.getFileLinkStatusInternal(RawLocalFileSystem.java:1301)
+	at org.apache.hadoop.fs.RawLocalFileSystem.getFileStatus(RawLocalFileSystem.java:970)
+	at org.apache.hadoop.fs.FilterFileSystem.getFileStatus(FilterFileSystem.java:462)
+Traceback (most recent call last):
+  File "/cloud/jobs/read.py", line 4, in <module>
+    bets = spark.read.parquet("/cloud/lake/bets")
+  File "/opt/spark/python/lib/pyspark.zip/pyspark/sql/readwriter.py", line 699, in parquet
+  File "/opt/spark/python/lib/py4j-0.10.9.9-src.zip/py4j/java_gateway.py", line 1362, in __call__
+  File "/opt/spark/python/lib/pyspark.zip/pyspark/errors/exceptions/captured.py", line 262, in deco
+pyspark.errors.exceptions.captured.AnalysisException: [PATH_NOT_FOUND] Path does not exist: file:/cloud/lake/bets. SQLSTATE: 42K03
