@@ -10,14 +10,17 @@ import os
 import re
 import subprocess
 import sys
+import time
 import unittest
 
 import duckdb
+import psycopg
 
 from tests import helpers, test_level5 as l5
 from tests.helpers import DBT_EXE, REPO, blocks, failed
 from tests.test_level4 import COHORTS, MART
 from tests.test_level7 import VOLUME
+from datashift import plans
 from datashift.checks import base, level2, level3, level4, level5, level7
 from datashift.content import MISSIONS
 from datashift.paths import ROOT
@@ -73,6 +76,13 @@ def warehouse(sql: str) -> list[tuple]:
 def app(sql: str) -> list[tuple]:
     with base.connect() as conn:
         return conn.execute(sql).fetchall()
+
+
+def change(*queries: str) -> None:
+    """What a player changes in the app's database with DBeaver."""
+    with psycopg.connect(**base.conn_params(), autocommit=True) as conn:
+        for sql in queries:
+            conn.execute(sql)
 
 
 class Guides(unittest.TestCase):
@@ -218,6 +228,8 @@ class WarehouseTest(Guides):
         self.assertGreaterEqual(len(warehouse(batches)), 2)
         self.passes(level3.incremental({}))
 
+        self.slow_queries()
+
         # 3.4
         zone, newest = blocks("3.4", "sql")
         self.assertEqual(zone.strip(), "SET TimeZone = 'UTC';")
@@ -243,6 +255,90 @@ class WarehouseTest(Guides):
         run("pipelines/ingest_bets.py", "--incremental")
         run("pipelines/reconcile.py")
         self.passes(level3.incident_repair({"mark": second.extra["mark"]}))
+
+    def slow_queries(self):
+        """3.E: every sentence of the guide about a plan, and the usual mistakes on the way."""
+        page, first, day, calculation, most, newest, changes, used, status, lost, drop = blocks("3.E", "sql")
+        steps = lambda sql: [s["name"] for s in plans.read([r[0] for r in app(sql)])["steps"]]
+
+        def wrong(*words: str) -> None:
+            rep = level3.indexes({})
+            self.assertFalse(rep.passed)
+            for text in words:
+                self.assertIn(text, " | ".join(f"{label}: {detail}" for label, detail in failed(rep)))
+
+        def index(*columns: str):
+            change("DROP INDEX IF EXISTS try_it", f"CREATE INDEX try_it ON bets ({', '.join(columns)})")
+
+        # Step 1: the plan in the guide is the one that the player sees. Postgres counts the rows by itself, about a minute after the generator.
+        change("ANALYZE bets")
+        wrong("Create it there (step 2)", "Run the `CREATE INDEX` from step 2", "Look at the `WHERE` of your load")
+        before = plans.read([r[0] for r in app(page)])
+        self.assertEqual(steps(page), ["Seq Scan", "Sort", "Limit"])
+        bets = app("SELECT count(*) FROM bets WHERE player_id = 42")[0][0]          # 30, and the app's activity can add a few
+        self.assertTrue(30 <= bets < 40, bets)
+        self.assertEqual((before["steps"][0]["rows"], before["steps"][1]["rows"]), (bets, 5))
+        self.assertEqual(before["say"][0]["tone"], "bad")
+        self.assertTrue(1000 < before["pages"] < 1100, before["pages"])
+
+        # Step 2, but first the wrong ways.
+        index("player_id")
+        wrong("`try_it` starts with the player, but `placed_at` isn't its second column")
+        index("placed_at", "player_id")
+        wrong("`try_it` is sorted by `placed_at` first")
+        change("DROP INDEX try_it", first, first)               # a second time does no harm
+        self.assertEqual(steps(page), ["Index Scan Backward", "Limit"])
+        after = plans.read([r[0] for r in app(page)])
+        self.assertEqual((after["pages"], after["say"][0]["tone"]), (8, "good"))
+
+        # Step 3: the index is there, and Postgres doesn't take it.
+        for sql in (day, calculation, most):
+            self.assertEqual(steps(sql), ["Seq Scan"], sql)
+        self.assertIn("calculates something", plans.read([r[0] for r in app(calculation)])["say"][0]["fix"])
+        share = app("SELECT avg((player_id > 1000)::int) FROM bets")[0][0]
+        self.assertTrue(0.75 < share < 0.85, share)             # "four of five bets"
+
+        # Step 4: the player's own index, and the load that uses it.
+        file = ROOT / level3.INDEX_FILE
+        file.write_text(first, encoding="utf-8")
+        run("-m", "datashift.tools.app_activity")
+        mark = warehouse(newest)[0][0]
+        changes = re.sub(r"'[^']*'", f"'{mark.isoformat(' ')}'", changes)
+        self.assertEqual(plans.read([r[0] for r in app(changes)])["steps"][0] | {"ms": 0, "pages": 0, "text": "", "guess": 0},
+                         {"name": "Seq Scan", "on": "bets", "text": "", "rows": 700, "of": app("SELECT count(*) FROM bets")[0][0], "guess": 0, "pages": 0, "loops": 1, "ms": 0})
+        index("placed_at", "updated_at")
+        wrong("`try_it` has `updated_at`, but not as its first column", "Run `python pipelines/ingest_bets.py --incremental`")
+        index("date(updated_at AT TIME ZONE 'UTC')")
+        wrong("`try_it` is sorted by a calculation")
+        mine = "CREATE INDEX bets_updated_idx ON bets (updated_at);"
+        change("DROP INDEX try_it", mine)
+        self.assertEqual(steps(changes), ["Bitmap Index Scan", "Bitmap Heap Scan"])
+        found = app(changes)
+        self.assertTrue(100 < plans.read([r[0] for r in found])["pages"] < 400, "\n".join(r[0] for r in found))
+        wrong("There's no `CREATE INDEX … ON bets (updated_at)` in it")
+        file.write_text(first + mine, encoding="utf-8")
+        wrong("Your load has fetched the newest changes")
+
+        def uses() -> int:
+            time.sleep(1.5)                                     # Postgres writes these numbers down with a small delay
+            return {name: n for name, n, _size in app(used)}["bets_updated_idx"]
+        count = uses()
+        self.assertRegex(run("pipelines/ingest_bets.py", "--incremental"), r": 700 bets")
+        self.assertGreater(uses(), count)
+        self.passes(level3.indexes({}))
+
+        # Step 5: an index that nobody uses.
+        change(status)
+        self.assertEqual(steps(lost), ["Seq Scan"])
+        wrong("`bets_status_idx`: no query uses it. Remove it with `DROP INDEX bets_status_idx;`")
+        change(drop)
+        index("player_id")
+        wrong("`try_it`: `bets_player_placed_idx` can do the same")
+        change("DROP INDEX try_it", "ANALYZE bets")
+        self.assertEqual([steps(sql) for sql in (day, calculation, most)], [["Seq Scan"]] * 3)
+        rep = level3.indexes({})
+        self.passes(rep)
+        self.assertRegex(" ".join(str(i["detail"]) for i in rep.items), r"\b\d\d? pages instead of 1,0\d\d")
 
     def test_level_4(self):
         # 4.2: connect() from 3.2, and one statement per table.

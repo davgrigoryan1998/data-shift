@@ -368,6 +368,20 @@ ONCALL = [
                  "Run the job every minute", "Delete the watermark after each run"],
      "answer": 1,
      "explain": "Progress must be recorded after the work is done. Otherwise a crash skips data forever."},
+    {"id": "oc-index-lock", "after": "3.E", "difficulty": 2, "npc": "sam", "title": "Saturday, 20:05: nobody can bet",
+     "text": md("""
+        Players can open the app and see their old bets, but every new bet hangs. The database is running, and it isn't even busy. Somebody started this at 20:04, and it's still running:
+
+        ```sql
+        CREATE INDEX bets_game_idx ON bets (game_id);
+        ```
+
+        What do you do?
+     """),
+     "options": ["Wait. An index only reads the table", "Stop it, so that people can bet again. Then build it later with CREATE INDEX CONCURRENTLY",
+                 "Restart the app", "Create a second index, so the first one is ready sooner"],
+     "answer": 1,
+     "explain": "A normal CREATE INDEX lets people read, but it stops all writing until it's ready. With CONCURRENTLY it takes longer, and the app goes on."},
     {"id": "oc-deletes", "after": "3.1", "difficulty": 2, "npc": "maya", "title": "Chargebacks that never left",
      "text": md("""
         The app deletes a deposit when the bank reverses it (a chargeback). Finance says the warehouse still shows deposits that no longer exist. The pipeline loads `transactions` incrementally by `updated_at`.

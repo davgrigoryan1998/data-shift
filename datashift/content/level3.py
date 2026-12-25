@@ -1,10 +1,11 @@
 from ..checks import level3 as checks
 from ._md import md
+from .level3_index import INDEX_TASK
 
 LEVEL = {
     "id": 3,
     "name": "Moving Data",
-    "topic": "Full and incremental loads, watermarks, upserts, CDC",
+    "topic": "Full and incremental loads, watermarks, upserts, CDC, indexes",
     "book": "Fundamentals of Data Engineering, Ch. 7",
     "stage": "Playline grows: 60 people · 50,000 players",
     "blurb": "Files once a night aren't enough anymore. Build a pipeline that moves bets from the app into Playline's first warehouse every hour, copying only what changed, and learn why \"only what changed\" is harder than it sounds.",
@@ -440,6 +441,7 @@ LEVEL = {
             """)},
             "debrief": [("sam", "I've been hammering the app all morning and your warehouse keeps up. Respect 🫡")],
         },
+        INDEX_TASK,
         # ------------------------------------------------------------------ 3.4
         {
             "id": "3.4",
@@ -664,7 +666,7 @@ LEVEL = {
             ],
             "hints": [
                 {"cost": 1, "text": "A small reconciliation: run `SELECT status, count(*), sum(payout) FROM bets GROUP BY status` on both sides, compare the results in Python, and `json.dump({\"ok\": not diffs, \"differences\": diffs}, f)`. Create `data/state/` if it doesn't exist."},
-                {"cost": 2, "text": "Re-checking open bets inside the incremental run:\n\n```sql\nCREATE TEMP TABLE changes AS\nSELECT * FROM pg.public.bets\nWHERE updated_at > ?\n   OR bet_id IN (SELECT bet_id FROM raw.bets WHERE status = 'open');\n```\n\nThen upsert `changes` as before. The watermark is still the largest updated_at in raw.bets."},
+                {"cost": 2, "text": "Re-checking open bets inside the incremental run:\n\n```sql\nCREATE TEMP TABLE changes AS\nSELECT * FROM pg.public.bets\nWHERE updated_at > ?\n   OR bet_id IN (SELECT bet_id FROM raw.bets WHERE status = 'open');\n```\n\nThen upsert `changes` as before. The watermark is still the largest updated_at in raw.bets.\n\nThis version reads the whole table of the app again: Postgres can't know which bets are open in *your* warehouse, so DuckDB fetches everything and compares. For 100,000 bets, that takes a tenth of a second. With 100 million, you'd fetch only the changes every hour, and re-check the open bets once a night."},
             ],
             "codex": {"title": "Reconciliation and mutable windows", "text": md("""
                 **Reconcile** regularly: compare counts and sums between source and copy, and alert on differences. Silent bugs become loud.

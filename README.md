@@ -84,6 +84,7 @@ A finished query only shows you its result, not what happened on the way. **Watc
 - Below them, you get the same explanation as in the checks, the line of your own file with a button that opens it in VS Code, and a tip on how to read such a message without the game.
 - It works with Python, PostgreSQL (in DBeaver, in `psql` or in a script), DuckDB, dbt, pytest, Airflow, Spark and pip, also with the files of your own project in Level 10.
 - DBeaver only says `Position: 17`. Paste your query, too, and the game marks the word.
+- A slow query isn't an error, but the same window helps: run the query in Postgres with `EXPLAIN (ANALYZE, BUFFERS)` in front, and paste the plan. You see its steps in their real order, how many rows each one reads and keeps, and what makes it slow.
 - Is the database switched off, or the password wrong? Then your code is fine, and the game says that, and what to do.
 - It never runs your code for this. It only reads: the text, your files, and the names of your tables. Nothing leaves your computer.
 
@@ -120,7 +121,7 @@ Do you have an error message? Paste it into the box at the top of the same page,
   - It reads ads in English, and simple ones in Russian. The reader works with fixed rules, without AI, so press the marked words and check if it understood the ad.
 - **🗓️ Your plan.** Say how many hours you have in a normal week, and every level gets a date: when Level 1 is done, when job ads start to fit you, when the whole course is done.
   - You choose hours, not days. All dates count again from today, so a week without time only moves the plan, and there's nothing to catch up on.
-  - The whole course is about 87 hours of work. That number and the time of every task are guesses. After three finished tasks, the game uses your own speed.
+  - The whole course is about 89 hours of work. That number and the time of every task are guesses. After three finished tasks, the game uses your own speed.
   - **How much time do you have now?** On the home page, choose 15 minutes, 30 minutes, one hour or two, and the game picks what fits: review cards, an alert, and the next steps of your task. It remembers which steps you've ticked.
 - **📄 Portfolio.** On the Career page, the game writes `PORTFOLIO.md`: what you built, with links to your own code. Commit it with your work.
 
@@ -131,7 +132,7 @@ Do you have an error message? Paste it into the box at the top of the same page,
 | 0 | Onboarding | What a data engineer does, your tools | playable |
 | 1 | The First Database | Source systems, Postgres, Python from zero (first script to functions), SQL from zero (`SELECT` to `LEFT JOIN`), Git (commits and branches) | playable |
 | 2 | Storage and File Formats | CSV, JSON, Parquet, partitions, DuckDB, idempotency | playable |
-| 3 | Moving Data | Full and incremental loads into a DuckDB warehouse, watermarks, upserts, reconciliation, CDC | playable |
+| 3 | Moving Data | Full and incremental loads into a DuckDB warehouse, watermarks, upserts, slow queries and indexes, reconciliation, CDC | playable |
 | 4 | The Data Warehouse | How warehouses work and charge, window frames, cohort retention, marts | playable |
 | 5 | Data Modeling with dbt | dbt staging and marts, tests, star schema, history with snapshots (SCD type 2), seeds, data contracts | playable |
 | 6 | Automation with Airflow | Airflow in Docker, DAGs, schedules, retries, alerts, clearing failed runs | playable |

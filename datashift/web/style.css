@@ -572,6 +572,33 @@ a.task-row:hover { border-color: var(--line-2); transform: translateX(3px); }
 .tl-note.bad .ico { color: var(--bad); }
 @media (max-width: 640px) { .tl { padding: 15px 14px; } .tl-bar b { padding: 0 6px; font-size: 0.86rem; } }
 
+/* ```pages in a guide: a table as a wall of small squares, and the way through an index */
+.pg-plot { display: flex; flex-direction: column; gap: 6px; }
+.pg .tl-name { margin: 0; }
+.pg-index { display: flex; flex-direction: column; gap: 7px; margin-bottom: 8px; transition: opacity 0.3s; }
+.pg-index.off { opacity: 0.32; }
+.pg-level { display: flex; gap: 5px; }
+.pg-level span { flex: 1 1 0; min-width: 0; padding: 6px 4px; border: 1px solid var(--line-2); border-radius: 8px; color: var(--muted); background: var(--surface); font-size: 0.82rem; font-variant-numeric: tabular-nums; text-align: center; line-height: 1.3; }
+.pg-index:not(.off) .on { border-color: transparent; background: var(--t-field); color: light-dark(#fff, #10152a); font-weight: 700; }
+.pg-map svg { display: block; width: 100%; height: auto; overflow: visible; }
+.pg-all { fill: light-dark(#c9d1e6, #333d60); }
+.pg-read { fill: var(--bad); animation: pg-scan 1.3s linear both; }
+.pg-one { fill: var(--t-field); stroke: var(--surface-2); stroke-width: 0.35; animation: pg-hit 0.45s 0.25s cubic-bezier(0.3, 1.5, 0.6, 1) both; transform-box: fill-box; transform-origin: center; }
+@keyframes pg-scan { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes pg-hit { from { transform: scale(0); } }
+.pg-say { display: flex; flex-direction: column; gap: 6px; }
+.pg-sum { font: 700 1.3rem var(--display); }
+.pg-level i { font-style: normal; }
+.pg-level i + i::before { content: " · "; }
+@media (max-width: 640px) {
+  .pg-level { gap: 3px; }
+  .pg-level span { padding: 5px 1px; font-size: 0.7rem; border-radius: 6px; }
+  .pg-level i { display: block; white-space: nowrap; }
+  .pg-level i + i::before { content: none; }
+  .pg-level span:nth-last-child(7) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .pg-read, .pg-one { animation: none; } }
+
 .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 13px; }
 table { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 th, td { text-align: left; padding: 9px 15px; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -1388,6 +1415,31 @@ button.ro-part:hover { border-color: var(--gold); }
 .err-print pre { flex: 1; min-width: 0; margin: 0; font: 0.88rem/1.6 var(--mono); overflow-x: auto; }
 .err-how { display: flex; gap: 12px; color: var(--muted); }
 .err-how .ico { flex: none; width: 20px; height: 20px; margin-top: 3px; color: var(--t-lore); }
+
+/* A query plan in plain words (errors.js): one row for each step, with a bar for the rows that it read and the ones that went on */
+.qp { display: flex; flex-direction: column; gap: 14px; }
+.qp p { margin: 0; }
+.qp-say { --tone: var(--gold-ink); --soft: var(--gold-soft); display: flex; gap: 12px; padding: 13px 17px; border-radius: 14px; background: var(--soft); }
+.qp-say.bad { --tone: var(--bad); --soft: color-mix(in srgb, var(--bad) 11%, transparent); }
+.qp-say.good { --tone: var(--brand-ink); --soft: var(--brand-soft); }
+.qp-say > .ico { flex: none; width: 20px; height: 20px; margin-top: 3px; color: var(--tone); }
+.qp-say > div { display: flex; flex-direction: column; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.qp-say p:first-child { font-weight: 600; }
+.qp-steps { position: relative; display: flex; flex-direction: column; gap: 18px; margin: 4px 0 0; padding: 0; list-style: none; counter-reset: qp; }
+.qp-steps li { position: relative; display: flex; flex-direction: column; gap: 5px; padding-left: 48px; counter-increment: qp; overflow-wrap: anywhere; }
+.qp-steps li::before { content: counter(qp); position: absolute; left: 0; top: -2px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--surface-3); font-weight: 700; font-size: 0.9rem; }
+.qp-steps li:not(:last-child)::after { content: ""; position: absolute; left: 15px; top: 36px; bottom: -14px; width: 2px; background: var(--line-2); }
+.qp-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-weight: 700; }
+.qp-name code { padding: 0; border: 0; background: none; font: 700 0.95rem/1.5 var(--mono); }
+.qp-name span { color: var(--muted); font-size: 0.86rem; font-weight: 600; }
+.qp-rows { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 0.88rem; }
+.qp-rows > span:last-child { flex: none; min-width: 150px; }
+.qp-rows strong { color: var(--text); }
+.qp-bar { flex: 1 1 auto; min-width: 0; height: 12px; }
+.qp-bar i, .qp-bar b { display: block; height: 100%; min-width: 3px; }
+.qp-bar i { border-radius: 4px; overflow: hidden; background: color-mix(in srgb, var(--t-field) 24%, transparent); }
+.qp-bar b { background: var(--t-field); }
+@media (max-width: 640px) { .qp-steps li { padding-left: 42px; } .qp-rows { flex-direction: column; align-items: stretch; gap: 5px; } .qp-bar { flex: none; } }
 .faq-group h3 { font-size: 1.08rem; margin: 0 0 10px; }
 .faq { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
 .faq details + details { border-top: 1px solid var(--line); }

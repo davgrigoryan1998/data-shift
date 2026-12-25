@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import re
 
 from ..paths import ROOT
 from . import sqlgrade
@@ -187,6 +188,142 @@ def incremental(ctx) -> Report:
               f"{batches} batches in raw.bets" if batches >= 2 else
               "Every row has the same _batch_id. An incremental run should only touch the rows it loaded.")
     _compare(rep, pg, wh, "The warehouse matches the app again (no duplicates, statuses up to date)")
+    return rep
+
+
+# ---------------------------------------------------------------- 3.E Slow queries and indexes
+
+INDEX_FILE = "sql/3.E_indexes.sql"
+START_PAGE = "SELECT bet_id, placed_at, stake, status, payout FROM bets WHERE player_id = %s ORDER BY placed_at DESC LIMIT 5"
+CHANGES = "SELECT * FROM bets WHERE updated_at > %s"
+
+
+def _indexes(conn) -> dict[str, list[str]]:
+    """The indexes of the table bets, with their columns in order. One that covers only a part of the table isn't in it, and a broken one either."""
+    out: dict[str, list[str]] = {}
+    for name, column in rows(conn, """
+            SELECT i.relname, pg_get_indexdef(x.indexrelid, k.n::int, true)
+            FROM pg_index x
+            JOIN pg_class i ON i.oid = x.indexrelid
+            JOIN pg_class t ON t.oid = x.indrelid
+            JOIN pg_namespace s ON s.oid = t.relnamespace
+            CROSS JOIN LATERAL generate_series(1, x.indnkeyatts) AS k(n)
+            WHERE s.nspname = 'public' AND t.relname = 'bets' AND x.indisvalid AND x.indpred IS NULL
+            ORDER BY i.relname, k.n"""):
+        out.setdefault(name, []).append(column.strip('"').lower())
+    return out
+
+
+def _plan(conn, sql: str, params: tuple) -> dict:
+    """What Postgres does for this query: the names of its steps, the indexes that it uses, and the pages that it reads."""
+    top = rows(conn, "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + sql, params)[0][0][0]["Plan"]
+    steps, indexes, todo = [], [], [top]
+    while todo:
+        step = todo.pop()
+        steps.append(step["Node Type"])
+        indexes += [step["Index Name"]] if "Index Name" in step else []
+        todo += step.get("Plans", [])
+    return {"steps": steps, "indexes": indexes, "pages": top.get("Shared Hit Blocks", 0) + top.get("Shared Read Blocks", 0)}
+
+
+def _sizes(conn) -> dict:
+    """How many pages the table has, a player with many bets, and the time of the 200th newest change."""
+    pages, player, since = rows(conn, """
+        SELECT (SELECT pg_relation_size('bets') / 8192), (SELECT player_id FROM bets GROUP BY player_id ORDER BY count(*) DESC, player_id LIMIT 1),
+               (SELECT updated_at FROM bets ORDER BY updated_at DESC OFFSET 199 LIMIT 1)""")[0]
+    return {"pages": pages, "player": player, "since": since}
+
+
+def _in_file(text: str) -> list[list[str]]:
+    """The columns of every CREATE INDEX for bets in the player's file."""
+    text = re.sub(r"--[^\n]*|/\*.*?\*/", " ", text, flags=re.S)
+    found = re.findall(r'\bcreate\s+(?:unique\s+)?index\b[^;(]*?\bon\s+(?:only\s+)?(?:"?public"?\s*\.\s*)?"?bets"?\s*(?:using\s+btree\s*)?\(((?:[^()]|\([^()]*\))*)\)', text, re.I)
+    return [[re.sub(r"\s+(?:asc|desc|nulls\s+(?:first|last))\b", "", c, flags=re.I).strip().strip('"').lower() for c in re.split(r",(?![^(]*\))", cols)] for cols in found]
+
+
+def _for_page(indexes: dict[str, list[str]]) -> tuple[str | None, str]:
+    """The index for the start page, or why there's none yet."""
+    good = next((n for n, cols in indexes.items() if cols[:2] == ["player_id", "placed_at"]), None)
+    if good:
+        return good, ""
+    for name, cols in indexes.items():
+        if cols[:2] == ["placed_at", "player_id"]:
+            return None, f"`{name}` is sorted by `placed_at` first, so the bets of one player are everywhere in it. Remove it with `DROP INDEX {name};`, and turn the two columns around: `(player_id, placed_at)`."
+        if cols[0] == "player_id":
+            return None, f"`{name}` starts with the player, but `placed_at` isn't its second column. So Postgres still has to sort all bets of the player. Remove it with `DROP INDEX {name};`, and create one on `(player_id, placed_at)`."
+    return None, "Run the `CREATE INDEX` from step 2 in DBeaver, in your `playline` database."
+
+
+def _for_load(indexes: dict[str, list[str]]) -> tuple[str | None, str]:
+    """The index for the incremental load, or why there's none yet."""
+    good = next((n for n, cols in indexes.items() if cols[0] == "updated_at"), None)
+    if good:
+        return good, ""
+    for name, cols in indexes.items():
+        again = f" (If the new one gets the same name, run `DROP INDEX {name};` first.)"            # IF NOT EXISTS would do nothing, and say nothing
+        if "updated_at" in cols:
+            return None, f"`{name}` has `updated_at`, but not as its first column. Your load asks for nothing else, so the list has to be sorted by it.{again}"
+        if any("updated_at" in c for c in cols):
+            return None, f"`{name}` is sorted by a calculation. Your load compares `updated_at` itself, so the index needs the column alone.{again}"
+    return None, "Look at the `WHERE` of your load (step 4). Its column needs an index."
+
+
+def _not_needed(indexes: dict[str, list[str]]) -> list[str]:
+    """Indexes that only cost something: on the status, or with the same first columns as another one."""
+    out = []
+    for name, cols in indexes.items():
+        if name.endswith("_pkey") or cols == ["bet_id"]:
+            continue
+        twin = next((n for n, other in indexes.items() if n != name and (other[:len(cols)] == cols) and (len(other) > len(cols) or n < name)), None)
+        if cols[0] == "status":
+            out.append(f"`{name}`: no query uses it. Remove it with `DROP INDEX {name};`")
+        elif twin:
+            out.append(f"`{name}`: `{twin}` can do the same. Remove one of them with `DROP INDEX {name};`")
+    return out
+
+
+def indexes(ctx) -> Report:
+    """3.E: an index for the start page of the app, and one for the player's own load. Postgres itself says if it uses them."""
+    rep = Report()
+    f = ROOT / INDEX_FILE
+    rep.check(f"File at `{INDEX_FILE}`", f.exists(), "" if f.exists() else "Create it there (step 2)")
+    conn = _db(rep)
+    if not conn:
+        return rep
+    with conn:
+        have, size = _indexes(conn), _sizes(conn)
+        page, why = _for_page(have)
+        if rep.check("An index for the five newest bets of a player", page is not None, f"`{page}`" if page else why):
+            got = _plan(conn, START_PAGE, (size["player"],))
+            ok = page in got["indexes"] and "Sort" not in got["steps"]
+            rep.check("Postgres uses it for the start page", ok, f"{got['pages']:,} pages instead of {size['pages']:,}" if ok else
+                      "It still takes another way. Run `ANALYZE bets;` in DBeaver, so that Postgres counts the rows again.")
+        load, why = _for_load(have)
+        if rep.check("An index for the changed bets", load is not None, f"`{load}`" if load else why):
+            got = _plan(conn, CHANGES, (size["since"],))
+            ok = load in got["indexes"]
+            rep.check("Postgres uses it for your load", ok, f"{got['pages']:,} pages instead of {size['pages']:,}, for the newest changes" if ok else
+                      "It still takes another way. Run `ANALYZE bets;` in DBeaver, so that Postgres counts the rows again.")
+        spare = _not_needed(have)
+        if spare or page and load:
+            rep.check("No index that nobody needs", not spare, " ".join(spare))
+        pg = _pg_snapshot(conn)
+    if f.exists():
+        mine = _in_file(f.read_text(encoding="utf-8-sig"))
+        away = [f"({', '.join(have[name])})" for name in (page, load) if name and have[name] not in mine]
+        ok = not away and bool(page and load)
+        rep.check("Your file creates both of them", ok, "" if ok else
+                  f"There's no `CREATE INDEX … ON bets {away[0]}` in it. Without it, the next database is slow again." if away else "It needs one `CREATE INDEX` for each of the two.")
+    con = _wh(rep)
+    if not con:
+        return rep
+    with con:
+        before = len(rep.items)
+        if _check_tables(rep, con):
+            del rep.items[before:]          # these lines are about Task 3.2, so they only help if something is missing
+            _compare(rep, pg, _wh_snapshot(con), "Your load has fetched the newest changes")
+            if not rep.items[-1]["ok"]:
+                rep.items[-1]["detail"] += ". Run `python pipelines/ingest_bets.py --incremental`"
     return rep
 
 

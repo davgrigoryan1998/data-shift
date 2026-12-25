@@ -132,6 +132,28 @@ class WebTest(unittest.TestCase):
                             self.assertRegex(note, rf"{words[n]} (?:bets )?(?:count )?for {name.lower()}|{words[n]} bets count for", mid)
         self.assertEqual(found, 2)
 
+    def test_the_picture_of_pages(self):
+        """```pages in a guide: the page counts the squares, so the words and the lit entries of the index must fit."""
+        words = {"three": 3, "five": 5}
+        found = [(mid, src) for mid, m in MISSIONS.items() for src in re.findall(r"```pages\n(.*?)```", str(m.get("body", "")), re.S)]
+        self.assertEqual([mid for mid, _ in found], ["3.E"])
+        lines = [line.strip().partition(" ")[::2] for line in found[0][1].strip().splitlines()]
+        self.assertEqual(lines[0], ("table", "bets 1056"))
+        tree = [text.split(" | ") for word, text in lines if word == "tree"]
+        lit = [sum(cell[0] == "*" for cell in level) for level in tree]
+        views = found[0][1].split("view ")[1:]
+        takes = [int(n[0]) if (n := re.findall(r"^\s*take (\d+)$", v, re.M)) else 0 for v in views]
+        self.assertEqual(takes, [0, 5, 0])
+        self.assertEqual(lit, [1, 1, 5])                              # the way down, and then the five newest bets
+        self.assertEqual(len(tree[-1]), 7)                            # on a phone, the first of seven is hidden (style.css)
+        self.assertIn("span:nth-last-child(7) { display: none; }", read("style.css"))
+        note = re.search(r"note (.+)", views[1])[1].lower()
+        self.assertEqual([words[w] for w in re.findall(r"(three|five) (?:newest|pages)", note)], [len(tree), 5, 5])
+        self.assertIn("`Buffers: shared hit=1056`", MISSIONS["3.E"]["body"])
+        self.assertIn(f"{len(tree) + 5} pages, not 1,056", MISSIONS["3.E"]["body"])
+        for i, view in enumerate(views):
+            self.assertEqual("wrong" if i != 1 else "note", re.findall(r"^\s*(wrong|note) ", view, re.M)[0])
+
     def test_the_links_to_the_window_for_errors(self):
         """[paste it here](#error) in a guide: md.js makes a button of it, and app.js opens the window. It's the only link of this kind."""
         guides = "".join(f.read_text(encoding="utf-8") for f in (REPO / "datashift" / "content").glob("*.py"))

@@ -22,7 +22,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import NamedTuple
 
-from . import pyerrors, sparkerrors, sqlerrors
+from . import plans, pyerrors, sparkerrors, sqlerrors
 from .checks.base import read_env
 from .paths import ROOT
 from .sqlerrors import Advice, tokens
@@ -72,7 +72,8 @@ def read(text: str, code: str = "", tables: Callable[[], dict[str, list[str]]] |
     why     the explanation, like in the checks. `look` is a line that prints the values, because a message doesn't have them
     how     how to read a text like this
     needs   "query" or "script": without it, the game can't say more. "more": the text isn't complete
-    note    everything else that the player should know, for example that the file has changed"""
+    note    everything else that the player should know, for example that the file has changed
+    plan    only if the text isn't an error, but a query plan (kind "plan"): its steps in plain words, see plans.py"""
     nothing = {**_answer(""), "rows": []}
     try:
         return _read(text[-MOST:], code[-MOST:].replace("\r\n", "\n"), tables) or nothing
@@ -107,6 +108,8 @@ def _answer(kind: str, said: str = "", **more) -> dict:
 
 def _read(text: str, code: str, tables) -> dict | None:
     rows = _clean(text)
+    if plan := plans.read(rows):
+        return {**_answer("plan", plan["say"][0]["what"] if plan["say"] else ""), "rows": [], "plan": plan}
     lines = _airflow(rows)
     answer = _pytest(lines, code, tables) or _dbt(lines) or _python(lines, code, tables) or _command(lines) or _database(lines, code, tables)
     if answer:

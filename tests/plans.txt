@@ -1,0 +1,350 @@
+Real plans from Postgres 16, on the data of the Level 1 generator (tests/test_plans.py reads them)
+
+## limit5
+Limit  (cost=0.42..21.50 rows=5 width=18) (actual time=0.019..0.029 rows=5 loops=1)
+  Buffers: shared hit=8
+  ->  Index Scan Backward using bets_player_placed_idx on bets  (cost=0.42..84.77 rows=20 width=18) (actual time=0.019..0.028 rows=5 loops=1)
+        Index Cond: (player_id = 42)
+        Buffers: shared hit=8
+Planning:
+  Buffers: shared hit=103
+Planning Time: 0.202 ms
+Execution Time: 0.049 ms
+
+## newest no filter
+Limit  (cost=3621.29..3621.87 rows=5 width=12) (actual time=7.566..8.550 rows=5 loops=1)
+  Buffers: shared hit=1093
+  ->  Gather Merge  (cost=3621.29..10386.05 rows=58824 width=12) (actual time=7.565..8.547 rows=5 loops=1)
+        Workers Planned: 1
+        Workers Launched: 1
+        Buffers: shared hit=1093
+        ->  Sort  (cost=2621.28..2768.34 rows=58824 width=12) (actual time=6.066..6.066 rows=3 loops=2)
+              Sort Key: settled_at DESC NULLS LAST
+              Sort Method: top-N heapsort  Memory: 25kB
+              Buffers: shared hit=1093
+              Worker 0:  Sort Method: top-N heapsort  Memory: 25kB
+              ->  Parallel Seq Scan on bets  (cost=0.00..1644.24 rows=58824 width=12) (actual time=0.005..3.121 rows=50300 loops=2)
+                    Buffers: shared hit=1056
+Planning:
+  Buffers: shared hit=3
+Planning Time: 0.063 ms
+Execution Time: 8.569 ms
+
+## lost
+Aggregate  (cost=2451.35..2451.36 rows=1 width=32) (actual time=7.993..7.993 rows=1 loops=1)
+  Buffers: shared hit=1056
+  ->  Seq Scan on bets  (cost=0.00..2306.00 rows=58137 width=6) (actual time=0.005..5.029 rows=58442 loops=1)
+        Filter: (status = 'lost'::text)
+        Rows Removed by Filter: 42158
+        Buffers: shared hit=1056
+Planning:
+  Buffers: shared hit=32
+Planning Time: 0.072 ms
+Execution Time: 8.009 ms
+
+## open
+Aggregate  (cost=2326.30..2326.31 rows=1 width=32) (actual time=4.634..4.635 rows=1 loops=1)
+  Buffers: shared hit=1056
+  ->  Seq Scan on bets  (cost=0.00..2306.00 rows=8117 width=6) (actual time=0.006..4.185 rows=7757 loops=1)
+        Filter: (status = 'open'::text)
+        Rows Removed by Filter: 92843
+        Buffers: shared hit=1056
+Planning Time: 0.054 ms
+Execution Time: 4.648 ms
+
+## date()
+Seq Scan on bets  (cost=0.00..2556.00 rows=500 width=50) (actual time=0.034..7.461 rows=525 loops=1)
+  Filter: (date(placed_at) = '2026-11-29'::date)
+  Rows Removed by Filter: 100075
+  Buffers: shared hit=1056
+Planning:
+  Buffers: shared hit=15
+Planning Time: 0.092 ms
+Execution Time: 7.487 ms
+
+## cast
+Seq Scan on bets  (cost=0.00..2556.00 rows=500 width=50) (actual time=0.050..6.632 rows=525 loops=1)
+  Filter: ((placed_at)::date = '2026-11-29'::date)
+  Rows Removed by Filter: 100075
+  Buffers: shared hit=1056
+Planning Time: 0.039 ms
+Execution Time: 6.651 ms
+
+## range
+Seq Scan on bets  (cost=0.00..2556.00 rows=527 width=50) (actual time=0.017..3.162 rows=525 loops=1)
+  Filter: ((placed_at >= '2026-11-29 00:00:00+00'::timestamp with time zone) AND (placed_at < '2026-11-30 00:00:00+00'::timestamp with time zone))
+  Rows Removed by Filter: 100075
+  Buffers: shared hit=1056
+Planning:
+  Buffers: shared hit=8
+Planning Time: 0.057 ms
+Execution Time: 3.185 ms
+
+## like
+Seq Scan on players  (cost=0.00..127.50 rows=101 width=71) (actual time=0.006..0.302 rows=72 loops=1)
+  Filter: (username ~~ '%ann%'::text)
+  Rows Removed by Filter: 4928
+  Buffers: shared hit=65
+Planning:
+  Buffers: shared hit=98
+Planning Time: 0.209 ms
+Execution Time: 0.308 ms
+
+## small
+Seq Scan on games  (cost=0.00..19.00 rows=4 width=84) (actual time=0.004..0.005 rows=5 loops=1)
+  Filter: (category = 'slots'::text)
+  Rows Removed by Filter: 15
+  Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=37
+Planning Time: 0.067 ms
+Execution Time: 0.010 ms
+
+## join
+Sort  (cost=3476.47..3476.49 rows=8 width=47) (actual time=25.117..25.119 rows=8 loops=1)
+  Sort Key: (count(*)) DESC
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=1124
+  ->  HashAggregate  (cost=3476.25..3476.35 rows=8 width=47) (actual time=25.076..25.079 rows=8 loops=1)
+        Group Key: p.country
+        Batches: 1  Memory Usage: 24kB
+        Buffers: shared hit=1121
+        ->  Hash Join  (cost=177.50..2741.04 rows=98027 width=13) (actual time=0.745..14.570 rows=98610 loops=1)
+              Hash Cond: (b.player_id = p.player_id)
+              Buffers: shared hit=1121
+              ->  Seq Scan on bets b  (cost=0.00..2306.00 rows=98027 width=10) (actual time=0.003..5.804 rows=98610 loops=1)
+                    Filter: (status <> 'cancelled'::text)
+                    Rows Removed by Filter: 1990
+                    Buffers: shared hit=1056
+              ->  Hash  (cost=115.00..115.00 rows=5000 width=11) (actual time=0.703..0.704 rows=5000 loops=1)
+                    Buckets: 8192  Batches: 1  Memory Usage: 279kB
+                    Buffers: shared hit=65
+                    ->  Seq Scan on players p  (cost=0.00..115.00 rows=5000 width=11) (actual time=0.001..0.259 rows=5000 loops=1)
+                          Buffers: shared hit=65
+Planning:
+  Buffers: shared hit=121
+Planning Time: 0.236 ms
+Execution Time: 25.146 ms
+
+## window
+Subquery Scan on x  (cost=10360.82..13610.82 rows=500 width=16) (actual time=32.229..43.336 rows=5000 loops=1)
+  Filter: (x.n = 1)
+  Buffers: shared hit=1062, temp read=321 written=322
+  ->  WindowAgg  (cost=10360.82..12360.82 rows=100000 width=22) (actual time=32.228..43.054 rows=5000 loops=1)
+        Run Condition: (row_number() OVER (?) <= 1)
+        Buffers: shared hit=1062, temp read=321 written=322
+        ->  Sort  (cost=10360.82..10610.82 rows=100000 width=14) (actual time=32.222..38.380 rows=100600 loops=1)
+              Sort Key: bets.player_id, bets.stake DESC
+              Sort Method: external merge  Disk: 2568kB
+              Buffers: shared hit=1062, temp read=321 written=322
+              ->  Seq Scan on bets  (cost=0.00..2056.00 rows=100000 width=14) (actual time=0.004..5.481 rows=100600 loops=1)
+                    Buffers: shared hit=1056
+Planning:
+  Buffers: shared hit=24
+Planning Time: 0.088 ms
+Execution Time: 43.637 ms
+
+## disk
+Gather Merge  (cost=13341.82..20106.58 rows=58824 width=50) (actual time=20.995..35.512 rows=100600 loops=1)
+  Workers Planned: 1
+  Workers Launched: 1
+  Buffers: shared hit=1092, temp read=2454 written=2648
+  ->  Sort  (cost=12341.81..12488.87 rows=58824 width=50) (actual time=19.209..23.749 rows=50300 loops=2)
+        Sort Key: stake
+        Sort Method: external merge  Disk: 3568kB
+        Buffers: shared hit=1092, temp read=2454 written=2648
+        Worker 0:  Sort Method: external merge  Disk: 3048kB
+        ->  Parallel Seq Scan on bets  (cost=0.00..1644.24 rows=58824 width=50) (actual time=0.003..2.226 rows=50300 loops=2)
+              Buffers: shared hit=1056
+Planning:
+  Buffers: shared hit=4
+Planning Time: 0.065 ms
+Execution Time: 38.162 ms
+
+## nested
+Nested Loop  (cost=4.86..247.20 rows=60 width=20) (actual time=0.053..0.110 rows=51 loops=1)
+  Buffers: shared hit=70
+  ->  Index Scan using players_pkey on players p  (cost=0.28..16.90 rows=3 width=18) (actual time=0.034..0.036 rows=3 loops=1)
+        Index Cond: (player_id = ANY ('{1,2,3}'::integer[]))
+        Buffers: shared hit=10
+  ->  Bitmap Heap Scan on bets b  (cost=4.57..76.57 rows=20 width=10) (actual time=0.008..0.022 rows=17 loops=3)
+        Recheck Cond: (p.player_id = player_id)
+        Heap Blocks: exact=51
+        Buffers: shared hit=60
+        ->  Bitmap Index Scan on bets_player_placed_idx  (cost=0.00..4.57 rows=20 width=0) (actual time=0.002..0.002 rows=17 loops=3)
+              Index Cond: (player_id = p.player_id)
+              Buffers: shared hit=9
+Planning:
+  Buffers: shared hit=16
+Planning Time: 0.135 ms
+Execution Time: 0.122 ms
+
+## exists
+Aggregate  (cost=2622.28..2622.29 rows=1 width=8) (actual time=5.665..5.665 rows=1 loops=1)
+  Buffers: shared hit=17676
+  ->  Nested Loop Anti Join  (cost=0.42..2622.28 rows=1 width=0) (actual time=5.663..5.663 rows=0 loops=1)
+        Buffers: shared hit=17676
+        ->  Seq Scan on players p  (cost=0.00..115.00 rows=5000 width=4) (actual time=0.002..0.197 rows=5000 loops=1)
+              Buffers: shared hit=65
+        ->  Index Only Scan using bets_player_placed_idx on bets b  (cost=0.42..1.10 rows=20 width=4) (actual time=0.001..0.001 rows=1 loops=5000)
+              Index Cond: (player_id = p.player_id)
+              Heap Fetches: 2610
+              Buffers: shared hit=17611
+Planning:
+  Buffers: shared hit=16
+Planning Time: 0.104 ms
+Execution Time: 5.678 ms
+
+## cte
+Aggregate  (cost=2319.68..2319.69 rows=1 width=8) (actual time=4.979..4.981 rows=1 loops=1)
+  Buffers: shared hit=1056
+  CTE big
+    ->  Seq Scan on bets  (cost=0.00..2306.00 rows=608 width=50) (actual time=0.025..4.948 rows=141 loops=1)
+          Filter: (stake > '40'::numeric)
+          Rows Removed by Filter: 100459
+          Buffers: shared hit=1056
+  ->  CTE Scan on big  (cost=0.00..12.16 rows=608 width=0) (actual time=0.026..4.967 rows=141 loops=1)
+        Buffers: shared hit=1056
+Planning Time: 0.058 ms
+Execution Time: 4.993 ms
+
+## union
+HashAggregate  (cost=2361.19..2386.78 rows=2559 width=4) (actual time=5.681..5.780 rows=1694 loops=1)
+  Group Key: bets.player_id
+  Batches: 1  Memory Usage: 241kB
+  Buffers: shared hit=1072
+  ->  Append  (cost=0.00..2354.80 rows=2559 width=4) (actual time=0.030..5.483 rows=2075 loops=1)
+        Buffers: shared hit=1072
+        ->  Seq Scan on bets  (cost=0.00..2306.00 rows=559 width=4) (actual time=0.030..5.284 rows=75 loops=1)
+              Filter: (stake > '48'::numeric)
+              Rows Removed by Filter: 100525
+              Buffers: shared hit=1056
+        ->  Seq Scan on transactions  (cost=0.00..36.00 rows=2000 width=4) (actual time=0.009..0.103 rows=2000 loops=1)
+              Buffers: shared hit=16
+Planning:
+  Buffers: shared hit=19
+Planning Time: 0.113 ms
+Execution Time: 5.862 ms
+
+## no analyze
+Bitmap Heap Scan on bets  (cost=4.57..76.57 rows=20 width=50)
+  Recheck Cond: (player_id = 7)
+  ->  Bitmap Index Scan on bets_player_placed_idx  (cost=0.00..4.57 rows=20 width=0)
+        Index Cond: (player_id = 7)
+
+## delete
+Delete on bets  (cost=4.57..76.57 rows=0 width=0)
+  ->  Bitmap Heap Scan on bets  (cost=4.57..76.57 rows=20 width=6)
+        Recheck Cond: (player_id = 7)
+        ->  Bitmap Index Scan on bets_player_placed_idx  (cost=0.00..4.57 rows=20 width=0)
+              Index Cond: (player_id = 7)
+
+## max
+Aggregate  (cost=2306.00..2306.01 rows=1 width=8) (actual time=8.649..8.650 rows=1 loops=1)
+  Buffers: shared hit=1056
+  ->  Seq Scan on bets  (cost=0.00..2056.00 rows=100000 width=8) (actual time=0.003..4.085 rows=100600 loops=1)
+        Buffers: shared hit=1056
+Planning:
+  Buffers: shared hit=3
+Planning Time: 0.039 ms
+Execution Time: 8.659 ms
+
+## pk
+Index Scan using bets_pkey on bets  (cost=0.29..8.31 rows=1 width=50) (actual time=0.007..0.008 rows=1 loops=1)
+  Index Cond: (bet_id = 7)
+  Buffers: shared hit=3
+Planning Time: 0.030 ms
+Execution Time: 0.014 ms
+
+## count
+Aggregate  (cost=2306.00..2306.01 rows=1 width=8) (actual time=6.729..6.729 rows=1 loops=1)
+  Buffers: shared hit=1056
+  ->  Seq Scan on bets  (cost=0.00..2056.00 rows=100000 width=0) (actual time=0.003..3.735 rows=100600 loops=1)
+        Buffers: shared hit=1056
+Planning Time: 0.027 ms
+Execution Time: 6.739 ms
+
+## or
+Seq Scan on bets  (cost=0.00..2556.00 rows=44 width=50) (actual time=0.007..7.150 rows=35 loops=1)
+  Filter: ((stake = '7'::numeric) OR (payout = '100'::numeric))
+  Rows Removed by Filter: 100565
+  Buffers: shared hit=1056
+Planning Time: 0.054 ms
+Execution Time: 7.162 ms
+
+## is null
+Aggregate  (cost=2076.29..2076.30 rows=1 width=8) (actual time=3.705..3.706 rows=1 loops=1)
+  Buffers: shared hit=1056
+  ->  Seq Scan on bets  (cost=0.00..2056.00 rows=8117 width=0) (actual time=0.006..3.459 rows=7757 loops=1)
+        Filter: (settled_at IS NULL)
+        Rows Removed by Filter: 92843
+        Buffers: shared hit=1056
+Planning Time: 0.040 ms
+Execution Time: 3.719 ms
+
+## parallel
+Finalize Aggregate  (cost=1576.88..1576.89 rows=1 width=8) (actual time=3.493..4.524 rows=1 loops=1)
+  Buffers: shared hit=1056
+  ->  Gather  (cost=1576.87..1576.88 rows=2 width=8) (actual time=3.447..4.521 rows=3 loops=1)
+        Workers Planned: 2
+        Workers Launched: 2
+        Buffers: shared hit=1056
+        ->  Partial Aggregate  (cost=1576.87..1576.88 rows=1 width=8) (actual time=1.825..1.825 rows=1 loops=3)
+              Buffers: shared hit=1056
+              ->  Parallel Seq Scan on bets  (cost=0.00..1576.83 rows=14 width=0) (actual time=0.104..1.822 rows=12 loops=3)
+                    Filter: (stake = '7'::numeric)
+                    Rows Removed by Filter: 33522
+                    Buffers: shared hit=1056
+Planning Time: 0.052 ms
+Execution Time: 4.540 ms
+
+## slow nested
+Aggregate  (cost=1070.74..1070.75 rows=1 width=8) (actual time=4.558..4.559 rows=1 loops=1)
+  Buffers: shared hit=390
+  ->  Nested Loop  (cost=0.15..1070.29 rows=182 width=0) (actual time=0.091..4.553 rows=39 loops=1)
+        Buffers: shared hit=390
+        ->  Subquery Scan on b  (cost=0.00..991.80 rows=182 width=4) (actual time=0.075..4.508 rows=39 loops=1)
+              Filter: (b.stake > '40'::numeric)
+              Rows Removed by Filter: 29961
+              Buffers: shared hit=312
+              ->  Limit  (cost=0.00..616.80 rows=30000 width=90) (actual time=0.005..3.033 rows=30000 loops=1)
+                    Buffers: shared hit=312
+                    ->  Seq Scan on bets  (cost=0.00..2056.00 rows=100000 width=90) (actual time=0.004..1.712 rows=30000 loops=1)
+                          Buffers: shared hit=312
+        ->  Index Only Scan using games_pkey on games  (cost=0.15..0.43 rows=1 width=4) (actual time=0.001..0.001 rows=1 loops=39)
+              Index Cond: (game_id = b.game_id)
+              Heap Fetches: 39
+              Buffers: shared hit=78
+Planning:
+  Buffers: shared hit=2
+Planning Time: 0.117 ms
+Execution Time: 4.604 ms
+
+## calc
+Seq Scan on bets  (cost=0.00..2556.00 rows=500 width=50) (actual time=0.344..3.043 rows=30 loops=1)
+  Filter: ((player_id + 0) = 42)
+  Rows Removed by Filter: 100570
+  Buffers: shared hit=1056
+Planning Time: 0.035 ms
+Execution Time: 3.054 ms
+
+## index only
+Index Only Scan using bets_player_placed_idx on bets  (cost=0.42..93.86 rows=872 width=12) (actual time=0.008..0.239 rows=825 loops=1)
+  Index Cond: ((player_id >= 1) AND (player_id <= 40))
+  Heap Fetches: 403
+  Buffers: shared hit=410
+Planning:
+  Buffers: shared hit=13
+Planning Time: 0.076 ms
+Execution Time: 0.267 ms
+
+## only filter
+Limit  (cost=0.42..303.45 rows=1 width=50) (actual time=0.172..0.173 rows=1 loops=1)
+  Buffers: shared hit=313
+  ->  Index Scan using bets_player_placed_idx on bets  (cost=0.42..6364.04 rows=21 width=50) (actual time=0.172..0.172 rows=1 loops=1)
+        Index Cond: (player_id < 3000)
+        Filter: (stake = '7'::numeric)
+        Rows Removed by Filter: 308
+        Buffers: shared hit=313
+Planning Time: 0.067 ms
+Execution Time: 0.181 ms

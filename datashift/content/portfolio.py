@@ -30,6 +30,8 @@ PORTFOLIO = {
             "files": ["pipelines/ingest_bets.py"]},
     "3.3": {"title": "Incremental loads with upserts", "text": "Loaded only changed rows using an updated_at watermark taken from the data, and upserted them so re-runs are safe.",
             "files": ["pipelines/ingest_bets.py"]},
+    "3.E": {"title": "Faster queries with indexes", "text": "Read the query plans of Postgres, and created two indexes for the queries that needed them. The start page of the app reads 8 pages instead of 1,056, and the hourly load no longer searches the whole table.",
+            "files": ["sql/3.E_indexes.sql"]},
     "3.4": {"title": "Daily KPIs from the warehouse", "text": "Clarified a vague request, then built daily settled GGR by UTC settlement date from the warehouse, matching the source.",
             "files": ["sql/3.4_daily.sql"]},
     "3.B": {"title": "Reconciliation and a silent-data-loss fix", "text": "Found changes with backdated timestamps that an incremental load skipped, built an automatic reconciliation, and fixed the pipeline by re-checking mutable rows.",

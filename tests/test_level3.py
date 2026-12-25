@@ -5,11 +5,13 @@ import subprocess
 import sys
 import time
 import unittest
+from unittest import mock
 
 import duckdb
 
 from tests import helpers
 from datashift.checks import level3, sqlgrade
+from datashift.content import MISSIONS
 from datashift.paths import ROOT
 
 WH = ROOT / "data" / "warehouse.duckdb"
@@ -163,6 +165,62 @@ class Level3Test(unittest.TestCase):
         self.ingest("incremental")
         rep = level3.incremental({})
         self.assertTrue(rep.passed, [c for c in rep.items if not c["ok"]])
+
+    def test_indexes_and_their_classic_mistakes(self):
+        """3.E. tests/test_guides.py does the same on a real Postgres. Here, only its answers are made up."""
+        key, page, load = {"bets_pkey": ["bet_id"]}, {"bets_player_placed_idx": ["player_id", "placed_at"]}, {"mine": ["updated_at"]}
+        first, second = "CREATE INDEX IF NOT EXISTS bets_player_placed_idx ON bets (player_id, placed_at);\n", "create index mine on public.bets (updated_at desc);\n"
+        file = ROOT / level3.INDEX_FILE
+
+        def look(have: dict, text: str | None = first + second, takes: bool = True) -> dict[str, str]:
+            """The lines that aren't green yet, for these indexes and this file."""
+            file.unlink(missing_ok=True)
+            if text is not None:
+                file.write_text(text, encoding="utf-8")
+
+            def plan(_conn, sql, _params):
+                good = next((n for n, cols in have.items() if cols[0] == ("player_id" if sql == level3.START_PAGE else "updated_at")), "")
+                return {"steps": ["Limit", "Index Scan"] if takes else ["Limit", "Sort", "Seq Scan"], "indexes": [good] if takes else [], "pages": 8}
+            with mock.patch.multiple(level3, _indexes=lambda _conn: have, _plan=plan, _sizes=lambda _conn: {"pages": 1056, "player": 42, "since": None}):
+                rep = level3.indexes({})
+            self.assertEqual(rep.passed, not helpers.failed(rep))
+            return dict(helpers.failed(rep))
+
+        self.ingest("full")
+        self.assertEqual(look(key | page | load), {})
+        self.assertEqual(list(look(key, None)), [f"File at `{level3.INDEX_FILE}`", "An index for the five newest bets of a player", "An index for the changed bets"])
+        for wrong, label, words in [
+            ({"a": ["player_id"]} | load, "An index for the five newest bets of a player", "`DROP INDEX a;`, and create one on `(player_id, placed_at)`"),
+            ({"a": ["player_id", "game_id", "placed_at"]} | load, "An index for the five newest bets of a player", "`placed_at` isn't its second column"),
+            ({"a": ["placed_at", "player_id"]} | load, "An index for the five newest bets of a player", "`DROP INDEX a;`, and turn the two columns around"),
+            ({"a": ["placed_at"]} | load, "An index for the five newest bets of a player", "Run the `CREATE INDEX` from step 2"),
+            (page | {"a": ["status", "updated_at"]}, "An index for the changed bets", "not as its first column"),
+            (page | {"a": ["date(updated_at)"]}, "An index for the changed bets", "sorted by a calculation"),
+            (page, "An index for the changed bets", "Look at the `WHERE` of your load"),
+            (page | load | {"s": ["status"]}, "No index that nobody needs", "DROP INDEX s;"),
+            (page | load | {"p": ["player_id"]}, "No index that nobody needs", "`bets_player_placed_idx` can do the same"),
+            (page | load | {"mine2": ["updated_at"]}, "No index that nobody needs", "DROP INDEX mine2;"),
+        ]:
+            with self.subTest(words):
+                self.assertIn(words, look(key | wrong)[label])
+        self.assertEqual(list(look(key | page | load | {"later": ["settled_at"], "games": ["game_id", "placed_at"]})), [])     # it may have a reason
+        self.assertEqual(list(look(key | page | load, takes=False)), ["Postgres uses it for the start page", "Postgres uses it for your load"])
+        self.assertIn("ON bets (updated_at)", look(key | page | load, first)["Your file creates both of them"])
+        self.assertIn("ON bets (player_id, placed_at)", look(key | page | load, "-- " + first + second)["Your file creates both of them"])
+        self.activity()
+        self.assertIn("ingest_bets.py --incremental", look(key | page | load)["Your load has fetched the newest changes"])
+
+    def test_every_way_to_write_an_index(self):
+        for text, columns in [
+            (MISSIONS["3.E"]["hints"][0]["text"], ["updated_at"]),
+            ('CREATE INDEX x ON "public"."bets" ("player_id", "placed_at" DESC NULLS LAST);', ["player_id", "placed_at"]),
+            ("create unique index concurrently if not exists x\n  on public.bets using btree (updated_at)", ["updated_at"]),
+            ("CREATE INDEX ON bets (date(updated_at), stake) INCLUDE (payout);", ["date(updated_at)", "stake"]),
+            ("CREATE INDEX x ON ONLY bets(player_id,placed_at) -- the newest first", ["player_id", "placed_at"]),
+        ]:
+            self.assertEqual(level3._in_file(text), [columns], text)
+        for text in ("", "/* CREATE INDEX x ON bets (updated_at); */", "CREATE INDEX x ON players (country);", "DROP INDEX x; SELECT * FROM bets (updated_at)", "CREATE INDEX x ON bets_old (updated_at);"):
+            self.assertEqual(level3._in_file(text), [], text)
 
     def test_daily_sql_on_the_warehouse(self):
         self.ingest("full")

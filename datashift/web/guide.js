@@ -123,16 +123,8 @@
     const bars = names.map((n, i) => el("div", "tl-bar tl-c" + (i % 3), el("b", null, n), el("span", "tl-from")));
     const pins = dots.map((t) => { const d = el("i", "tl-dot"); d.style.left = at(t) + "%"; return d; });
     const note = el("p", "tl-note"), read = el("p", "sr");
-    const tabs = views.map((v, i) => {
-      const b = el("button", "lc-tab", v.name);
-      b.type = "button";
-      b.addEventListener("click", () => show(i));
-      return b;
-    });
-
     function show(i) {
       const v = views[i];
-      tabs.forEach((b, n) => b.setAttribute("aria-pressed", String(n === i)));
       names.forEach((n, k) => {
         const b = v.bars.find((x) => x.name === n), box = bars[k];
         box.classList.toggle("off", !b);
@@ -145,8 +137,7 @@
         const k = names.findIndex((name) => v.bars.some((b) => b.name === name && t >= b.a && t < b.b));
         pins[n].className = "tl-dot " + (k < 0 ? "lost" : "tl-c" + (k % 3));
       });
-      note.classList.toggle("bad", v.bad);
-      note.replaceChildren(ICON(v.bad ? "x" : "check"), el("span", null, v.note));
+      verdict(note, v);
       read.textContent = v.bars.map((b) => b.name + ": " + (isFinite(b.a) ? "from " + DAY.format(b.a) : "from the start") + (isFinite(b.b) ? " to " + DAY.format(b.b) : " until now")).join(". ") + ".";
     }
 
@@ -158,13 +149,68 @@
     }
     const plot = el("div", "tl-plot", el("span", "tl-name", what[0].toUpperCase() + what.slice(1)), el("div", "tl-dots", ...pins), el("div", "tl-bars", ...bars), axis);
     plot.setAttribute("aria-hidden", "true");
-    const pick = el("div", "lc-tabs", ...tabs);
-    pick.setAttribute("role", "group");
-    pick.setAttribute("aria-label", "Two ways to see it");
     const say = el("div", null, read, note);
     say.setAttribute("aria-live", "polite");
-    show(0);
-    return el("div", "tl", pick, plot, say);
+    return el("div", "tl", choose(views, show), plot, say);
+  }
+
+  // The buttons above a picture with several views, and the sentence below it: this is the problem, or this is how it should be.
+  function choose(views, show) {
+    const tabs = views.map((v, i) => {
+      const b = el("button", "lc-tab", v.name);
+      b.type = "button";
+      b.addEventListener("click", () => press(i));
+      return b;
+    });
+    const press = (i) => { tabs.forEach((b, n) => b.setAttribute("aria-pressed", String(n === i))); show(i); };
+    const pick = el("div", "lc-tabs", ...tabs);
+    pick.setAttribute("role", "group");
+    pick.setAttribute("aria-label", views.length + " ways to see it");
+    press(0);
+    return pick;
+  }
+  function verdict(note, v) {
+    note.classList.toggle("bad", v.bad);
+    note.replaceChildren(ICON(v.bad ? "x" : "check"), el("span", null, v.note));
+  }
+
+  // ------------------------------------------------------------ ```pages: which pages of a table a query reads, with an index and without one
+  //   table bets 1056                     its name, and how many pages it has: one square for each
+  //   tree 1 – 40 | *41 – 80 | 81 – 120   one level of the index, from the top. The * marks where the search goes
+  //   view With your index                a button. After it: "scan" (every page), or "take 5" (these come through the index)
+  //   note Three pages of the index …     or "wrong", like in a timeline
+  function pages(src) {
+    const views = [], tree = [], COLUMNS = matchMedia("(max-width: 640px)").matches ? 44 : 66;
+    let name = "", count = 0;
+    src.trim().split("\n").forEach((line) => {
+      const [word, ...rest] = line.trim().split(" "), text = rest.join(" ");
+      if (word === "table") { name = rest[0]; count = +rest[1]; }
+      else if (word === "tree") tree.push(text.split(" | "));
+      else if (word === "view") views.push({ name: text, take: 0, note: "", bad: false });
+      else if (word === "take") views.at(-1).take = +text;
+      else if (word === "note" || word === "wrong") Object.assign(views.at(-1), { note: text, bad: word === "wrong" });
+    });
+    const square = (n) => "M" + (n % COLUMNS + 0.1) + " " + (Math.floor(n / COLUMNS) + 0.1) + "h.8v.8h-.8z";
+    const rows = Math.ceil(count / COLUMNS), some = (n) => Array.from({ length: n }, (_, i) => Math.floor(count * ((i + 0.6) * 0.618 % 1)));
+    const map = el("div", "pg-map");
+    const levels = tree.map((cells) => el("div", "pg-level", ...cells.map((c) => el("span", c[0] === "*" ? "on" : "", ...c.replace("*", "").split(" · ").map((x) => el("i", "", x))))));
+    const index = el("div", "pg-index", el("span", "tl-name", "The index, sorted by player and time"), ...levels);
+    const sum = el("strong", "pg-sum"), note = el("p", "tl-note");
+    const plot = el("div", "pg-plot", index, el("span", "tl-name", "The table " + name + ": every square is one page"), map);
+    plot.setAttribute("aria-hidden", "true");
+
+    function show(i) {
+      const v = views[i], all = Array.from({ length: count }, (_, n) => n), hit = v.take ? some(v.take) : all;
+      index.classList.toggle("off", !v.take);
+      map.innerHTML = '<svg viewBox="0 0 ' + COLUMNS + " " + rows + '"><path class="pg-all" d="' + all.map(square).join("") + '"/>'
+        + (v.take ? hit.map((n) => '<rect class="pg-one" x="' + (n % COLUMNS - 0.35) + '" y="' + (Math.floor(n / COLUMNS) - 0.35) + '" width="1.7" height="1.7" rx=".3"/>').join("")
+          : '<path class="pg-read" d="' + hit.map(square).join("") + '"/>') + "</svg>";
+      sum.textContent = (v.take ? v.take + tree.length : count).toLocaleString("en-US") + " pages read";
+      verdict(note, v);
+    }
+    const say = el("div", "pg-say", sum, note);
+    say.setAttribute("aria-live", "polite");
+    return el("div", "tl pg", choose(views, show), plot, say);
   }
 
   // ------------------------------------------------------------ dress a rendered guide
@@ -176,6 +222,7 @@
 
   function dress(root) {
     root.querySelectorAll('pre.code[data-lang="timeline"]').forEach((pre) => pre.replaceWith(timeline(pre.textContent)));
+    root.querySelectorAll('pre.code[data-lang="pages"]').forEach((pre) => pre.replaceWith(pages(pre.textContent)));
     root.querySelectorAll("pre.code").forEach((pre) => {
       const code = pre.querySelector("code");
       const before = pre.previousElementSibling ? pre.previousElementSibling.textContent : "";
