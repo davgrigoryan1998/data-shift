@@ -50,6 +50,8 @@ PORTFOLIO = {
             "files": ["dbt/dbt_project.yml", "dbt/models/staging/_sources.yml"]},
     "5.3": {"title": "Data tests in dbt", "text": "Protected the models with unique, not_null, accepted_values and relationships tests, plus a singular business-rule test.",
             "files": ["dbt/models/staging/_models.yml"]},
+    "5.N": {"title": "From a spreadsheet to a relational model", "text": "Took a sheet with 1,840 bonuses apart into four normalized tables, with surrogate keys, a bridge table and constraints that refuse wrong data. The move uncovered 397 rows that weren't true anymore.",
+            "files": ["sql/5.N_promo_tables.sql"]},
     "5.4": {"title": "A star schema", "text": "Modeled fct_bets (one row per bet) with dim_players and dim_games as tested dbt tables.",
             "files": ["dbt/models/marts"]},
     "5.H": {"title": "Player history (SCD type 2)", "text": "Kept every version of a player with a dbt snapshot, and joined each bet to the country the player lived in at that time, so finished months never change. A test compares the report with the fact table.",

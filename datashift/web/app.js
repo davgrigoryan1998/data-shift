@@ -614,11 +614,21 @@
   }
   const timeChip = (m) => { const text = plan.taskText(m), c = text && chip("clock", text); if (c) c.id = "task-time"; return c; };
   const followed = (m) => m.status === "done" && !(m.short && !m.short.built);     // with the short way, nobody did the steps
+  // The page draws itself again after every answer. A picture with the player's own data stays the same one: it keeps its height, so nothing jumps, and the view that was chosen.
+  const pictures = {};
+  function livePicture(el, m, cls, path) {
+    const box = el.querySelector(cls), old = pictures[m.id + cls];
+    if (!box) return;
+    if (old) { box.replaceWith(old); old.again(); return; }
+    pictures[m.id + cls] = box;
+    box.follow(() => api("/api/missions/" + m.id + "/" + path));
+  }
   function guideEl(m, toc) {
     const el = md(m.body);
     el.querySelectorAll(".can-watch").forEach((box, n) => FILM.attach(box, m.id + "/" + n, () => api("/api/missions/" + m.id + "/watch/" + n)));
-    el.querySelectorAll(".mm").forEach((box) => box.follow(() => api("/api/missions/" + m.id + "/memory")));
-    el.querySelectorAll(".sq").forEach((box) => box.follow(() => api("/api/missions/" + m.id + "/players")));
+    livePicture(el, m, ".mm", "memory");
+    livePicture(el, m, ".er", "tables");
+    livePicture(el, m, ".sq", "players");
     let ticked = m.time.ticked;
     if (!ticked) {
       try { ticked = JSON.parse(localStorage.getItem(stepKey(m.id)) || "[]"); } catch (e) { ticked = []; }

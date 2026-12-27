@@ -19,7 +19,7 @@ from unittest import mock
 from tests import helpers
 from tests.test_server import request
 from tests.test_pyerrors import STOPPED, UNREADABLE, fail
-from tests.test_sqlerrors import HINT, MESSAGES, QUERIES, TABLES, Postgres, marked, position
+from tests.test_sqlerrors import HINT, KEYS, MESSAGES, QUERIES, RULES, TABLES, Postgres, marked, position
 from datashift import pasted, pyerrors, sqlerrors
 from datashift.checks import base, livecode
 from datashift.content import MISSIONS
@@ -385,6 +385,35 @@ class DatabaseTest(PastedCase):
                 self.assertIn(fix, out["why"]["fix"])
                 if mark and at:
                     self.assertEqual((marked(out["why"]), out["where"]), (mark, "Line 4 of your query"))
+
+    def test_a_table_says_no(self):
+        """The reason stands in the second line, and nobody needs the query for it. DBeaver, psql and Python write this line in different ways."""
+        for sql, message, detail, what, fix in KEYS:
+            if 'relation "' in message and "does not exist" in message:
+                continue
+            want = sqlerrors._explain("", Postgres(message, None, detail=detail), None)
+            lines = f": {detail}" if detail else ""
+            for name, text in (("DBeaver", f"SQL Error [23505]: ERROR: {message}" + f"\n  Detail{lines}" * bool(detail)),
+                               ("DBeaver in Russian", f"SQL Error [23505]: ERROR: {message}" + f"\n  Подробности{lines}" * bool(detail)),
+                               ("psql", f"ERROR:  {message}" + f"\nDETAIL: {lines[1:]}" * bool(detail)),
+                               ("Python", f"psycopg.errors.IntegrityError: {message}" + f"\nDETAIL: {lines[1:]}" * bool(detail))):
+                with self.subTest(name, message=message):
+                    out = self.read(text)
+                    self.assertEqual((out["needs"], out["note"], {k: out["why"][k] for k in ("what", "fix")}), ("", "", {k: want[k] for k in ("what", "fix")}))
+                    if name != "Python":
+                        self.assertEqual([row["flag"] for row in out["rows"] if row.get("flag")], ["what", "detail"] if detail else ["what"])
+                    self.assertIn(what, self.read(text, sql)["why"]["what"])
+
+    def test_a_table_says_no_to_a_script(self):
+        """The first program of Level 1: Faker has made the same name twice. The query isn't in this line, so only the message helps."""
+        code = "import psycopg\n\n\ndef save(cur, insert, players):\n    cur.executemany(insert, players)\n"
+        put("generator/generate.py", code)
+        text = (f'Traceback (most recent call last):\n  File "{ROOT}\\generator\\generate.py", line 5, in save\n    cur.executemany(insert, players)\n'
+                "psycopg.errors.UniqueViolation: duplicate key value violates unique constraint \"players_username_key\"\nDETAIL:  Key (username)=(anna12) already exists.")
+        out = self.read(text)
+        self.assertIn("`username` must be different in every row, and `anna12` is already there", out["why"]["what"])
+        self.assertEqual(out["needs"], "")
+        self.assertTrue(out["open"].endswith("generator/generate.py:5"), out["open"])
 
     def test_without_the_query(self):
         out = self.read(self.dbeaver("SELECT usernme FROM players", 'column "usernme" does not exist', 8, HINT))
@@ -814,6 +843,19 @@ class RealPostgresTest(PastedCase):
                     self.assertIn(what, out["why"]["what"])
                     self.assertIn(fix, out["why"]["fix"])
                     self.assertEqual(marked(out["why"]), mark)
+
+    def test_psql_when_a_table_says_no(self):
+        """Every message in one go: psql says all of them, and takes nothing back but the row itself."""
+        name = f"datashift-test-{os.getpid()}-{type(self).__name__.lower()}"
+        ask = lambda sql: subprocess.run(["docker", "exec", name, "psql", "-U", "test", "-d", "test", "-c", f"BEGIN; {RULES}", "-c", sql, "-c", "ROLLBACK"],         # noqa: E731
+                                         capture_output=True, text=True, encoding="utf-8", timeout=60).stderr
+        with ThreadPoolExecutor(4) as pool:
+            for (sql, message, detail, what, fix), text in zip(KEYS, pool.map(ask, [k[0] for k in KEYS])):
+                with self.subTest(sql):
+                    out = self.read(text, sql, lambda: {"teams": ["name"]})
+                    self.assertEqual((out["kind"], out["needs"], out["said"]), ("sql", "", message))
+                    self.assertIn(what, out["why"]["what"])
+                    self.assertIn(fix, out["why"]["fix"])
 
     def test_a_script_with_psycopg(self):
         for sql, message, at, mark, what, fix in MESSAGES:

@@ -200,6 +200,11 @@ def report_players(mid: str):
     return _call(game.report_players, mid)
 
 
+@app.get("/api/missions/{mid}/tables")
+def promo_tables(mid: str):
+    return _call(game.promo_tables, mid)
+
+
 @app.get("/api/missions/{mid}/watch-file")
 def watch_file(mid: str):
     return _call(game.watch_file, mid)

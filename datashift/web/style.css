@@ -662,6 +662,60 @@ a.task-row:hover { border-color: var(--line-2); transform: translateX(3px); }
 .sq-key .sq-missing { background: none; box-shadow: inset 0 0 0 2px var(--bad); }
 .sq-key .sq-extra { background: var(--t-lore); }
 @media (prefers-reduced-motion: reduce) { .sq-map rect { transition: none; } }
+
+/* the player's own tables: a map with keys, and eight accidents. Every table has one colour, also at the columns of the sheet */
+.er { --c: var(--line-2); gap: 18px; }
+.er .tl-name { margin: 0; }
+.er-managers { --c: var(--t-sql); }
+.er-campaigns { --c: var(--t-field); }
+.er-campaign_games { --c: var(--t-puzzle); }
+.er-bonuses { --c: var(--t-lore); }
+.er-players, .er-games { --c: var(--faint); }
+.er-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: -8px; }
+.er-mono { font: 500 0.84rem var(--mono); overflow-wrap: anywhere; }
+.er-chip { display: flex; flex-direction: column; padding: 6px 11px 7px; border: 1px dashed var(--line-2); border-radius: 10px; line-height: 1.35; }
+.er-chip small { color: var(--muted); font-size: 0.8rem; }
+.er-chip[class*="er-chip er-"] { border: 1px solid color-mix(in oklab, var(--c) 45%, var(--surface-2)); background: color-mix(in oklab, var(--c) 13%, var(--surface)); }
+.er-map { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 40px 46px; }
+.er-map > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.er-line, .er-end { fill: none; stroke: var(--text); stroke-width: 1.8; stroke-linecap: round; opacity: 0.72; }
+.er-box { overflow: hidden; border: 1px solid color-mix(in oklab, var(--c) 50%, var(--line)); border-radius: 13px; background: var(--surface); box-shadow: inset 0 4px 0 var(--c); }
+.er-box strong { display: block; padding: 13px 13px 0; font-size: 0.95rem; overflow-wrap: anywhere; }
+.er-box > small { display: block; padding: 0 13px 8px; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.er-cols { padding: 5px 0 7px; border-top: 1px solid var(--line); }
+.er-col { display: flex; align-items: center; gap: 7px; padding: 3px 13px; }
+.er-col .ico, .er-col i { flex: none; width: 14px; height: 14px; color: var(--muted); }
+.er-col .er-key { color: var(--gold-ink); }
+.er-col.er-copy { background: var(--bad-soft); color: var(--bad); }
+.er-app { background: var(--surface-2); }
+.er-none { border-style: dashed; background: none; box-shadow: none; }
+.er-none strong { color: var(--muted); }
+.er-legend { margin: -6px 0 0; }
+.er-live { display: flex; flex-direction: column; gap: 10px; }
+.er-accs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 9px; }
+.er-acc { --a: var(--bad); display: flex; gap: 10px; padding: 11px 13px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface); line-height: 1.4; }
+.er-acc .ico { flex: none; width: 19px; height: 19px; margin-top: 1px; color: var(--a); }
+.er-acc strong { display: block; font-size: 0.9rem; }
+.er-acc small { display: block; margin-top: 2px; color: var(--muted); font-size: 0.83rem; }
+.er-acc code { font-size: 0.8rem; }
+.er-open { border-color: color-mix(in oklab, var(--bad) 55%, var(--surface)); background: var(--bad-soft); }
+.er-safe { --a: var(--brand-ink); border-color: color-mix(in oklab, var(--brand) 45%, var(--surface)); background: var(--brand-soft); }
+@media (max-width: 640px) {
+  .er-map { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 26px; }
+  .er-map .er-mono { font-size: 0.78rem; }
+  .er-box strong { padding: 12px 9px 0; }
+  .er-box > small { padding: 0 9px 7px; }
+  .er-col { gap: 5px; padding: 3px 9px; }
+  .er-map > :nth-child(5) { order: 1; }          /* managers, campaigns | bonuses, campaign_games | players, games */
+  .er-map > :nth-child(3) { order: 2; }
+  .er-map > :nth-child(4), .er-map > :nth-child(6) { order: 3; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .er-fresh { stroke-dasharray: 1; animation: er-draw 0.8s 0.1s ease-out both; }
+  .er-new { animation: er-hop 0.5s cubic-bezier(0.3, 1.5, 0.6, 1) both; }
+}
+@keyframes er-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes er-hop { 0% { scale: 0.93; } 60% { scale: 1.03; } 100% { scale: 1; } }
 @media (prefers-reduced-motion: reduce) { .pp-lines li { animation: none; } }
 
 .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 13px; }
@@ -1463,8 +1517,9 @@ button.ro-part:hover { border-color: var(--gold); }
 .err-row.what { --flag: #ff8a7a; }
 .err-row.where { --flag: #7fabff; }
 .err-row.hint { --flag: #4fdfa4; }
-.err-row.what, .err-row.where, .err-row.hint { padding-block: 6px; background: color-mix(in srgb, var(--flag) 13%, transparent); box-shadow: inset 4px 0 0 var(--flag); }
-.err-row.what code, .err-row.where code, .err-row.hint code { color: #fff; }
+.err-row.detail { --flag: #ffc857; }
+.err-row.what, .err-row.where, .err-row.hint, .err-row.detail { padding-block: 6px; background: color-mix(in srgb, var(--flag) 13%, transparent); box-shadow: inset 4px 0 0 var(--flag); }
+.err-row.what code, .err-row.where code, .err-row.hint code, .err-row.detail code { color: #fff; }
 .err-more { display: flex; align-items: center; gap: 14px; margin: 5px 18px; color: #7f8aab; font: 0.8rem/1.6 var(--sans); }
 .err-more::before, .err-more::after { content: ""; flex: 1; border-top: 1px dashed #3a456b; }
 .err-rest { display: flex; flex-direction: column; gap: 14px; }

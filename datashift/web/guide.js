@@ -12,7 +12,7 @@
     PRIMARY KEY FOREIGN REFERENCES UNIQUE CHECK DEFAULT GRANT REVOKE USAGE ROLE USER LOGIN PASSWORD PRIVILEGES TABLES TO RETURNING OVER PARTITION
     ROWS RANGE UNBOUNDED PRECEDING FOLLOWING CURRENT ROW INTERVAL FILTER ASC DESC NULLS FIRST LAST TRUE FALSE EXPLAIN ANALYZE BEGIN COMMIT
     ROLLBACK COPY FORMAT PARQUET HEADER CAST DATE TIMESTAMP TIME ZONE AT ATTACH DETACH INSTALL LOAD DESCRIBE SHOW QUALIFY TRUNCATE CASCADE
-    MATERIALIZED TEMP DAY DAYS MONTH HOUR FOR EACH EXECUTE OWNER ANY SOME`) +
+    MATERIALIZED TEMP DAY DAYS MONTH HOUR FOR EACH EXECUTE OWNER ANY SOME GENERATED ALWAYS IDENTITY`) +
     "|" + words(`select from where group by order having limit join left inner cross on using as and or not in is null like between case when then
     else end distinct union all with over partition filter asc desc`);   // dbt models are in small letters. Not "day" or "date": those are columns
   const PY_WORDS = words(`False None True and as assert async await break class continue def del elif else except finally for from global if
@@ -155,6 +155,13 @@
     const say = el("div", null, read, note);
     say.setAttribute("aria-live", "polite");
     return el("div", "tl", choose(views, show), plot, say);
+  }
+
+  // A picture with the player's own data looks again whenever the player comes back to the page. again(): it's in a new page now.
+  function live(box, look) {
+    const back = () => { if (box.isConnected) look(); else removeEventListener("focus", back); };
+    box.again = () => { addEventListener("focus", back); look(); };
+    box.again();
   }
 
   // The buttons above a picture with several views, and the sentence below it: this is the problem, or this is how it should be.
@@ -307,7 +314,6 @@
     box.follow = (load) => {
       let newest = 0, open = false;         // open: the page has already asked once
       const look = async () => {
-        if (open && !box.isConnected) { removeEventListener("focus", look); return; }
         let runs;
         try { runs = (await load()).runs.slice(-3); } catch (e) { return; }      // without them, the examples are still there
         const last = runs.length ? runs.at(-1).at : 0, first = !open;
@@ -319,8 +325,116 @@
         box.firstChild.replaceWith(pick);
         if (!first) pick.lastChild.click();         // a new run, while the page was open
       };
-      addEventListener("focus", look);
-      look();
+      live(box, look);
+    };
+    return box;
+  }
+
+  // ------------------------------------------------------------ ```tables: the player's own tables with their keys, and the accidents that they refuse
+  // The six boxes always have the same places, so every line only goes to a neighbour. On a phone, there are two of them side by side.
+  const PLACES = ["managers", "campaigns", "campaign_games", "players", "bonuses", "games"];
+  function tables() {
+    const wait = el("p", "muted small", "The game reads your tables …"), box = el("div", "tl er", wait), SVG = "http://www.w3.org/2000/svg";
+    const text = (s) => s.split("`").map((part, i) => i % 2 ? el("code", null, part) : part);
+    const parts = (s) => s.split(/(?<=_)/).flatMap((part, i) => i ? [document.createElement("wbr"), part] : [part]);      // a narrow box breaks a name after its _
+    const mono = (s) => el("span", "er-mono", ...parts(s));
+    // A guide gives every <ul> dots and a margin, so these lists are made of <div>s.
+    const item = (cls, ...kids) => { const e = el("div", cls, ...kids); e.setAttribute("role", "listitem"); return e; };
+    const list = (cls, ...kids) => { const e = el("div", cls, ...kids); e.setAttribute("role", "list"); return e; };
+    const safe = new Set();             // accidents that were impossible the last time, so only the new ones jump
+    const lines = new Set();
+    let last = "", seen = false;
+
+    function sheet(p) {
+      const chips = p.sheet.map((c) => {
+        const chip = item("er-chip" + (c.home ? " er-" + c.home : ""), mono(c.name), el("small", null, c.home ? "→ " + c.home : NUMBER.format(c.values) + " different"));
+        chip.title = c.home ? "It lives in the table " + c.home + " now" : "Only the sheet has it: " + NUMBER.format(c.values) + " different values in " + NUMBER.format(p.rows) + " rows";
+        return chip;
+      });
+      const left = p.sheet.filter((c) => !c.home).length;
+      return [el("p", "tl-name", el("code", null, "promo.sheet"), " has " + NUMBER.format(p.rows) + " rows. " + (left ? left + " of its " + p.sheet.length + " columns still need a place." : "Every column has its place now.")), list("er-chips", ...chips)];
+    }
+    function table(name, t) {
+      if (!t) return el("div", "er-box er-none", el("strong", null, ...parts(name)), el("small", null, "not there yet"));
+      const rows = t.columns.map((c) => {
+        const row = item("er-col" + (c.copy ? " er-copy" : ""), c.key ? ICON("key", "er-key") : c.to ? ICON("arrow") : el("i"), mono(c.name), c.copy ? el("small", null, "a copy") : null);
+        row.dataset.column = c.name;
+        if (c.key || c.to) row.title = [c.key && "primary key", c.to && "points to " + c.to].filter(Boolean).join(", ");
+        return row;
+      });
+      return el("div", "er-box er-" + name + (t.app ? " er-app" : ""), el("strong", null, ...parts(name)), el("small", null, NUMBER.format(t.rows) + (t.rows === 1 ? " row" : " rows") + (t.app ? ", from the app" : "")), list("er-cols", ...rows));
+    }
+    function map(p) {
+      const by = Object.fromEntries(p.tables.map((t) => [t.name, t]));
+      const boxes = Object.fromEntries(PLACES.map((n) => [n, table(n, by[n])]));
+      const svg = document.createElementNS(SVG, "svg"), wrap = el("div", "er-map", ...PLACES.map((n) => boxes[n]), svg);
+      svg.setAttribute("aria-hidden", "true");
+      const links = p.tables.flatMap((t) => t.columns.filter((c) => c.to && boxes[c.to] && c.to !== t.name).map((c) => ({ from: t.name, column: c.name, to: c.to })));
+      function draw() {
+        const area = wrap.getBoundingClientRect();
+        if (!area.width) return;
+        const at = (e) => { const r = e.getBoundingClientRect(); return { l: r.left - area.left, r: r.right - area.left, t: r.top - area.top, b: r.bottom - area.top, x: (r.left + r.right) / 2 - area.left, y: (r.top + r.bottom) / 2 - area.top }; };
+        svg.setAttribute("viewBox", "0 0 " + area.width + " " + area.height);
+        svg.replaceChildren(...links.flatMap((link) => {
+          const a = at(boxes[link.from]), b = at(boxes[link.to]), row = at(boxes[link.from].querySelector('[data-column="' + link.column + '"]'));
+          const head = boxes[link.to].querySelector(".er-col"), goal = head ? at(head) : b;
+          let d, foot, bar;
+          if (b.l >= a.r || b.r <= a.l) {                     // side by side, or across
+            const way = b.l >= a.r ? 1 : -1, x1 = way > 0 ? a.r : a.l, x2 = way > 0 ? b.l : b.r, m = (x1 + x2) / 2;
+            d = "M" + x1 + " " + row.y + "C" + m + " " + row.y + " " + m + " " + goal.y + " " + x2 + " " + goal.y;
+            foot = [-5, 0, 5].map((n) => "M" + x1 + " " + (row.y + n) + "L" + (x1 + way * 9) + " " + row.y).join("");
+            bar = "M" + (x2 - way * 7) + " " + (goal.y - 5) + "v10";
+          } else {                                            // one above the other
+            const way = b.t >= a.b ? 1 : -1, y1 = way > 0 ? a.b : a.t, y2 = way > 0 ? b.t : b.b, x = (Math.max(a.l, b.l) + Math.min(a.r, b.r)) / 2;
+            d = "M" + x + " " + y1 + "L" + x + " " + y2;
+            foot = [-5, 0, 5].map((n) => "M" + (x + n) + " " + y1 + "L" + x + " " + (y1 + way * 9)).join("");
+            bar = "M" + (x - 5) + " " + (y2 - way * 7) + "h10";
+          }
+          const id = link.from + "." + link.column, fresh = !lines.has(id);
+          return [[d, "er-line" + (fresh ? " er-fresh" : "")], [foot + bar, "er-end"]].map(([way, cls]) => {
+            const path = document.createElementNS(SVG, "path");
+            path.setAttribute("d", way);
+            path.setAttribute("class", cls);
+            path.setAttribute("pathLength", "1");
+            return path;
+          });
+        }));
+        setTimeout(() => links.forEach((link) => lines.add(link.from + "." + link.column)), 900);
+      }
+      new ResizeObserver(draw).observe(wrap);
+      return [wrap, links.length ? el("p", "small muted er-legend", "A line goes from a foreign key to its primary key. The end with three small lines means \"many\", and the end with one line across means \"one\".") : null];
+    }
+    function accidents(p) {
+      const done = p.accidents.filter((a) => a.state === "safe").length;
+      const tiles = p.accidents.map((a) => {
+        const ok = a.state === "safe", fresh = ok && seen && !safe.has(a.id);
+        return item("er-acc er-" + a.state + (fresh ? " er-new" : ""), ICON(ok ? "shield" : "x"), el("div", null, el("strong", null, a.title), el("small", null, ...text(a.why))));
+      });
+      safe.clear();
+      p.accidents.forEach((a) => { if (a.state === "safe") safe.add(a.id); });
+      const say = el("p", "pg-sum", done === p.accidents.length ? "None of the eight accidents can happen" : done ? done + " of 8 accidents are impossible now" : "All eight accidents can happen");
+      return [say, list("er-accs", ...tiles), ...p.strict.map((s) => { const note = el("p", "tl-note bad"); note.append(ICON("x"), el("span", null, "Too strict: ", ...text(s))); return note; })];
+    }
+
+    box.follow = (load) => {
+      const look = async () => {
+        let p;
+        try { p = await load(); } catch (e) { p = { error: e.message }; }
+        const now = JSON.stringify(p);
+        if (now === last) return;
+        last = now;
+        if (p.error) {
+          const note = el("p", "tl-note bad");
+          note.append(ICON("x"), el("span", null, ...text(p.error)));
+          box.replaceChildren(note, el("p", "muted small", "The map looks again whenever you come back to this page."));
+          return;
+        }
+        const live = el("div", "er-live", ...accidents(p));
+        live.setAttribute("aria-live", "polite");
+        box.replaceChildren(...sheet(p), ...map(p).filter(Boolean), live);
+        seen = true;
+      };
+      live(box, look);
     };
     return box;
   }
@@ -375,7 +489,6 @@
     box.follow = (load) => {
       let own = [], newest = 0;
       const look = async () => {
-        if (newest && !box.isConnected) { removeEventListener("focus", look); return; }
         let got;
         try { got = await load(); } catch (e) { if (!views.length) wait.textContent = e.message; return; }
         if (!mine) got.own = null;
@@ -396,8 +509,7 @@
           setTimeout(() => pick.lastChild.click(), 250);
         }
       };
-      addEventListener("focus", look);
-      look();
+      live(box, look);
     };
     return box;
   }
@@ -414,6 +526,7 @@
     root.querySelectorAll('pre.code[data-lang="pages"]').forEach((pre) => pre.replaceWith(pages(pre.textContent)));
     root.querySelectorAll('pre.code[data-lang="pipe"]').forEach((pre) => pre.replaceWith(pipe(pre.textContent)));
     root.querySelectorAll('pre.code[data-lang="memory"]').forEach((pre) => pre.replaceWith(memory(pre.textContent)));
+    root.querySelectorAll('pre.code[data-lang="tables"]').forEach((pre) => pre.replaceWith(tables()));
     root.querySelectorAll('pre.code[data-lang="players"]').forEach((pre) => pre.replaceWith(players(pre.textContent)));
     root.querySelectorAll("pre.code").forEach((pre) => {
       const code = pre.querySelector("code");

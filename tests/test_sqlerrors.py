@@ -241,14 +241,70 @@ WRITES = [
 ]
 
 
+# What a table refuses: (query, message, DETAIL, a part of what's wrong, a part of the repair). There's no place in the query, and nobody needs it.
+RULES = """CREATE SCHEMA keys; SET search_path = keys;
+CREATE TABLE teams (team_id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY, name text NOT NULL UNIQUE, city text);
+CREATE TABLE people (person_id integer PRIMARY KEY, email text, age integer CHECK (age > 17), team_id integer NOT NULL REFERENCES teams, twice integer GENERATED ALWAYS AS (age * 2) STORED);
+CREATE TABLE badges (person_id integer REFERENCES people, badge text, PRIMARY KEY (person_id, badge));
+CREATE VIEW grown_ups AS SELECT * FROM people;
+INSERT INTO teams (name, city) VALUES ('Data', 'Malta'), ('Web', 'Malta'), ('Ops', NULL);
+INSERT INTO people VALUES (1, 'a@x.example', 30, 1), (2, 'a@x.example', 40, 2);
+INSERT INTO badges VALUES (1, 'gold');"""
+NEEDS_PEOPLE = "constraint badges_person_id_fkey on table badges depends on table people"
+KEYS = [
+    ("INSERT INTO teams (name) VALUES ('Data')", 'duplicate key value violates unique constraint "teams_name_key"', "Key (name)=(Data) already exists.",
+     "`name` must be different in every row, and `Data` is already there", "`GROUP BY name HAVING count(*) > 1`"),
+    ("INSERT INTO people VALUES (1, 'b@x.example', 20, 1)", 'duplicate key value violates unique constraint "people_pkey"', "Key (person_id)=(1) already exists.",
+     "`person_id` is the primary key", "Did an earlier run write it?"),
+    ("INSERT INTO badges VALUES (1, 'gold')", 'duplicate key value violates unique constraint "badges_pkey"', "Key (person_id, badge)=(1, gold) already exists.",
+     "`person_id` and `badge` together must be different in every row, and `1, gold` is", "`GROUP BY person_id, badge HAVING"),
+    ("INSERT INTO teams (name) VALUES ('Dev'), ('Dev') ON CONFLICT (name) DO UPDATE SET city = 'Riga'", "ON CONFLICT DO UPDATE command cannot affect row a second time", None,
+     "Two of your new rows have the same key", "one row for each key"),
+    ("CREATE UNIQUE INDEX one_email ON people (lower(email))", 'could not create unique index "one_email"', "Key (lower(email))=(a@x.example) is duplicated.",
+     "`a@x.example` is in `lower(email)` more than once", "`GROUP BY lower(email) HAVING"),
+    ("INSERT INTO people VALUES (3, 'c@x.example', 20, 99)", 'insert or update on table "people" violates foreign key constraint "people_team_id_fkey"',
+     'Key (team_id)=(99) is not present in table "teams".', "`people.team_id` must point to a row in `teams`, and there's no `99`", "Fill `teams` first"),
+    ("DELETE FROM teams WHERE team_id = 1", 'update or delete on table "teams" violates foreign key constraint "people_team_id_fkey" on table "people"',
+     'Key (team_id)=(1) is still referenced from table "people".', "Rows in `people` still point to this row of `teams` (`team_id` = `1`)", "delete those rows in `people`"),
+    ("INSERT INTO people (person_id, email) VALUES (3, 'c@x.example')", 'null value in column "team_id" of relation "people" violates not-null constraint',
+     "Failing row contains (3, c@x.example, null, null, null).", "`people.team_id` can't be empty", "in the list of columns"),
+    ("INSERT INTO people VALUES (3, 'c@x.example', 11, 1)", 'new row for relation "people" violates check constraint "people_age_check"', "Failing row contains (3, c@x.example, 11, 1, 22).",
+     "`people` has a rule for `age` (a `CHECK`), and one of your rows breaks it. This is the row: `3, c@x.example, 11, 1, 22`", "behind the word `CHECK`"),
+    ("ALTER TABLE people ADD CONSTRAINT adult CHECK (age > 35)", 'check constraint "adult" of relation "people" is violated by some row', None, "some rows in `people` already break it", "`WHERE NOT (…)`"),
+    ("ALTER TABLE teams ALTER COLUMN city SET NOT NULL", 'column "city" of relation "teams" contains null values', None, "`teams.city` is empty in some rows", "WHERE city IS NULL"),
+    ("INSERT INTO teams VALUES (7, 'Dev', 'Riga')", 'cannot insert a non-DEFAULT value into column "team_id"', 'Column "team_id" is an identity column defined as GENERATED ALWAYS.',
+     "gives `team_id` its numbers itself", "Leave `team_id` out"),
+    ("INSERT INTO people VALUES (3, 'c@x.example', 20, 1, 40)", 'cannot insert a non-DEFAULT value into column "twice"', 'Column "twice" is a generated column.', "calculates `twice` itself", "Leave `twice` out"),
+    ("UPDATE teams SET team_id = 5 WHERE name = 'Ops'", 'column "team_id" can only be updated to DEFAULT', 'Column "team_id" is an identity column defined as GENERATED ALWAYS.',
+     "gives `team_id` its numbers itself", "Don't change it"),
+    ("SELECT DISTINCT ON (city) name FROM teams ORDER BY name", "SELECT DISTINCT ON expressions must match initial ORDER BY expressions", None, "the first row of each group", "`ORDER BY city, …`"),
+    ("DROP TABLE people", "cannot drop table people because other objects depend on it", NEEDS_PEOPLE + "\nview grown_ups depends on table people",
+     "`grown_ups` and `badges` still need `people`", "Drop the view first: `DROP VIEW grown_ups;`, and then the tables: `DROP TABLE badges, people;`"),
+    ("DROP TABLE teams", "cannot drop table teams because other objects depend on it", "constraint people_team_id_fkey on table people depends on table teams",
+     "`people` still needs `teams`", "`DROP TABLE people, teams;`"),
+    ("DROP TABLE badges, teams", "cannot drop desired object(s) because other objects depend on them", "constraint people_team_id_fkey on table people depends on table teams",
+     "`people` still needs `teams`", "`DROP TABLE people, badges, teams;`"),
+    ("CREATE TABLE x (email text REFERENCES people (email))", 'there is no unique constraint matching given keys for referenced table "people"', None, "In `people`, no rule says that", "`UNIQUE`"),
+    ("CREATE TABLE x (person_id integer PRIMARY KEY, badge varchar(20) PRIMARY KEY)", 'multiple primary keys for table "x" are not allowed', None, "only one primary key", "`PRIMARY KEY (person_id, badge)`"),
+    ("CREATE TABLE x (person_id text REFERENCES people (person_id))", 'foreign key constraint "x_person_id_fkey" cannot be implemented',
+     'Key columns "person_id" and "person_id" are of incompatible types: text and integer.', "`person_id` has the type `text`", "probably `integer`"),
+    ("CREATE TABLE x (person integer, FOREIGN KEY (person_id) REFERENCES people (person_id))", 'column "person_id" referenced in foreign key constraint does not exist', None,
+     "and this table has none", "a line of its own"),
+    ("CREATE TABLE x (person integer REFERENCES people (person))", 'column "person" referenced in foreign key constraint does not exist', None, "The table that you point to has no column `person`", "Without the brackets"),
+    ("CREATE TABLE x (a integer, PRIMARY KEY (a, b))", 'column "b" named in key does not exist', None, "The key needs a column `b`", "a line of its own"),
+    ("TRUNCATE teams", "cannot truncate a table referenced in a foreign key constraint", 'Table "people" references "teams".', "`people` points to `teams`", "`TRUNCATE teams, people;`"),
+    ("CREATE TABLE x (coach_id integer REFERENCES coaches (coach_id))", 'relation "coaches" does not exist', None, "There's no table `coaches` yet, and a foreign key", "Put the `CREATE TABLE` of `coaches` above"),
+    ("CREATE TABLE x (team_id integer REFERENCES team (team_id))", 'relation "team" does not exist', None, "There's no table `team` yet", "Do you mean `teams`? If not, put the"),
+]
+
 HINT = 'Perhaps you meant to reference the column "b.stake".'
 
 
 class Postgres(Exception):
     """An error like psycopg makes it."""
-    def __init__(self, message: str, position: int | None, hint: str | None = None):
+    def __init__(self, message: str, position: int | None, hint: str | None = None, detail: str | None = None):
         super().__init__(message)
-        self.diag = SimpleNamespace(message_primary=message, message_hint=hint, statement_position=None if position is None else str(position))
+        self.diag = SimpleNamespace(message_primary=message, message_hint=hint, message_detail=detail, statement_position=None if position is None else str(position))
 
 
 def position(sql: str, at: str | None) -> int | None:
@@ -294,6 +350,32 @@ class SqlErrorsTest(unittest.TestCase):
                 with self.assertRaises(duckdb.Error) as said:
                     con.execute(sql)
                 self.says(sqlerrors._explain(sql, str(said.exception), sqlerrors.tables_of(con)), mark, what, fix, sql)
+
+    def test_what_a_table_refuses(self):
+        tables = {"teams": ["team_id", "name", "city"], "people": ["person_id", "email", "age", "team_id", "twice"], "badges": ["person_id", "badge"]}
+        for sql, message, detail, what, fix in KEYS:
+            with self.subTest(sql):
+                why = sqlerrors._explain(sql, Postgres(message, None, detail=detail), lambda: tables)
+                self.assertIn(what, why["what"])
+                self.assertIn(fix, why["fix"])
+                for text in (why["what"], why["fix"]):
+                    self.assertTrue(text[-1] in ".?" and text.count("`") % 2 == 0, text)
+
+    def test_a_refused_row_needs_no_query(self):
+        """The message and its DETAIL say everything. In other languages of Postgres, or in an old version, the DETAIL can be missing."""
+        for sql, message, detail, *_ in KEYS:
+            if 'relation "' in message and "does not exist" in message:
+                continue            # there, it's important what the query wanted to do
+            for more in (detail, None, "something else"):
+                with self.subTest(message=message, detail=more):
+                    why = sqlerrors._explain("", Postgres(message, None, detail=more), None)
+                    for text in (why["what"], why["fix"]):
+                        self.assertTrue(text[-1] in ".?" and text.count("`") % 2 == 0 and "``" not in text and "None" not in text, text)
+        self.assertIsNone(sqlerrors._explain("", Postgres('column "a" does not exist', None), None))
+
+    def test_a_long_value_is_cut(self):
+        why = sqlerrors._explain("", Postgres(KEYS[0][1], None, detail=f"Key (name)=({'x`' * 200}) already exists."), None)
+        self.assertLess(len(why["what"]), 140)
 
     def test_every_sentence_is_whole(self):
         texts = [w[k] for sql, message, at, *_ in WRITES for w in [sqlerrors._explain(sql, Postgres(message, position(sql, at)), lambda: TABLES)] for k in ("what", "fix")]
@@ -512,6 +594,16 @@ class RealPostgresTest(unittest.TestCase):
                 why = sqlerrors._explain(sql, said.exception, sqlerrors.tables_of(conn))
                 self.assertIn(what, why["what"])
                 self.assertIn(fix, why["fix"])
+                conn.rollback()
+
+    def test_what_a_table_refuses(self):
+        import psycopg
+        for sql, message, detail, what, fix in KEYS:
+            with self.subTest(sql), psycopg.connect(**base.conn_params()) as conn:
+                conn.execute(RULES)
+                with conn.transaction(force_rollback=True), self.assertRaises(psycopg.Error) as said:
+                    conn.execute(sql)
+                self.assertEqual((said.exception.diag.message_primary, said.exception.diag.message_detail), (message, detail))
                 conn.rollback()
 
     def test_a_hint_with_another_table(self):

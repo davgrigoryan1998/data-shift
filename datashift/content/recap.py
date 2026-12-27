@@ -54,6 +54,7 @@ RECAP = {
     "5.1": "You learned how dbt thinks: a model is a `SELECT` in a file, and [[`ref()`]] tells dbt what to build first.",
     "5.2": "You set up dbt. Each raw table got a clean model of its own, in the layer that's called [[staging]].",
     "5.3": "You wrote tests for your models, like `unique`, [[`not_null`]], `accepted_values` and [[`relationships`]].",
+    "5.N": "You turned a big sheet into four tables, so every fact has only one place. A [[bridge table]] holds the pairs of campaigns and games.",
     "5.4": "You built a [[star schema]]: `fct_bets` in the middle, with one row per bet, and players and games around it.",
     "5.H": "You kept every version of a player with a dbt [[snapshot]]. So a bet from March still belongs to the country of March.",
     "5.5": "You put logic into the right layer. Staging models are mostly [[views]], and marts are mostly tables.",

@@ -1,6 +1,7 @@
 from ..checks import level5 as checks
 from ._md import md
 from .level5_history import HISTORY_TASK
+from .level5_model import MODEL_TASK
 
 ALARM_STEP = md("""
     **Set the alarm.** In `dbt/models/staging/_models.yml`, add the column `country` to `stg_players`, with an **accepted_values** test. The values are our 8 markets: `Malta`, `Estonia`, `Finland`, `Ireland`, `Germany`, `Sweden`, `Spain` and `Brazil`. It works like your test on `status`.
@@ -107,7 +108,7 @@ CONTRACT_STEP = md("""
 LEVEL = {
     "id": 5,
     "name": "Data Modeling with dbt",
-    "topic": "dbt, staging and marts, tests, star schemas, history with snapshots, seeds, data contracts",
+    "topic": "dbt, staging and marts, tests, keys and normal forms, star schemas, history with snapshots, seeds, data contracts",
     "book": "Fundamentals of Data Engineering, Ch. 8",
     "stage": "Playline grows: 130 people · 250,000 players",
     "blurb": "Playline's SQL lives in twenty scripts nobody dares to touch. Turn it into software with dbt: models that build on each other, tests that catch bad data, and a star schema everyone can understand.",
@@ -516,6 +517,8 @@ LEVEL = {
             """)},
             "debrief": [("jonas", "Six tests, all green, in one command. I could hug you. I won't. But I could 🤗")],
         },
+        # ------------------------------------------------------------------ 5.N
+        MODEL_TASK,
         # ------------------------------------------------------------------ 5.4
         {
             "id": "5.4",
@@ -668,6 +671,8 @@ LEVEL = {
                 **Dimensions** first (one row per entity), then the **fact** at its grain, holding **keys** and **measures**. Facts don't copy dimension attributes: people join them.
 
                 Test every key: `unique` on dimensions, `relationships` from facts to dimensions.
+
+                A dimension is wide on purpose: the category stands in `dim_games`, again for each game. If you split it into even smaller tables, the star becomes a **snowflake schema**. It stores less twice, and every report needs more joins. Most teams stay with the star.
             """)},
             "debrief": [("priya", "GGR by country and category without writing a single join myself. This is the dream 😭")],
         },
@@ -720,6 +725,8 @@ LEVEL = {
             ],
             "codex": {"title": "Layers and materializations", "text": md("""
                 **Source** (raw, untouched) → **staging** (clean, one per source, usually views) → **marts** (facts and dimensions, usually tables; very big facts **incremental**).
+
+                In a lakehouse, people often call the same three layers **bronze**, **silver** and **gold**. The name for that is the **medallion architecture**. Bronze is the data as it came, silver is clean, and gold is ready for the business.
             """)},
             "debrief": [("lena", "Our rules are clear. Now let's see if our tests are as good as we think… Sam is typing.")],
         },

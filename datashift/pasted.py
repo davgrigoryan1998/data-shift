@@ -315,7 +315,7 @@ def _tell(answer: dict, stop: Stop, code: str, tables) -> int:
         said = None
     if said:
         answer["how"] = "The database stopped this, not Python. So the mistake is in the query."
-        answer["rows"]["hint"] = said.hint
+        answer["rows"] |= {"detail": said.detail.split("\n")[0], "hint": said.hint}
         if QUERY.match(code) and (found := _query(code, said, tables)):         # the query is enough here, too
             answer["why"], answer["where"] = found
             return at
@@ -338,7 +338,7 @@ def _tell(answer: dict, stop: Stop, code: str, tables) -> int:
             answer["note"] = f"`{mine.name}` has changed since this message: line {frame.line} looks different now. {AGAIN}" if readable else f"`{mine.name}` has changed since this message. {AGAIN}"
         return at
     if said:
-        answer["why"] = _query_in_script(said, source, frame.line, tables)
+        answer["why"] = _query_in_script(said, source, frame.line, tables) or ((alone := _advise(said, "", None, tables)) and _why("", alone[0])) or None
     elif "pyspark" in source and (found := _spark(stop, source, frame)):
         answer["kind"], answer["said"], answer["why"] = "spark", *found
     if said or answer["kind"] == "spark":
@@ -572,6 +572,7 @@ class Said(NamedTuple):
     row: tuple[int, str, int, int] | None = None        # LINE 3: the number, the text of the line, where the signs under it start, and how many they are
     position: int = 0           # DBeaver counts the letters from the start of the query
     query: str = ""             # a few messages show all of it
+    detail: str = ""            # which value is there twice, or which table still needs this one
 
 
 DUCK = re.compile(r"(?:SQL Error: java\.sql\.SQLException: )?(?P<kind>(?:Parser|Binder|Catalog|Conversion|Constraint|Invalid Input|Out of Range|IO|Dependency|Transaction|Permission|Not implemented) Error):\s*(?P<rest>.*)$")
@@ -579,6 +580,7 @@ POSTGRES = re.compile(r"(?P<sure>psql:.*?:\d+: |SQL Error(?: \[\w+\])?: )?(?:ERR
 OUTSIDE = re.compile(r"(?:IO|Permission) Error")         # a file is missing, or another program uses it. The query can't say more about that
 OPEN = re.compile(r"SQL Error(?: \[\w+\])?: (?P<said>Unterminated [\w ]+? started at position (?P<at>\d+)) in SQL (?P<sql>.+?)\. Expected ", re.S)
 NAMES = re.compile(r'"([^"\n]+)"|^column ([^"\s]+) does not exist|^function ([\w.]+)\(|^operator does not exist: .*?([^\w\s\[\]]+) |\bwith name ([^\s!]+) does not exist')
+DETAIL = re.compile(r"\s*(?:DETAIL|Detail|DÉTAIL|Détail|DETALLE|Detalle|DETALHE|Detalhe|DETTAGLI|Dettaglio|ПОДРОБНОСТИ|Подробности) ?: *(.*)$")
 HINT = re.compile(r"\s*(?:HINT|Hint|Hinweis|HINWEIS|Indice ?|ASTUCE|Подсказка|ПОДСКАЗКА): *(.*)$")
 
 
@@ -601,7 +603,7 @@ def _message(lines: list[str], first: int) -> Said:
     """The message that starts in this line."""
     duck, post = DUCK.match(lines[first].strip()), POSTGRES.match(lines[first].strip())
     text = f"{duck['kind']}: {duck['rest']}" if duck else post["rest"]
-    hint, place, position, query = "", None, int(post["at"] or 0) if post and not duck else 0, ""
+    hint, place, position, query, detail = "", None, int(post["at"] or 0) if post and not duck else 0, "", ""
     for k in range(first + 1, min(len(lines), first + (200 if duck else 40))):          # DuckDB can list 50 functions before it shows the place
         row = lines[k]
         if m := re.match(r"\s*LINE (\d+): ?(.*)$", row):
@@ -618,17 +620,21 @@ def _message(lines: list[str], first: int) -> Said:
             break
         elif m := HINT.match(row):
             hint = m[1]
+        elif post and (m := DETAIL.match(row)):
+            detail = m[1]
+        elif detail and " depends on " in row:          # everything that still needs a table, one in each line
+            detail += "\n" + row.strip()
         elif post and (m := re.match(r"\s*[^\W\d_]+ ?: (\d+)$", row)):
             position = int(m[1])
         elif duck and row.strip() and k < first + 40:
             text += ("" if text.endswith(": ") else "\n") + row.strip()
-    return Said(text, bool(post), hint, place, position, query)
+    return Said(text, bool(post), hint, place, position, query, detail)
 
 
 def _advise(said: Said, sql: str, at: tuple[int, int] | None, tables) -> tuple[Advice | None, tuple[int, int] | None] | None:
     """Asks sqlerrors.py. It wants an error like the one of psycopg, or the text of DuckDB."""
     if said.postgres:
-        return sqlerrors.advise(sql, SimpleNamespace(diag=SimpleNamespace(message_primary=said.text, message_hint=said.hint, statement_position=str(at[0] + 1) if at else None)), tables)
+        return sqlerrors.advise(sql, SimpleNamespace(diag=SimpleNamespace(message_primary=said.text, message_hint=said.hint, message_detail=said.detail, statement_position=str(at[0] + 1) if at else None)), tables)
     text = said.text
     if at:
         n, start = sql.count("\n", 0, at[0]), sql.rfind("\n", 0, at[0]) + 1
@@ -714,7 +720,7 @@ def _database(lines: list[str], code: str, tables) -> dict | None:
     answer = _answer("sql", said.text.split("\n")[0])
     if OUTSIDE.match(said.text):
         return answer
-    answer["rows"] |= {"where": re.compile(rf"^\s*LINE {said.row[0]}: " if said.row else rf"^\s*[^\W\d_]+ ?: {said.position}$"), "hint": said.hint}
+    answer["rows"] |= {"where": re.compile(rf"^\s*LINE {said.row[0]}: " if said.row else rf"^\s*[^\W\d_]+ ?: {said.position}$"), "detail": said.detail.split("\n")[0], "hint": said.hint}
     if said.position:
         answer["where"] = f"Letter {said.position:,} of your query"
         answer["how"] = f"`{said.position}` counts the letters from the start of the query, with every space and every line end."
@@ -729,6 +735,8 @@ def _database(lines: list[str], code: str, tables) -> dict | None:
                 answer["note"] = "This isn't exactly the query of the message, because there, the word stands at another place. But here's only one like it."
                 return answer
             answer["note"] = "This isn't the query of this message: at the place that it names, there's something else. Paste the one that you ran."
+    if alone := _advise(said, "", None, tables):          # a table has refused a row, and the message says why
+        return {**answer, "why": _why("", alone[0]), "note": ""}
     answer["needs"] = "query"
     if not code and (saved := _saved(said, tables)):
         answer["why"], mine = saved
@@ -831,6 +839,8 @@ def _word(sql: str, place: tuple[int, int], said: Said) -> int:
     i = next((i for i, t in enumerate(toks) if t.a == at), None)
     if i is None:
         return 0
+    if re.search(r'"(?: named in key does not exist| are not allowed)$', said.text):         # it names a column or the table, and the place is the rule
+        return 2 * (toks[i].up in ("PRIMARY", "UNIQUE", "CONSTRAINT"))
     names = [n for m in NAMES.finditer(said.text.split("\n")[0]) for n in m.groups() if n]         # the lines below it have other names: Did you mean "bets"?
     if not names:
         here, after = toks[i].text, toks[i + 1].text if i + 1 < len(toks) else ""

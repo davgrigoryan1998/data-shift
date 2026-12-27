@@ -505,6 +505,24 @@ ONCALL = [
                  "status should be uppercase", "Singular tests need a YAML file"],
      "answer": 1,
      "explain": "A dbt test is a query for bad rows. Zero rows means pass. A count is always one row, so it always fails."},
+    {"id": "oc-empty-key", "after": "5.N", "difficulty": 2, "npc": "priya", "title": "Forty bonuses are missing",
+     "text": md("""
+        The table `promo.bonuses` has 1,960 rows, and my list has only 1,920. The list is a join of the bonuses with their campaigns. This is how the new version of the table was made:
+
+        ```sql
+        CREATE TABLE promo.bonuses (
+            bonus_id    integer PRIMARY KEY,
+            campaign_id integer REFERENCES promo.campaigns (campaign_id),
+            amount      numeric(10,2) NOT NULL CHECK (amount > 0)
+        );
+        ```
+
+        There's a foreign key! How can a bonus have no campaign?
+     """),
+     "options": ["The foreign key only works after the next restart of the database", "Somebody has deleted 40 campaigns, and their bonuses have stayed in the table",
+                 "`campaign_id` can be empty, and a foreign key lets `NULL` through", "The numbers of the 40 bonuses are too big for `integer`"],
+     "answer": 2,
+     "explain": "A campaign that's still in use can't be deleted, the foreign key stops that. But an empty `campaign_id` points to nothing, so there's nothing to check. Only `NOT NULL` refuses it. And a normal join throws these rows away without a word."},
     {"id": "oc-fact-fanout", "after": "5.4", "difficulty": 3, "npc": "maya", "title": "GGR tripled in the star",
      "text": md("""
         After a change, total GGR from `fct_bets` is three times the real number. The new model:

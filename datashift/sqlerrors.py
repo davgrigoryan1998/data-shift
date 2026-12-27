@@ -3,6 +3,9 @@
 It reads the messages of PostgreSQL and of DuckDB, and uses the names from the query. The original message always stays on
 the page, too, because at work it's often all you get.
 
+When a table refuses a row (a key, NOT NULL, CHECK), the reason stands in the second line of the message, the DETAIL. For these errors, nobody
+needs the query (`ALONE`).
+
 For a syntax error, the message only says where the database got lost. Some reasons are clear from the words around the place
 (`pattern`). All others are guesses, and a guess is tried out first: the game repairs the query, and asks DuckDB's parser if it
 can read more of it now. A guess that doesn't help is never shown.
@@ -83,8 +86,8 @@ def _kind(name: str) -> str:
 
 
 class Case:
-    def __init__(self, sql: str, text: str, place: tuple[int, int] | None, tables: Callable[[], dict[str, list[str]]] | None) -> None:
-        self.sql, self.text, self.toks = sql, text, tokens(sql)
+    def __init__(self, sql: str, text: str, place: tuple[int, int] | None, tables: Callable[[], dict[str, list[str]]] | None, detail: str = "") -> None:
+        self.sql, self.text, self.toks, self.detail = sql, text, tokens(sql), detail
         self._tables, self._known = tables, None
         offers = re.search(r"(?:Candidate bindings|Did you mean):(.*)", text)
         self.offers = [name.rpartition(".")[2] for name in re.findall(r'"([^"]+)"', offers[1])] if offers else []
@@ -616,6 +619,10 @@ class Case:
 
     def table(self, t: str) -> Advice:
         name = t.rpartition(".")[2].lower()
+        if t.lower() not in self.tables and self.toks and self.toks[0].up in ("CREATE", "ALTER") and (at := self.after_references(t)):
+            near = difflib.get_close_matches(t.lower(), self.tables, 1, 0.7)
+            return Advice(f"There's no table `{t}` yet, and a foreign key can only point to one that's there.",
+                          (f"Do you mean `{near[0]}`? If not, put" if near else "Put") + f" the `CREATE TABLE` of `{t}` above this one.", at)
         self.at = self.at or self.find(t)           # DELETE and DROP don't say where it stands
         if "." not in t:
             with_schema = [x for x in self.tables if x.endswith("." + name)]
@@ -910,6 +917,129 @@ class Case:
             "there are more values than columns" if more == "expressions" else "there are more columns than values"
         return Advice(f"Every column needs exactly one value, but here, {says}.", "Write down which columns you fill, then it's easy to compare: `INSERT INTO … (a, b) VALUES (1, 2)`.")
 
+    # ------------------------------------------------------------ what a table refuses: keys and rules
+    def key(self) -> tuple[list[str], str]:
+        """Key (campaign_id, game_id)=(1, 2) already exists. -> the columns, and their values"""
+        m = re.search(r"Key \((.+?)\)=\((.*)\) ", self.detail, re.S)
+        if not m:
+            return [], ""
+        value = m[2].replace("`", "'")
+        return ([m[1]] if "(" in m[1] else m[1].split(", ")), value if len(value) <= 60 else value[:59] + "…"
+
+    def after_references(self, name: str) -> tuple[int, int] | None:
+        """The place of this name behind the word REFERENCES, also in its brackets: REFERENCES promo.managers (manager_id)"""
+        for i, t in enumerate(self.toks):
+            if t.up == "REFERENCES":
+                end = next((k for k in range(i + 1, len(self.toks)) if self.toks[k].text in (",", ")", ";")), len(self.toks))
+                for k in range(i + 1, end):
+                    if self.toks[k].text.strip('"').lower() == name.rpartition(".")[2].lower():
+                        return self.toks[self.back(k)].a, self.toks[k].b
+        return None
+
+    def there_twice(self, rule: str) -> Advice:
+        columns, value = self.key()
+        if not columns:
+            return Advice(f"The rule `{rule}` says that every value can be there only once, and this one would be there twice.", "Look for it in the table, and in the rows that you're writing.")
+        what = f"`{columns[0]}` is the primary key, so it" if rule.endswith("_pkey") and len(columns) == 1 else f"`{columns[0]}`" if len(columns) == 1 else f"{_list(columns)} together"
+        return Advice(f"{what} must be different in every row, and `{value}` is already there.",
+                      f"Did an earlier run write it? Then empty the table first, or leave this row out. Or do your own new rows have it twice? In a query, `GROUP BY {', '.join(columns)} HAVING count(*) > 1` finds them.")
+
+    def one_row_twice(self) -> Advice:
+        return Advice("Two of your new rows have the same key, so both want to change the same row, and the database doesn't know which one is right.",
+                      "Keep one row for each key before you write, for example the newest one: `DISTINCT ON (…)`, or `row_number()` with `WHERE n = 1`.")
+
+    def twice_already(self) -> Advice:
+        columns, value = self.key()
+        if not columns:
+            return Advice("Some values are already in the table more than once, so this rule can't start.", "Find them with `GROUP BY … HAVING count(*) > 1`, and repair these rows first.")
+        return Advice(f"The rule can't start, because the table already breaks it: `{value}` is in {_list(columns)} more than once.",
+                      f"Find all of them with `GROUP BY {', '.join(columns)} HAVING count(*) > 1`, repair these rows, and try it again.")
+
+    def points_nowhere(self, t: str) -> Advice:
+        columns, value = self.key()
+        to = re.search(r'is not present in table "([^"]+)"', self.detail)
+        if not columns or not to:
+            return Advice(f"A row in `{t}` points to something that doesn't exist in the other table.", "Fill the other table first, or look at the number again.")
+        return Advice(f"{_list([f'{t}.{c}' for c in columns])} must point to a row in `{to[1]}`, and there's no `{value}`.",
+                      f"Is `{to[1]}` still empty, or does this row come later? Fill `{to[1]}` first. If not, the value is wrong: compare it with the ones in `{to[1]}`.")
+
+    def still_needed(self, t: str, other: str) -> Advice:
+        columns, value = self.key()
+        which = f"({_list(columns)} = `{value}`) " if columns else ""
+        return Advice(f"Rows in `{other}` still point to this row of `{t}` {which}".rstrip() + ". Without it, they would point to nothing.",
+                      f"First delete those rows in `{other}`, or let them point to another one. Then this works, too.")
+
+    def empty(self, c: str, t: str = "") -> Advice:
+        return Advice(f"`{f'{t}.' if t else ''}{c}` can't be empty (`NOT NULL`), and one of your rows has nothing there.",
+                      f"Is `{c}` in the list of columns of your `INSERT`? If its value comes from a query or a `LEFT JOIN`, then that has found nothing for this row.")
+
+    def breaks_rule(self, t: str, rule: str) -> Advice:
+        column = m[1] if (m := re.fullmatch(rf"{re.escape(t)}_(.+)_check\d*", rule)) else ""
+        row = re.search(r"Failing row contains \((.*)\)", self.detail, re.S)
+        shown = f" This is the row: `{row[1][:120].replace('`', chr(39))}`." if row else ""
+        return Advice(f"`{t}` has a rule{f' for `{column}`' if column else f' with the name `{rule}`'} (a `CHECK`), and one of your rows breaks it.{shown}",
+                      "Read the rule again: it stands behind the word `CHECK` in the `CREATE TABLE`. Is the row wrong, or is the rule too strict?")
+
+    def old_rows(self, rule: str, t: str) -> Advice:
+        if "null values" in self.text:
+            return Advice(f"`{t}.{rule}` is empty in some rows that are already there, so it can't become `NOT NULL`.",
+                          f"Fill them first: `UPDATE {t} SET {rule} = … WHERE {rule} IS NULL;`. Is it a new column? Then give it a `DEFAULT`.")
+        return Advice(f"The rule can't start, because some rows in `{t}` already break it.", "You find them with the opposite of your rule: `WHERE NOT (…)`. Repair them, and try it again.")
+
+    def own_number(self, c: str) -> Advice:
+        made = "is a generated column" in self.detail
+        return Advice(f"The database {'calculates' if made else 'gives'} `{c}` {'itself' if made else 'its numbers itself'} (`GENERATED ALWAYS`), but your query brings a value, too.",
+                      f"Don't change it. Nobody has to know this {'value' if made else 'number'}, so it can stay as it is." if "updated" in self.text else
+                      f"Leave `{c}` out, and write down which columns you fill: `INSERT INTO … (a, b)`.", self.find(c))
+
+    def first_of_each(self) -> Advice:
+        m = re.search(r"\bDISTINCT\s+ON\s*\(([^()]+)\)", self.sql, re.I)
+        first = " ".join(m[1].split()) if m else ""
+        return Advice("`DISTINCT ON` keeps the first row of each group. So the rows must be sorted by the group first, and then by the thing that decides which one is the first.",
+                      f"Start with the same columns: `ORDER BY {first or '…'}, …`.")
+
+    def needed_by(self, name: str = "") -> Advice:
+        tables = list(dict.fromkeys(re.findall(r"^constraint .+? on table (\S+) depends on", self.detail, re.M)))
+        views = list(dict.fromkeys(re.findall(r"^(?:materialized )?view (\S+) depends on", self.detail, re.M)))
+        if not tables and not views:
+            return Advice(f"Something else still needs {f'`{name}`' if name else 'this table'}. The lines below the message say what it is.", "Drop that first.")
+        needed = [name] if name else list(dict.fromkeys(re.findall(r" depends on (?:materialized )?\w+ (\S+)$", self.detail, re.M)))
+        listed = re.search(r"\bDROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?([\w.\", ]+?)\s*(?:RESTRICT\s*)?(?:;|$)", self.sql, re.I)
+        away = list(dict.fromkeys([*tables, *(re.split(r"\s*,\s*", listed[1]) if listed else needed)]))
+        first = [f"`DROP VIEW {', '.join(views)};`"] * bool(views) + [f"`DROP TABLE {', '.join(away)};`"] * bool(tables)
+        return Advice(f"{_list([*views, *tables])} still need{'s' * (len(views) + len(tables) == 1)} {_list(needed)}.",
+                      f"Drop {'the view' if len(views) == 1 else 'the views' if views else 'them together, in one line'}{' first' * bool(views)}: {first[0]}{f', and then the tables: {first[1]}' if len(first) > 1 else ''}. With `CASCADE`, everything in this list goes at once, so read it before you use that.")
+
+    def no_unique(self, t: str) -> Advice:
+        return Advice(f"A foreign key must point to a column that is different in every row. In `{t}`, no rule says that about this column.",
+                      f"Point to the primary key of `{t}`, or make the column `UNIQUE` there. Does the key of `{t}` have two columns? Then point to both of them.")
+
+    def two_keys(self, t: str) -> Advice:
+        names = re.findall(r"[(,]\s*\"?(\w+)\"?\s+[^,()]*(?:\([^()]*\)[^,()]*)?\bPRIMARY\s+KEY\b", self.sql, re.I)
+        pair = f"`PRIMARY KEY ({', '.join(names)})`" if len(names) > 1 else "`PRIMARY KEY (a, b)`"
+        return Advice(f"A table has only one primary key, and `{t}` would have two.", f"Should the columns be the key together? Then write it once, on its own line at the end: {pair}.", self.find("PRIMARY", 1))
+
+    def other_type(self) -> Advice:
+        m = re.search(r'Key columns "(.+?)" and "(.+?)" are of incompatible types: (.+?) and (.+?)\.?$', self.detail, re.M)
+        if not m:
+            return Advice("The two columns of a foreign key need the same type.", "Look at both `CREATE TABLE`s, and compare the types.")
+        return Advice(f"`{m[1]}` has the type `{m[3]}`, but it points to `{m[2]}` with the type `{m[4]}`.", f"Give both the same type. Here, it's probably `{m[4]}`.", self.find(m[1]))
+
+    def not_here(self, c: str) -> Advice:
+        name = lambda i: self.toks[i].text.strip('"').lower()            # noqa: E731
+        own = any(name(i) == c.lower() and self.toks[i - 1].text in ("(", ",") and self.toks[i + 1].text not in (",", ")") for i in range(1, len(self.toks) - 1))
+        lost = not own and any(c.lower() in re.split(r'[\s,"]+', m.lower()) for m in re.findall(r"\bFOREIGN\s+KEY\s*\(([^()]*)\)", self.sql, re.I))
+        at = None if lost else self.after_references(c)
+        if at:
+            return Advice(f"The table that you point to has no column `{c}`.", "Look at its `CREATE TABLE`. Without the brackets, `REFERENCES` takes the primary key of that table.", at)
+        return Advice(f"The key needs a column `{c}`, and this table has none.", "Is there a typing mistake? Every column first needs a line of its own, with a name and a type.", self.find(c))
+
+    def not_alone(self) -> Advice:
+        m = re.search(r'Table "(.+?)" references "(.+?)"', self.detail)
+        a, b = (m[1], m[2]) if m else ("…", "…")
+        return Advice(f"{f'`{a}` points to `{b}`' if m else 'Another table points to this one'}, so you can't empty this table alone.",
+                      f"If both of them should be empty, write both names: `TRUNCATE {b}, {a};`.")
+
     def named_twice(self, c: str) -> Advice:
         return Advice(f"The column `{c}` stands twice in this list.", "Delete one of them, or give it another name.", self.find(c, 1))
 
@@ -936,9 +1066,29 @@ class Case:
         return Advice(f"The game only reads from your database, so `{what}` isn't allowed in this file.", "Leave only the `SELECT` in it. Run everything else in DBeaver.", (first.a, first.b) if first and first.up == what.split()[0] else None)
 
 
+# These rules read the message and its DETAIL, and that's enough. The query only makes the answer a little better.
+ALONE = {"there_twice", "one_row_twice", "twice_already", "points_nowhere", "still_needed", "empty", "breaks_rule", "old_rows", "own_number", "first_of_each", "needed_by", "no_unique",
+         "two_keys", "other_type", "not_here", "not_alone"}
 # The words of PostgreSQL and of DuckDB -> what to do with them. The names in the groups are the arguments.
 RULES = [(re.compile(rule, re.I), call) for rule, call in (
     (r"unterminated (?:quoted string|string literal|quoted identifier)", "open_text"),
+    (r"duplicate key value violates unique constraint \"(?P<rule>[^\"]+)\"", "there_twice"),
+    (r"ON CONFLICT DO UPDATE command cannot affect row a second time", "one_row_twice"),
+    (r"could not create unique index", "twice_already"),
+    (r"insert or update on table \"(?P<t>[^\"]+)\" violates foreign key constraint", "points_nowhere"),
+    (r"update or delete on table \"(?P<t>[^\"]+)\" violates foreign key constraint .+ on table \"(?P<other>[^\"]+)\"", "still_needed"),
+    (r"null value in column \"(?P<c>[^\"]+)\"(?: of relation \"(?P<t>[^\"]+)\")? violates not-null constraint", "empty"),
+    (r"new row for relation \"(?P<t>[^\"]+)\" violates check constraint \"(?P<rule>[^\"]+)\"", "breaks_rule"),
+    (r"(?:check constraint|column) \"(?P<rule>[^\"]+)\" of relation \"(?P<t>[^\"]+)\" (?:is violated by some row|contains null values)", "old_rows"),
+    (r"cannot insert a non-DEFAULT value into column \"(?P<c>[^\"]+)\"|column \"(?P<c2>[^\"]+)\" can only be updated to DEFAULT", "own_number"),
+    (r"SELECT DISTINCT ON expressions must match initial ORDER BY expressions", "first_of_each"),
+    (r"cannot drop (?:table|view|schema|column \S+ of table|materialized view) (?P<name>\S+) because other objects depend on it", "needed_by"),
+    (r"cannot drop desired object\(s\) because other objects depend on them", "needed_by"),
+    (r"there is no unique constraint matching given keys for referenced table \"(?P<t>[^\"]+)\"", "no_unique"),
+    (r"multiple primary keys for table \"(?P<t>[^\"]+)\" are not allowed", "two_keys"),
+    (r"foreign key constraint \"[^\"]+\" cannot be implemented", "other_type"),
+    (r"column \"(?P<c>[^\"]+)\" (?:referenced in foreign key constraint|named in key) does not exist", "not_here"),
+    (r"cannot truncate a table referenced in a foreign key constraint", "not_alone"),
     (r"syntax error (?:at or near|at end)", "syntax"),
     (r"column (?:with name )?\"(?P<name>[^\"]+)\"(?: of relation \"(?P<t>[^\"]+)\")? already exists", "column_already"),
     (r"(?P<kind>relation|table|view|schema)(?: with name)? \"?(?P<name>[^\"]+?)\"? already exists", "there_already"),
@@ -1085,15 +1235,13 @@ def advise(sql: str, error, tables: Callable[[], dict[str, list[str]]] | None = 
     else:
         text = str(error)
         place = _place(sql, text)
-    case = Case(sql, text, place, tables)
-    if not case.toks:
-        return None
+    case = Case(sql, text, place, tables, getattr(diag, "message_detail", None) or "")
     said = None
     quote = next((t for t in case.toks if t.text == "`"), None)
     if quote and re.search("syntax error|operator does not exist", text):       # for PostgreSQL, ` is a sign like +, so it complains much later
         case.place, text = (quote.a, quote.a), "syntax error at or near"
     for rule, call in RULES:
-        if m := rule.search(text):
+        if (case.toks or call in ALONE) and (m := rule.search(text)):
             said = getattr(case, call)(**{k.rstrip("2"): v for k, v in m.groupdict().items() if v is not None})
             break
     at = said.at if said and said.at else case.at
