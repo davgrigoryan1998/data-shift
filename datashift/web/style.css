@@ -796,6 +796,37 @@ a.task-row:hover { border-color: var(--line-2); transform: translateX(3px); }
 .st .vi-keys .st-day { width: 18px; height: 18px; }
 .st .vi-keys .st-run { width: 30px; height: 14px; }
 
+/* what every copy still says about a player (8.F): a marker over what's still there, and a black bar over what's gone, like in a censored letter */
+.fg { --way: var(--line-2); }
+.fg .tl-name { margin: 0; }
+.fg-card { position: relative; display: flex; min-width: 0; flex-direction: column; gap: 7px; padding: 11px 14px 13px; border: 1.5px solid var(--line-2); border-radius: 14px; background: var(--surface); transition: border-color 0.4s; }
+.fg-knows { border-color: color-mix(in oklab, var(--gold-ink) 55%, var(--line-2)); }
+.fg-clean { border-color: color-mix(in oklab, var(--brand-ink) 45%, var(--line-2)); }
+.fg-broken { border-color: var(--bad); border-style: dashed; }
+.fg-backup { border-style: dashed; }
+.fg-copies { position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 12px; margin-top: 12px; }
+.fg-copies::before { content: ""; position: absolute; left: 50%; bottom: 100%; width: 2px; height: 28px; background: var(--way); }
+.fg-at-tickets { grid-row: span 2; }
+.fg-head { display: flex; align-items: center; gap: 10px; }
+.fg-head > .ico { flex: none; width: 20px; height: 20px; color: var(--muted); }
+.fg-name { display: flex; min-width: 0; flex-direction: column; line-height: 1.25; }
+.fg-name small { color: var(--muted); font-size: 0.76rem; }
+.fg-name b { overflow-wrap: anywhere; font: 600 0.84rem var(--mono); }
+.fg-state { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; color: var(--muted); font-size: 0.8rem; font-weight: 650; white-space: nowrap; }
+.fg-state .ico { width: 15px; height: 15px; }
+.fg-knows .fg-state { color: var(--gold-ink); }
+.fg-clean .fg-state { color: var(--brand-ink); }
+.fg-broken .fg-state { color: var(--bad); }
+.fg .fg-line { display: flex; flex-wrap: wrap; gap: 5px 9px; margin: 0; max-width: none; font: 0.78rem/1.55 var(--mono); }
+.fg .fg-text { display: block; padding-left: 10px; border-left: 2px solid var(--line-2); font: 0.84rem/1.6 var(--sans); }
+.fg-line span { overflow-wrap: anywhere; }
+.fg-id { color: var(--muted); }
+.fg-pii { padding: 0 4px; border-radius: 4px; background: var(--gold-soft); color: var(--gold-ink); font-weight: 600; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.fg-bar { display: inline-block; width: calc(var(--n) * 0.6em); max-width: 100%; height: 1.05em; vertical-align: -0.16em; border-radius: 3px; background: light-dark(#171c2f, #000); box-shadow: 0 0 0 1px light-dark(transparent, #3a456b); transform-origin: left; }
+.fg .pg-say { min-height: 84px; }
+@media (prefers-reduced-motion: no-preference) { .fg-fresh .fg-bar { animation: fg-strike 0.55s cubic-bezier(0.3, 0.7, 0.3, 1) backwards; } }
+@keyframes fg-strike { from { transform: scaleX(0); } }
+
 /* who invited whom, and who shares a device (4.R) */
 .iv { --g1: light-dark(#7446d6, #b79aff); --g2: light-dark(#0b7d8a, #48cbd8); --g3: light-dark(#a86400, #ffc24d); --g4: light-dark(#b8327a, #ff8fc4); --g5: light-dark(#2f6fd0, #86b6ff); --g6: light-dark(#5b7a12, #b3d65a); }
 .iv .tl-name { margin: 0; }

@@ -1,5 +1,6 @@
 from ..checks import level8 as checks
 from ._md import md
+from .level8_forget import FORGET_TASK
 
 LEVEL = {
     "id": 8,
@@ -241,6 +242,7 @@ LEVEL = {
             "debrief": [("priya", "My queries work, and I can't break anything. That's surprisingly relaxing."),
                         ("daniel", "And nobody's email leaves the app. Thank you 🙏")],
         },
+        FORGET_TASK,
         # ------------------------------------------------------------------ 8.3
         {
             "id": "8.3",

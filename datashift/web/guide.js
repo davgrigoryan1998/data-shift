@@ -721,6 +721,48 @@
     return box;
   }
 
+  // ------------------------------------------------------------ ```forget: what every copy still says about one player. What the script has deleted becomes a black bar
+  function forget(who) {
+    const wait = el("p", "muted small", "The game looks into the copies …"), box = el("div", "tl fg fg-" + who, wait);
+    const LOOK = { app: "database", raw: "building", mart: "trophy", lake: "waves", tickets: "ticket", newsletter: "file", ad_partner: "file" };
+    let last = "", before = {};
+    const word = ([text, kind]) => {
+      if (kind !== "gone") return el("span", kind ? "fg-" + kind : null, text);
+      const bar = el("span", "fg-bar");
+      bar.style.setProperty("--n", Math.max(3, Math.min(text.length, 30)));
+      bar.setAttribute("role", "img");
+      bar.setAttribute("aria-label", "deleted");
+      return bar;
+    };
+    function card(p, name) {
+      const clean = !p.error && !p.left, fresh = clean && before[p.id] > 0;
+      const state = el("span", "fg-state", ...(p.error ? [ICON("x"), "can't be read"] : clean ? [ICON("check"), "clean"] : [ICON("eye"), "knows " + name]));
+      const head = el("div", "fg-head", ICON(LOOK[p.id]), el("span", "fg-name", el("small", null, p.where), el("b", null, p.what)), state);
+      const lines = (p.lines || []).map((line) => el("p", p.id === "tickets" ? "fg-line fg-text" : "fg-line", ...line.map(word)));
+      return el("div", "fg-card " + (p.error ? "fg-broken" : clean ? "fg-clean" : "fg-knows") + (fresh ? " fg-fresh" : "") + " fg-at-" + p.id, head, ...lines);
+    }
+    box.follow = (load) => live(box, async () => {
+      let got;
+      try { got = await load(); } catch (e) { if (!last) wait.textContent = e.message; return; }
+      if (got.busy) setTimeout(() => { if (box.isConnected) box.dispatchEvent(new Event("look")); }, 1700);       // the script is writing just now
+      if (got.ready && !got.people) return;
+      const p = got.ready && got.people[who], on = p && got.listed.includes(+who), mark = JSON.stringify([p, on]);
+      if (mark === last) return;
+      last = mark;
+      if (!p) { box.replaceChildren(el("p", "muted small", "As soon as the copies from step 1 are there, you see here what they say.")); return; }
+      const sum = el("strong", "pg-sum", p.title), note = el("p", "tl-note"), words = el("div", "pg-say", sum, note);
+      words.setAttribute("aria-live", "polite");
+      if (p.bad === null) { note.className = "muted small"; note.append(...p.note.split("`").map((part, i) => i % 2 ? el("code", null, part) : part)); } else verdict(note, { bad: p.bad, note: p.note });
+      const [app, ...copies] = p.places.map((x) => card(x, p.name));
+      const backup = el("div", "fg-card fg-backup", el("div", "fg-head", ICON("lock"), el("span", "fg-name", el("small", null, "Backup"), el("b", null, "app_2026-12-01.duckdb")),
+        el("span", "fg-state", ...(on ? [ICON("shield"), "on your list"] : ["stays as it is"]))));
+      box.replaceChildren(el("p", "tl-name", "What each place says about " + p.name + ", player " + who), app, el("div", "fg-copies", ...copies, backup), words);
+      before = Object.fromEntries(p.places.map((x) => [x.id, x.left]));
+    });
+    box.addEventListener("look", () => box.again());
+    return box;
+  }
+
   // ------------------------------------------------------------ ```invites: who invited whom, with the levels and circles of the player's files ("tree"),
   // and who shares a device, coloured by the player's groups ("groups")
   function invites(kind) {
@@ -1147,6 +1189,7 @@
     root.querySelectorAll('pre.code[data-lang="visits"]').forEach((pre) => pre.replaceWith(appVisits()));
     root.querySelectorAll('pre.code[data-lang="locks"]').forEach((pre, n) => pre.replaceWith(locks(n)));
     root.querySelectorAll('pre.code[data-lang="streaks"]').forEach((pre) => pre.replaceWith(streaks()));
+    root.querySelectorAll('pre.code[data-lang="forget"]').forEach((pre) => pre.replaceWith(forget(pre.textContent.trim())));
     root.querySelectorAll('pre.code[data-lang="invites"]').forEach((pre) => pre.replaceWith(invites(pre.textContent.trim())));
     root.querySelectorAll('pre.code[data-lang="copies"]').forEach((pre) => pre.replaceWith(copies(pre.textContent)));
     root.querySelectorAll('pre.code[data-lang="team"]').forEach((pre) => pre.replaceWith(team()));

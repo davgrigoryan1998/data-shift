@@ -88,6 +88,8 @@ PORTFOLIO = {
             "files": ["dbt/models/marts/bets_quarantine.sql", "dbt/tests/settled_after_placed.sql"]},
     "8.2": {"title": "Least-privilege access to personal data", "text": "Created a read-only Postgres role for analysts with column-level rights, so usernames, emails and transactions stay locked, and kept it as code.",
             "files": ["sql/8.2_analyst_role.sql"]},
+    "8.F": {"title": "The right to be forgotten, in every copy", "text": "Wrote a Python script that removes a person from the app, the warehouse, Parquet snapshots, CSV exports and the free text of support tickets, and keeps the payments that the law asks for. It can be repeated after an error, and it runs again after a restored backup, from a list without personal data.",
+            "files": ["pipelines/forget_player.py"]},
     "8.3": {"title": "A tested mart for the business", "text": "Built a dbt mart with one row per day and market, with an explicit time zone and a test that compares its revenue with the fact table.",
             "files": ["dbt/models/marts/mart_daily_market.sql", "dbt/tests/daily_market_matches.sql"]},
     "8.4": {"title": "A self-contained report page", "text": "Generated an HTML report from the mart with Python: only full days, the date of the data, correct ratios, and no login needed.",

@@ -220,6 +220,11 @@ def day_streaks(mid: str):
     return _call(game.day_streaks, mid)
 
 
+@app.get("/api/missions/{mid}/copies")
+def player_copies(mid: str):
+    return _call(game.player_copies, mid)
+
+
 @app.get("/api/missions/{mid}/invites")
 def friend_invites(mid: str):
     return _call(game.friend_invites, mid)

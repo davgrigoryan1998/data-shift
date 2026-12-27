@@ -632,6 +632,7 @@
     livePicture(el, m, ".vi", "visits");
     livePicture(el, m, ".fu", "visits");
     livePicture(el, m, ".st", "streaks");
+    [".fg-4217", ".fg-2086"].forEach((cls) => livePicture(el, m, cls, "copies"));
     [".iv-tree", ".iv-groups"].forEach((cls) => livePicture(el, m, cls, "invites"));
     el.querySelectorAll(".lk").forEach((_, n) => livePicture(el, m, ".lk-" + n, "locks"));
     livePicture(el, m, ".fa", "family");

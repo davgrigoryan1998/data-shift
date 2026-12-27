@@ -129,7 +129,7 @@ Do you have an error message? Paste it into the box at the top of the same page,
   - It reads ads in English, and simple ones in Russian. The reader works with fixed rules, without AI, so press the marked words and check if it understood the ad.
 - **🗓️ Your plan.** Say how many hours you have in a normal week, and every level gets a date: when Level 1 is done, when job ads start to fit you, when the whole course is done.
   - You choose hours, not days. All dates count again from today, so a week without time only moves the plan, and there's nothing to catch up on.
-  - The whole course is about 103 hours of work. That number and the time of every task are guesses. After three finished tasks, the game uses your own speed.
+  - The whole course is about 104 hours of work. That number and the time of every task are guesses. After three finished tasks, the game uses your own speed.
   - **How much time do you have now?** On the home page, choose 15 minutes, 30 minutes, one hour or two, and the game picks what fits: review cards, an alert, and the next steps of your task. It remembers which steps you've ticked.
 - **📄 Portfolio.** On the Career page, the game writes `PORTFOLIO.md`: what you built, with links to your own code. Commit it with your work.
 
@@ -145,7 +145,7 @@ Do you have an error message? Paste it into the box at the top of the same page,
 | 5 | Data Modeling with dbt | dbt staging and marts, tests, one big sheet into tables with keys and rules (normal forms), star schema, history with snapshots (SCD type 2), seeds, data contracts | playable |
 | 6 | Automation with Airflow | Airflow in Docker, DAGs, schedules, retries, Linux on the command line (a server with a full disk), alerts, clearing failed runs | playable |
 | 7 | Data Quality and Incidents | dbt source freshness, volume checks, test severity and stored failures, quarantines, incident triage | playable |
-| 8 | Launch Day | Access rights and personal data in Postgres, a mart and a report page for the business, time zones, presenting your work | playable |
+| 8 | Launch Day | Access rights and personal data in Postgres, forgetting a person in every copy (GDPR, regular expressions), a mart and a report page for the business, time zones, presenting your work | playable |
 | 9 | Your Own Project | The big project: a brief instead of a guide, your own pipeline for messy data, fault injection, a README for employers, a source that changes | playable |
 | 10 | Ship It Safely | Tests with pytest that catch real bugs, pull requests, CI and CD with GitHub Actions, a public project with a live page | playable |
 | 11 | Into the Cloud | S3-compatible storage with boto3, access policies, cheap queries on a data lake, Apache Spark on ten million events: shuffles, skew, small files | playable |
@@ -188,6 +188,7 @@ data-shift/
 - Task 4.S works the same way: `data/streaks.duckdb`, and your files `sql/4.S_days.sql`, `sql/4.S_streaks.sql` and `sql/4.S_calendar.sql`. All its players and bets are made up.
 - And so does Task 4.R: `data/invites.duckdb`, and your files `sql/4.R_tree.sql`, `sql/4.R_circles.sql` and `sql/4.R_groups.sql`. A recursive query can run forever, so the game stops every file after ten seconds.
 - Task 5.N writes one table into a new schema of your own database, `promo.sheet`, and nothing else. The map with your tables, and its eight accidents, only read the rules of these tables: no accident is really tried.
+- Task 8.F writes players into a folder of its own, `data/forget`, and your script `pipelines/forget_player.py` changes only these. The picture and the check read this folder. Then the check runs a copy of your script in a temporary folder, on other players. All of them are made up.
 - Your own stories (Interview → Your experience) are private: they're only in the game's save file (`.datashift/save.json`), which Git ignores, and they never go into `PORTFOLIO.md`. A recording of your voice stays in the memory of the page until you leave it.
 - Your job ads are in the same file, and just as private: which company you write to is nobody else's business. The game reads them on your computer and sends nothing to the internet.
 - The game counts how long you work: it notices when you click, scroll or type on its own pages, and nothing else. These minutes stay in the save file, too.

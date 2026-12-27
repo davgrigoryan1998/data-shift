@@ -768,6 +768,25 @@ ONCALL = [
                  "The table had no index", "The log should be deleted"],
      "answer": 1,
      "explain": "Give each person their own login, and each program too. Put the people in roles that can only do what they need. Then an analyst can't delete rows, and the log has a real name."},
+    {"id": "oc-back-again", "after": "8.F", "difficulty": 2, "npc": "daniel", "title": "A letter to somebody who had left",
+     "text": md("""
+        In March, a player wanted to be forgotten, and your script did it. The log says so, for all places. Today, they got a newsletter from us, and they're angry.
+
+        The script still works. The list of forgotten players has their number. This is the diary of the last two weeks:
+
+        | Day | What happened |
+        |---|---|
+        | 2 June | The newsletter program got a new version |
+        | 9 June | The disk of the app's server was replaced, and Sam put a backup from February back |
+        | 10 June | The night's load ran as usual |
+        | 11 June | The newsletter went out |
+
+        What do you check first?
+     """),
+     "options": ["If the new version of the newsletter program writes addresses in capital letters", "If the script has run with its whole list since 9 June",
+                 "If the player has registered again with another address", "If the load of 10 June has copied a table twice"],
+     "answer": 1,
+     "explain": "A backup from February doesn't know what happened in March. It brought the player back, and the load copied them everywhere. Run the script with its list after every restore. The safest way is to let it run every night, right after the load."},
     {"id": "oc-avg-margin", "after": "8.3", "difficulty": 2, "npc": "priya", "title": "The margin looks too good",
      "text": md("""
         The mart has one row per day and market, with `turnover` and `ggr`. The dashboard shows the margin of the month like this:

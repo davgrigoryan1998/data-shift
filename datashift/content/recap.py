@@ -83,6 +83,7 @@ RECAP = {
     # Level 8
     "8.1": "You learned which numbers you can't add up. The [[active players]] of a week aren't the sum of its seven days.",
     "8.2": "You made the role `analyst` with [[`GRANT`]]. It can read the bets, but no emails and no names.",
+    "8.F": "Your script forgets a player in seven places. The app comes [[last]], because only the app knows whom to look for.",
     "8.3": "You built one table for one page, `mart_daily_market`. Its [[grain]] is one row per day and country.",
     "8.4": "Your script turns the mart into a page. It shows only [[full]] days, because today isn't over and would look like a fall.",
     "8.5": "You chose charts and sentences for different readers. Always say the [[result]] first, and the reason after it.",
