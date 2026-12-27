@@ -5,6 +5,7 @@ import warnings
 
 from tests import helpers  # noqa: F401  (sets DATASHIFT_ROOT first)
 from datashift import game
+from datashift.content.review import REVIEW
 
 
 class GameTest(unittest.TestCase):
@@ -125,6 +126,12 @@ class GameTest(unittest.TestCase):
         self.assertTrue(r["correct"])
         self.day = dt.date(2026, 12, 2)
         self.assertNotIn(first, [o["id"] for o in game.payload()["oncall"]["offered"]])
+
+    def test_every_alert_and_card_has_its_own_name(self):
+        """With the same name twice, players never see one of the two."""
+        self.assertEqual(len(game.ONCALL_BY_ID), len(game.ONCALL))
+        for mid, cards in REVIEW.items():
+            self.assertEqual(len({c["id"] for c in cards}), len(cards), mid)
 
     def test_every_alert_and_card_unlocks_from_a_real_task(self):
         for c in game.ONCALL:

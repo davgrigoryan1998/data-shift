@@ -641,6 +641,141 @@
     return box;
   }
 
+  // ------------------------------------------------------------ ```copies: three scripts that are nearly the same, every line as a stripe
+  // [[{text, kind}, …], …]: one row for each line, one cell for each script. The kinds are in studios.py
+  const SCRIPTS = ["blue_kettle.py", "paper_lantern.py", "tiny_comet.py"];
+  const STRIPES = { same: "the same in all three", other: "the same job in other words", fix: "the repaired bug", hole: "nobody has repaired it here" };
+  function copies(src) {
+    const rows = JSON.parse(src), map = el("div", "cp-map"), say = el("div", "cp-say");
+    const wide = Math.max(...rows.flat().map((c) => c.text.length));
+    let now = -1;
+    const lines = rows.map((row, i) => {
+      const b = el("button", "cp-row", ...row.map((c) => {
+        const cell = el("span", "cp-cell"), indent = c.text.length - c.text.trimStart().length;
+        if (c.kind !== "gap" && (c.text || c.kind === "hole")) {
+          const bar = el("i", "cp-bar cp-" + c.kind), full = c.kind === "hole" ? row.find((x) => x.text).text : c.text, from = full.length - full.trimStart().length;
+          bar.style.marginLeft = (c.kind === "hole" ? from : indent) / wide * 100 + "%";
+          bar.style.width = (full.length - from) / wide * 100 + "%";
+          cell.append(bar);
+        }
+        return cell;
+      }));
+      b.type = "button";
+      b.setAttribute("aria-label", "Line " + (i + 1));
+      b.addEventListener("click", () => show(i));
+      b.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") show(i); });
+      b.addEventListener("keydown", (e) => {
+        const to = i + ({ ArrowDown: 1, ArrowUp: -1 }[e.key] || 0);
+        if (to === i || !rows[to]) return;
+        e.preventDefault();
+        show(to);
+        lines[to].focus();
+      });
+      return b;
+    });
+    function show(i) {
+      if (i === now) return;
+      now = i;
+      lines.forEach((b, n) => { b.classList.toggle("on", n === i); b.tabIndex = n === i ? 0 : -1; });
+      say.replaceChildren(...rows[i].map((c, n) => {
+        const code = el("code", null, c.text.trim() || (c.kind === "hole" ? "This line is missing" : "An empty line"));
+        if (c.text.trim()) paint(code, "python");
+        return el("p", "cp-line cp-is-" + c.kind, el("span", null, SCRIPTS[n]), code);
+      }));
+    }
+    show(rows.findIndex((r) => r.some((c) => c.kind === "fix")));
+    say.setAttribute("aria-live", "polite");
+    map.append(...lines);
+    const keys = el("div", "cp-keys", ...Object.entries(STRIPES).map(([k, text]) => el("span", null, el("i", "cp-bar cp-" + k), text)));
+    return el("div", "tl cp", el("div", "cp-head", ...SCRIPTS.map((n) => el("span", null, n.replace(".py", "")))), map, keys, say);
+  }
+
+  // ------------------------------------------------------------ ```family: the classes in the player's own file, and where Python finds each method
+  const KIDS = { BlueKettle: 4, PaperLantern: 5, TinyComet: 5, OwlAndOak: 6 };          // and the step that they belong to
+  function family() {
+    const wait = el("p", "muted small", "The game reads your file …"), box = el("div", "tl fa", wait), calm = matchMedia("(prefers-reduced-motion: reduce)");
+    let last = "", timers = [];
+
+    // The way that Python takes for kid.method(): [the class where it is now, the method, what it says about it]
+    function route(all, kid, method) {
+      const own = all[kid].methods.includes(method), parent = all.Studio, inParent = parent && all[kid].parent === "Studio" && parent.methods.includes(method), way = [];
+      if (own) way.push([kid, method, "`" + kid + "` has its own `" + method + "`, so Python takes this one."]);
+      else way.push([kid, method, "`" + kid + "` has no `" + method + "` of its own. Python asks the parent."]);
+      const up = own && all[kid].asks_parent.includes(method);
+      if (!own && !inParent) return [...way, ["Studio", method, "`Studio` doesn't have it, either. That's an `AttributeError`."]];
+      if (own && !up) return way;
+      way.push(["Studio", method, up ? "`super()` in there asks the parent, too. `self` is still the `" + kid + "`." :
+        method === "rounds" ? "`Studio` has one, but it only raises an error. `" + kid + "` still needs its own." : "`Studio` has one. In there, `self` is the `" + kid + "`."]);
+      const next = method !== "rounds" && inParent && (parent.calls[method] || []).find((c) => c === "rounds");
+      if (next) way.push([kid, next, all[kid].methods.includes(next) ? "`self.rounds()` starts at `" + kid + "` again. It has its own, so that's the file that Python reads."
+        : "`self.rounds()` starts at `" + kid + "` again. But it has no `rounds` yet."]);
+      return way;
+    }
+
+    function chip(all, name, method, press) {
+      const own = all[name].methods.includes(method), text = method + "()";
+      const b = el(press ? "button" : "span", "fa-m" + (own ? "" : " fa-from"), own ? text : el("span", null, text), own ? null : el("small", null, all[name].parent === "Studio" ? "from Studio" : "not there"));
+      b.dataset.at = name + "." + method;
+      if (press) { b.type = "button"; b.addEventListener("click", press); }
+      return b;
+    }
+
+    box.follow = (load) => live(box, async () => {
+      let got;
+      try { got = await load(); } catch (e) { if (!last) wait.textContent = e.message; return; }
+      const mark = JSON.stringify(got);
+      if (mark === last) return;
+      last = mark;
+      timers.forEach(clearTimeout);
+      const all = got.classes, kids = Object.keys(KIDS), there = kids.filter((k) => all[k]);
+      const sum = el("strong", "pg-sum"), way = el("ol", "fa-way"), note = el("p", "tl-note"), say = el("div", "pg-say", sum, note, way);
+      say.setAttribute("aria-live", "polite");
+
+      const walk = (kid, method) => {
+        const steps = route(all, kid, method);
+        timers.forEach(clearTimeout);
+        way.replaceChildren();
+        note.hidden = true;
+        sum.textContent = "Where is the " + method + "() of " + kid + "?";
+        timers = steps.map(([at, m, text], i) => setTimeout(() => {
+          box.querySelectorAll(".fa-on").forEach((x) => x.classList.remove("fa-on"));
+          box.querySelectorAll('[data-at="' + at + "." + m + '"], [data-class="' + at + '"]').forEach((x) => x.classList.add("fa-on"));
+          way.append(el("li", null, ...text.split("`").map((part, n) => n % 2 ? el("code", null, part) : part)));
+        }, calm.matches ? 0 : i * 1100));
+      };
+
+      const card = (name, cls, ...inside) => { const c = el("div", "fa-card " + cls, ...inside); c.dataset.class = name; return c; };
+      const none = (name, step, cls) => card(name, cls + " fa-none", el("strong", null, name), el("small", null, "comes in step " + step));
+      const round = all.Round ? card("Round", "fa-round", el("strong", null, "Round"), all.Round.data ? el("small", null, "@dataclass") : null,
+        el("dl", null, ...all.Round.fields.slice(0, 8).flatMap(([k, t]) => [el("dt", null, k), el("dd", null, t)]))) : none("Round", 2, "fa-round");
+      const parent = all.Studio ? card("Studio", "fa-parent", el("strong", null, "Studio"), el("small", null, "the parent"),
+        el("div", "fa-ms", ...all.Studio.methods.filter((m) => m !== "__init__").map((m) => chip(all, "Studio", m)))) : none("Studio", 4, "fa-parent");
+      const row = kids.map((k) => {
+        const c = all[k];
+        if (!c) return none(k, KIDS[k], "fa-kid");
+        const share = +c.values.share, orphan = c.parent !== "Studio";
+        return card(k, "fa-kid" + (orphan ? " fa-orphan" : ""), el("strong", null, k), el("small", null, orphan ? "not a child of Studio" : share ? "gets " + +(share * 100).toFixed(1) + "%" : "has no share yet"),
+          el("div", "fa-ms", ...["rounds", "fee"].map((m) => chip(all, k, m, () => walk(k, m)))));
+      });
+
+      const copied = there.find((k) => k !== "OwlAndOak" && all[k].methods.includes("fee")), orphan = there.find((k) => all[k].parent !== "Studio");
+      const silent = there.find((k) => !all[k].methods.includes("rounds")), kin = there.filter((k) => all[k].parent === "Studio").length;
+      sum.textContent = got.error ? "Your file isn't Python yet" : !all.Studio && !all.Round ? "Your family comes here" : kin === 4 && !copied && !silent ? "The family is complete" : kin ? kin + " of 4 children" : "No child yet";
+      if (got.error) verdict(note, { bad: true, note: got.error });
+      else if (orphan) verdict(note, { bad: true, note: "`" + orphan + "` can't use anything from `Studio`. Write `class " + orphan + "(Studio):`." });
+      else if (copied) verdict(note, { bad: true, note: "`" + copied + "` has a copy of `fee`. Now there are two places to repair again." });
+      else if (silent) verdict(note, { bad: true, note: "`" + silent + "` has no `rounds` yet, so it can't read its file." });
+      else if (there.length) verdict(note, { bad: false, note: "Press a method of a child to see where Python finds it." });
+      else {
+        note.className = "muted small";
+        note.append("The game reads ", el("code", null, "pipelines/studio_fees.py"), ", and draws your classes here.");
+      }
+      box.replaceChildren(el("p", "tl-name", "The classes in your file"),
+        el("div", "fa-tree", el("div", "fa-top", parent, round), el("div", "fa-kids", ...row)), say);
+    });
+    return box;
+  }
+
   // ------------------------------------------------------------ dress a rendered guide
   const CALLOUTS = [
     { cls: "see", icon: "eye", test: (p) => /^You should see/.test(p.textContent) && p.firstElementChild && p.firstElementChild.tagName === "EM" },
@@ -656,6 +791,8 @@
     root.querySelectorAll('pre.code[data-lang="tables"]').forEach((pre) => pre.replaceWith(tables()));
     root.querySelectorAll('pre.code[data-lang="players"]').forEach((pre) => pre.replaceWith(players(pre.textContent)));
     root.querySelectorAll('pre.code[data-lang="visits"]').forEach((pre) => pre.replaceWith(appVisits()));
+    root.querySelectorAll('pre.code[data-lang="copies"]').forEach((pre) => pre.replaceWith(copies(pre.textContent)));
+    root.querySelectorAll('pre.code[data-lang="family"]').forEach((pre) => pre.replaceWith(family()));
     root.querySelectorAll('pre.code[data-lang="funnel"]').forEach((pre) => pre.replaceWith(funnel()));
     root.querySelectorAll("pre.code").forEach((pre) => {
       const code = pre.querySelector("code");

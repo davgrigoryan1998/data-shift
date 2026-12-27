@@ -24,6 +24,8 @@ TAUGHT = [
      "say": "I've built a seven-day average that also works for days without data, and a table that shows how many players come back after one, two and three months."},
     {"id": "python", "name": "Python", "family": "language", "find": r"Python ?3?", "tasks": ["1.3", "1.5", "2.6", "2.P"], "share": 71,
      "say": "I use Python for pipelines. One script goes through two million log lines with 10 MB of memory, because it never keeps more than one. For another one, I cleaned a partner's file with two versions of the same data, repeated lines and wrong time zones, and turned it into one table."},
+    {"id": "oop", "name": "Object-oriented Python", "find": r"object[- ]oriented(?: (?:programming|design|Python|principles))?|OOP|type hints?|type annotations?|dataclass(?:es)?", "tasks": ["2.C"], "share": None,
+     "say": "I use classes when they save work. We had three copied scripts for three suppliers, and a repaired bug was only repaired in one of them. I made one base class with the rules, and a small class for each file format. The next supplier took 15 lines."},
     {"id": "postgres", "name": "PostgreSQL", "family": "database", "find": r"PostgreSQL|Postgres|PSQL", "wide": r"relational databases?|RDBMS|SQL databases?|databases", "tasks": ["1.2", "1.5"], "share": None,
      "say": "PostgreSQL is the database in all my projects. I designed the tables with their keys and money types, and loaded more than 100,000 rows."},
     {"id": "linux", "name": "Linux and Bash", "find": r"Linux|Unix|Bash|shell[- ]script\w*|command[- ]line", "tasks": ["6.L"], "share": None,

@@ -10,7 +10,8 @@ Only the examples in the game's own guides run here, never the player's code. A 
   at      where a loop is in its list: ["stakes", 1]
   skip    the numbers of the lines that Python leaves out, because of an if
   screen  everything that was printed so far
-A value is {"v": "12.5"}, {"list": [value, …]}, {"tuple": [value, …]} or {"dict": [['"won"', value], …]}.
+A value is {"v": "12.5"}, {"list": [value, …]}, {"tuple": [value, …]}, {"dict": [['"won"', value], …]}, or for an object of a class
+{"obj": "Studio", "fields": [["name", value], …], "same": "kettle"}: `same` is another name for the very same object, which helps to understand `self`.
 """
 from __future__ import annotations
 
@@ -33,7 +34,23 @@ def _text(v) -> str:
     return f'"{v}"' if isinstance(v, str) and '"' not in v and "\n" not in v else repr(v)
 
 
+def _is_object(v) -> bool:
+    """An object of a class that the example itself has made."""
+    return type(v).__module__ == "__main__"
+
+
+def _owner(frame, me) -> str:
+    """The class that the running method comes from: the one of the object, or a parent."""
+    return next(c.__name__ for c in type(me).__mro__ if getattr(vars(c).get(frame.f_code.co_name), "__code__", None) is frame.f_code)
+
+
+def _a(word: str) -> str:
+    return f"{'an' if word[0] in 'AEIOU' else 'a'} `{word}`"
+
+
 def _value(v) -> dict:
+    if _is_object(v):
+        return {"obj": type(v).__name__, "fields": [[k, _value(x)] for k, x in vars(v).items()]}
     if isinstance(v, (list, tuple)):
         return {"tuple" if isinstance(v, tuple) else "list": [_value(x) for x in v]}
     if isinstance(v, dict):
@@ -50,6 +67,8 @@ def _short(v: dict) -> str:
     """A value in a sentence."""
     if "v" in v:
         return f"`{v['v']}`"
+    if "obj" in v:
+        return _a(v["obj"])
     if "dict" in v:
         return "`{" + ", ".join(f"{k}: {_short(x).strip('`')}" for k, x in v["dict"]) + "}`"
     kind = "list" if "list" in v else "tuple"
@@ -87,12 +106,16 @@ class _Film:
         if frame.f_code.co_filename != FILE:
             return None
         function = "" if frame.f_code.co_name == "<module>" else frame.f_code.co_name
+        if function and not frame.f_code.co_flags & inspect.CO_OPTIMIZED:
+            return None             # the lines of a class run once, when Python reads it. For the film, that's one step
         lazy = frame.f_code.co_flags & inspect.CO_GENERATOR
         if event == "call" and lazy and frame in self.paused:
             self.paused.discard(frame)
             self.finish(f"The loop wants the next value. So `{function}` goes on, right after its `yield`.", called=frame)
         elif event == "call" and lazy:
             self.finish(f"The loop wants the first value, so Python jumps into `{function}`.", called=frame)
+        elif event == "call" and function and _is_object(me := frame.f_locals.get("self")):
+            self.finish(self.method(function, me, frame), called=frame)
         elif event == "call" and function:
             given = ", ".join(f"`{k}` = {_short(v)}" for k, v in _names(frame.f_locals).items())
             self.finish(f"This line calls `{function}`. Python jumps into the function, with {given}.", called=frame)
@@ -108,6 +131,21 @@ class _Film:
                 self.running = (caller, caller.f_lineno, _names(caller.f_locals), True)
         return self.trace
 
+    def method(self, name: str, me, frame) -> str:
+        """Python jumps into a method. Whose is it, and what's `self` there?"""
+        cls = type(me).__name__
+        given = ", ".join(f"`{k}` = {_short(v)}" for k, v in _names(frame.f_locals).items() if k != "self")
+        owner = _owner(frame, me)
+        if name == "__init__":
+            return f"Python makes a new, empty `{cls}`, and jumps into its `__init__`. In there, the new object has the name `self`{f', and {given}' if given else ''}."
+        call = next((n for n in ast.walk(self.nodes[self.running[1]]) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == name), None)
+        who = ast.unparse(call.func.value) if call else "It"
+        if who == "super()":
+            return f"`super()` means the parent. So Python jumps into the `{name}` of `{owner}`. `self` stays the same object."
+        found = (f"`{who}` is {_a(cls)}, so Python jumps into the `{name}` of `{cls}`." if owner == cls else
+                 f"`{who}` is {_a(cls)}. `{cls}` has no `{name}` of its own, so Python takes the one of its parent, `{owner}`.")
+        return found + (f" There, `self` is `{who}`" + (f", and {given}." if given else ".") if who != "self" else " `self` is still the same object.")
+
     def finish(self, say: str = "", then: int | None = None, back=None, called=None) -> None:
         """The running line is done (or it called a function): write down what it did."""
         if not self.running:
@@ -120,11 +158,18 @@ class _Film:
         new = [k for k, v in after.items() if before.get(k) != v or (self.at and isinstance(node, ast.For) and k == node.target.id)]
         if called:
             frame, new = called, list(_names(called.f_locals))
-        values = []
+        values, frames = [], []
         while frame and frame.f_code.co_filename == FILE:
-            module = frame.f_code.co_name == "<module>"
-            values.insert(0, {"where": "" if module else frame.f_code.co_name, "names": [list(x) for x in _names(frame.f_locals).items()]})
+            frames.insert(0, frame)
             frame = frame.f_back
+        known: dict[int, str] = {}          # the first name of each object
+        for frame in frames:
+            module, names, me = frame.f_code.co_name == "<module>", _names(frame.f_locals), frame.f_locals.get("self")
+            for k, v in names.items():
+                if "obj" in v:
+                    if (first := known.setdefault(id(frame.f_locals[k]), k)) != k:
+                        v["same"] = first
+            values.append({"where": "" if module else (_owner(frame, me) + "." if _is_object(me) else "") + frame.f_code.co_name, "names": [list(x) for x in names.items()]})
         self.steps.append({"line": line, "say": ("Back in this line. " if again else "") + say, "values": values, "new": new,
                            "part": self.part, "at": self.at, "skip": sorted(self.skip), "screen": self.screen})
         self.part = None
@@ -132,8 +177,13 @@ class _Film:
     def sentence(self, node, line: int, before: dict, after: dict, then: int | None, back) -> str:
         if isinstance(node, ast.FunctionDef):
             return f"Python learns what `{node.name}` does. Nothing is calculated yet."
+        if isinstance(node, ast.ClassDef):
+            parent = ast.unparse(node.bases[0]) if node.bases else ""
+            return (f"Python learns what {_a(node.name)} is. It's a child of `{parent}`, so it can do everything that a `{parent}` can." if parent else
+                    f"Python learns what {_a(node.name)} is, and what it can do. There isn't one yet.")
         if isinstance(node, ast.Return):
-            return f"`return` sends {_short(_value(back))} back to the line that called."
+            source, filled = ast.get_source_segment(self.code, node.value), self.with_fields(node.value, before)
+            return (f"`{source}` is `{filled}`. " if filled != source else "") + f"`return` sends {_short(_value(back))} back to the line that called."
         if isinstance(node, ast.If):
             question = ast.get_source_segment(self.code, node.test)
             yes = then == node.body[0].lineno
@@ -165,7 +215,13 @@ class _Film:
                     return (f"There's no `{key}` in `{name}` yet, so `.get` gives `{ast.unparse(v.left.args[1])}`. Plus {plus}: the new entry is {_short(now[key])}."
                             if key not in old else f"`.get` finds {_short(old[key])} for `{key}`. Plus {plus}: now it's {_short(now[key])}.")
                 return f"In `{name}`, `{key}` is now {_short(now[key])}."
+            if isinstance(target, ast.Attribute):          # self.name = name
+                self.part = target.attr
+                value = dict(map(tuple_of, after[target.value.id]["fields"]))[target.attr]
+                return f"The object gets a field: its `{target.attr}` is {_short(value)}."
             name, new = target.id, target.id not in before
+            if "obj" in after[name]:
+                return f"The new object is ready, and it gets the name `{name}`."
             worked_out = self.with_values(node.value, before) if isinstance(node, ast.Assign) else ""
             if worked_out:
                 return f"{worked_out}, so {'the new name ' if new else ''}`{name}` is {'' if new else 'now '}{_short(after[name])}."
@@ -183,6 +239,20 @@ class _Film:
         if call and isinstance(call.func, ast.Name) and call.func.id == "print":
             return "`print` shows it in the terminal."
         raise ValueError(f"No sentence for line {line} yet: {ast.unparse(node)}")
+
+    def with_fields(self, node, before: dict) -> str:
+        """`lost * self.share` with the values in it: `1000 * 0.12`. Only for a line that asks an object for a field."""
+        source = filled = ast.get_source_segment(self.code, node)
+        fields = {(k, f): x["v"] for k, v in before.items() if "obj" in v for f, x in v["fields"] if "v" in x}
+        wanted = [n for n in ast.walk(node) if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and (n.value.id, n.attr) in fields]
+        if not wanted or isinstance(node, ast.Attribute):
+            return source
+        places = [(n.col_offset, n.end_col_offset, fields[n.value.id, n.attr]) for n in wanted]
+        inside = [a.value for a in wanted]
+        places += [(n.col_offset, n.end_col_offset, before[n.id]["v"]) for n in ast.walk(node) if isinstance(n, ast.Name) and n not in inside and "v" in before.get(n.id, {})]
+        for a, b, v in sorted(places, reverse=True):
+            filled = filled[:a - node.col_offset] + v + filled[b - node.col_offset:]
+        return filled
 
     def with_values(self, node, before: dict) -> str:
         """A calculation with the values in it: "`stake * odds` is `12.5 * 2.4`". Nothing if the line only names a value."""

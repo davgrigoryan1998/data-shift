@@ -28,6 +28,10 @@
       return el("span", "f-dict", ...v.dict.map(([key, x]) =>
         el("span", "f-pair" + (key === part ? " new" : ""), el("span", "tk-s", key), el("span", "f-to", "→"), valueEl(x))));
     }
+    if (v.obj) {          // an object: the name of its class, and its fields. `same` is the other name of the very same object
+      return el("span", "f-obj", el("span", "f-class", v.obj, v.same ? el("small", null, "= " + v.same) : null),
+        ...v.fields.map(([key, x]) => el("span", "f-pair" + (key === part ? " new" : ""), el("span", "f-field", key), el("span", "f-to", "→"), valueEl(x))));
+    }
     const all = v.list || v.tuple;
     if (!all.length) return el("span", "f-val f-empty", "[ ]");
     return el("span", "f-cells", ...all.map((x, i) =>
@@ -79,6 +83,8 @@
     const steps = film.steps, sql = !!steps[0].view;
     const stage = sql ? SQLFILM(box, film, (i) => { stop(); show(i); }) : lines(box, film);
     const says = steps.map((s) => text("p", "f-say", s.say));
+    const code = sql ? [] : box.querySelector("pre code").textContent.split("\n"), now = sql ? null : el("code", "f-now");
+    if (now) now.setAttribute("aria-hidden", "true");
     const live = el("p", "sr");
     live.setAttribute("aria-live", "polite");
     const count = el("span", "f-count");
@@ -113,6 +119,7 @@
       shown = state.at;
       says[shown].classList.add("on");
       stage.show(shown);
+      if (now) { now.textContent = code[steps[shown].line - 1].trim(); GUIDE.paint(now, "python"); }
       const name = stage.name(shown);
       slider.value = shown + 1;
       slider.style.setProperty("--done", (100 * shown) / (steps.length - 1) + "%");
@@ -125,7 +132,7 @@
     slider.addEventListener("input", () => { stop(); show(slider.value - 1); });
 
     const root = el("div", "film",
-      stage.el,
+      stage.el, now,
       el("div", "f-says", ...says),
       el("div", "f-controls", back, next, play, sql ? null : slider, count), stage.note, live);
     root.setAttribute("aria-live", "off");      // under an editor, the film lies in a box that reads out everything new
@@ -139,7 +146,8 @@
     box.append(root);
     box.classList.add("filming");
     show(state.at);
-    return { next, close() { stop(); root.remove(); stage.remove(); box.classList.remove("filming"); } };
+    box.classList.toggle("f-tall", box.offsetHeight > innerHeight - 90);        // then the line is said again, next to the buttons
+    return { next, close() { stop(); root.remove(); stage.remove(); box.classList.remove("filming", "f-tall"); } };
   }
 
   // ------------------------------------------------------------ the button on an example

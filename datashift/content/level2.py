@@ -1,6 +1,7 @@
 from ..checks import level2 as checks
 from ._md import md
 from .level2_bigfile import BIGFILE_TASK
+from .level2_classes import CLASSES_TASK
 
 LEVEL = {
     "id": 2,
@@ -757,6 +758,7 @@ LEVEL = {
             "debrief": [("daniel", "One clean row per round, in UTC, in euros. Now my team can actually see how long people play. Thank you, this really matters.")],
         },
         BIGFILE_TASK,
+        CLASSES_TASK,
         # ------------------------------------------------------------------ 2.7
         {
             "id": "2.7",

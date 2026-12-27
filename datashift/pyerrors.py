@@ -16,6 +16,7 @@ import re
 import sys
 import warnings
 
+from . import classerrors
 from .sqlerrors import FINE, Advice, _lines, _list, _under
 
 WORDS = {"str": "a text", "int": "a whole number", "float": "a number", "bool": "`True` or `False`", "list": "a list", "dict": "a dictionary", "tuple": "a tuple", "set": "a set",
@@ -25,7 +26,9 @@ NUMBERS = {"int", "float", "bool", "Decimal"}
 # Names that people use before they've imported them.
 IMPORTS = {**{m: f"import {m}" for m in ("random", "json", "csv", "re", "os", "sys", "math", "time", "itertools", "collections", "statistics", "duckdb", "psycopg", "requests", "boto3")},
            **{n: f"from datetime import {n}" for n in ("datetime", "timedelta", "timezone", "date")}, **{n: f"from collections import {n}" for n in ("Counter", "defaultdict", "deque")},
-           "Path": "from pathlib import Path", "Decimal": "from decimal import Decimal", "groupby": "from itertools import groupby", "pd": "import pandas as pd", "np": "import numpy as np"}
+           "Path": "from pathlib import Path", "Decimal": "from decimal import Decimal", "groupby": "from itertools import groupby", "pd": "import pandas as pd", "np": "import numpy as np",
+           "dataclass": "from dataclasses import dataclass", "field": "from dataclasses import dataclass, field", "Iterator": "from collections.abc import Iterator",
+           "ABC": "from abc import ABC, abstractmethod", "abstractmethod": "from abc import ABC, abstractmethod", "NamedTuple": "from typing import NamedTuple", "Enum": "from enum import Enum"}
 PACKAGE = {"dotenv": "python-dotenv", "confluent_kafka": "confluent-kafka", "psycopg": '"psycopg[binary]"', "airflow": "apache-airflow", "yaml": "pyyaml", "dateutil": "python-dateutil", "bs4": "beautifulsoup4",
            "sklearn": "scikit-learn", "PIL": "pillow", "dbt": "dbt-duckdb"}         # pip knows them under another name
 LIBRARIES = ("duckdb", "psycopg", "requests", "pandas", "boto3", "pyspark", "faker", "dotenv", "pyarrow", "confluent_kafka", "polars", "numpy", "pytest", "sqlalchemy", "fastapi", "uvicorn", "airflow", "dbt", "yaml",
@@ -169,7 +172,7 @@ def _problem(code: str) -> SyntaxError | None:
 
 
 def _word(kind: str) -> str:
-    return WORDS.get(kind, f"a `{kind}`")
+    return WORDS.get(kind, f"{'an' if kind[:1] in 'AEIOU' else 'a'} `{kind}`")
 
 
 def _tick(text: str) -> str:
@@ -624,7 +627,9 @@ UNREADABLE = [(re.compile(rule), call) for rule, call in [
 
 # ---------------------------------------------------------------- code that stopped in the middle
 
-class Stopped:
+class Stopped(classerrors.WithClasses):
+    KNOWN = IMPORTS
+
     def __init__(self, code: str, kind: str, msg: str, line: int, spot: list[int] | None, values: list, practice: bool) -> None:
         self.code, self.kind, self.msg, self.line, self.practice = code, kind, msg, line, practice
         self.values = {name: {"type": t, "look": look, "n": n, "keys": keys} for name, t, look, n, keys in values}
@@ -716,6 +721,8 @@ class Stopped:
     # ------------------------------------------------------------ None
     def nothing(self, n, can: str) -> Advice:
         """Somebody works with None. The interesting part is where it comes from."""
+        if (mine := self.forgotten_yield(n)) is not None:
+            return mine
         if isinstance(n, ast.Constant):
             return Advice(f"`None` means \"nothing\", and {can}.", "Write the value that belongs there.")
         who, call = self.show(n, "This part"), self.source_of(n)
@@ -800,7 +807,16 @@ class Stopped:
         if left is None:
             box = self.node.args[0] if isinstance(self.node, ast.Call) and len(self.node.args) == 1 else None
             if "NoneType" in (a, b):
+                if (empty := next((x for x in map(self.forgotten_yield, self.call().args if self.call() else ()) if x), None)) is not None:
+                    return empty
                 return Advice(f"In {self.show(box, 'this list')}, there's a `None` between the values.", "Leave it out, or say what it should count as: `x or 0`.")
+            if "method" in (a, b) or "super" in (a, b):
+                if (late := self.not_called(self.call())) is not None:
+                    return late
+            call = self.call()
+            text = next((x for x in call.args if self.type(x) == "str"), None) if call is not None and len(call.args) > 1 else None
+            if text is not None:
+                return Advice(f"`{self.src(text) or 'One of them'}` is a text, and Python can't compare it with {_word(b if a == 'str' else a)}.", f"Turn it into a number first: `{'Decimal' if 'Decimal' in (a, b) else 'float'}({self.src(text) or 'x'})`.")
             if "str" in (a, b):
                 return Advice(f"In {self.show(box, 'this list')}, there are texts" + (", and Python can't add them like numbers." if sign == "+" else " and other things. Python can't compare them."), "Turn the texts into numbers first: `float(x)`.")
             return Advice(f"Python can't {'compare' if sign[0] in '<>' else 'add'} {_word(a)} and {_word(b)}.", f"Look at the values in {self.show(box, 'this list')}." if box is not None else "")
@@ -822,6 +838,10 @@ class Stopped:
             turn = "int" if number and not number.group(1) else "float"
             if a == b:
                 return Advice(f"{both} Nobody can calculate with texts.", f"Turn both into numbers: `float({self.src(left) or 'x'}) {sign} float({self.src(right) or 'y'})`.")
+            if "Decimal" in (a, b) or any(isinstance(n, ast.ImportFrom) and n.module == "decimal" for n in self.tree.body):
+                turn = "Decimal"
+            if (born := self._at_birth(text, f"{turn}(…)")):
+                return Advice(f"{both} The type hint in the class doesn't change that: Python never checks it.", born)
             verb = "`+` can add two numbers or join two texts, but it can't mix them." if sign == "+" else "Python can't compare the two." if sign in ("<", ">", "<=", ">=") else "Nobody can calculate with a text."
             if sign == "+" and not number:
                 f = self._f_string(left, right)
@@ -834,13 +854,24 @@ class Stopped:
             return Advice(f"{both} Python doesn't know if you mean days, hours or seconds.", f"Say it: `timedelta(days={n})`.")
         if {a, b} == {"Decimal", "float"}:
             f = left if a == "float" else right
-            return Advice(f"{both} Python doesn't mix them, because a `float` isn't exact.", f"Turn the second one into an exact number: `Decimal(str({self.src(f) or 'x'}))`.")
+            return Advice(f"{both} Python doesn't mix them, because a `float` isn't exact.", self._at_birth(f, "Decimal(str(…))") or f"Turn the {'first' if f is left else 'second'} one into an exact number: `Decimal(str({self.src(f) or 'x'}))`.")
         if {a, b} & {"function", "builtin_function_or_method", "method"}:
             f = left if "function" in a or a == "method" else right
             return Advice(f"{both}", f"To use a function, it needs its round brackets: `{self.src(f) or 'f'}(…)`.")
         if {a, b} == {"datetime", "date"} and sign in "<>=-":
             return Advice(f"{both} Python can't compare them.", "Make both the same: `.date()` takes the time away.")
         return Advice(f"{both} `{sign}` doesn't work with these two.", "Is one of them something else than you think? Look at its value.")
+
+    def _at_birth(self, n, turn: str) -> str:
+        """A field of the wrong type. The place to repair it is where the object is made."""
+        if isinstance(n, ast.Attribute) and any(n.attr in self.typed(c) for c in self.classes.values()):
+            name = next(c.name for c in self.classes.values() if n.attr in self.typed(c))
+            return f"Turn it into a number where you make the `{name}`: `{n.attr}={turn}`."
+        if isinstance(n, ast.Attribute):          # share = 0.15, right under `class`
+            for s in (s for c in self.classes.values() for s in c.body if isinstance(s, ast.Assign) and isinstance(s.targets[0], ast.Name) and s.targets[0].id == n.attr):
+                if isinstance(s.value, ast.Constant) and type(s.value.value) in (float, str):
+                    return f"Write `{n.attr} = Decimal(\"{s.value.value}\")` in line {s.lineno}."
+        return ""
 
     def _f_string(self, left, right) -> str:
         """"Total: " + total → f"Total: {total}\""""
@@ -1053,6 +1084,23 @@ class Stopped:
             return Advice(f"{_tick(chr(34) + inside + chr(34))} has a comma. Python writes decimals with a point.", "Change it first: `float(x.replace(\",\", \".\"))`.")
         return Advice(f"{_tick(chr(34) + inside + chr(34))} isn't a number.", self._clean(inside))
 
+    def no_decimal(self, *_) -> Advice:
+        """Decimal("7,55"). The message doesn't say which text it was, so look at the values."""
+        call = self.node if isinstance(self.node, ast.Call) else None
+        text = call.args[0] if call is not None and call.args else None
+        v = self.value(text) if text is not None else None
+        look = v["look"] if v else ast.unparse(text) if isinstance(text, ast.Constant) else ""
+        name = self.src(text) or "x"
+        if look and look[1:-1].strip():
+            comma = re.fullmatch(r"\s*-?\d+,\d+\s*", look[1:-1])
+            if comma and isinstance(text, ast.Constant):
+                return Advice(f"{_tick(look)} has a comma. Python writes decimals with a point.", f"Write `Decimal(\"{look[1:-1].strip().replace(',', '.')}\")`.")
+            return Advice(f"{_tick(look)} " + ("has a comma. Python writes decimals with a point." if comma else "isn't a number."),
+                          f"Change it first: `Decimal({name}.replace(\",\", \".\"))`." if comma else self._clean(look[1:-1]))
+        if look:
+            return Advice("This text is empty, so there's no number in it.", f"Say what should happen then, for example `Decimal({name} or 0)`.")
+        return Advice(f"`Decimal` can't read {self.show(text, 'this text')} as a number.", f"Look at it with `print({name})`. Is there a comma? Then write `Decimal({name}.replace(\",\", \".\"))`. Or is it empty?")
+
     @staticmethod
     def _clean(text: str) -> str:
         if re.search(r"\d", text) and re.search(r"[€$£% ]|[A-Z]{3}|,", text):
@@ -1104,6 +1152,8 @@ class Stopped:
             return self.dots()
         if t == "str":
             return Advice(f"{self.show(inner, 'This value')} is a text. Only a number can have decimals, like in `:.2f`.", f"Turn it into a number first: `{{float({name or 'x'}):.2f}}`. Better: do it at the place where it gets its value.")
+        if t in ("method", "function") and (late := self.not_called(inner)) is not None:
+            return late
         v = self.source_of(inner) if inner is not None else None
         if t == "tuple" and isinstance(v, ast.Tuple):
             return Advice(f"{self.show(inner)} is {_word(t)}: in line {v.lineno}, a comma makes several values out of it.", "Write decimals with a point: `12.50`.")
@@ -1304,7 +1354,7 @@ class Stopped:
 
     def raised(self) -> Advice | None:
         if isinstance(self.stmt, ast.Raise):
-            return Advice("Your own code stops here: that's what `raise` does.", "Look at the `if` above it. Is the data wrong, or the question?")
+            return self.your_job() or Advice("Your own code stops here: that's what `raise` does.", "Look at the `if` above it. Is the data wrong, or the question?")
         if isinstance(self.stmt, ast.Assert):
             return Advice("Your own code stops here: what stands after `assert` isn't true.", "Look at the values. Is the data wrong, or the question?")
         return None
@@ -1349,6 +1399,7 @@ STOPPED = [(re.compile(rule, re.S), call) for rule, call in [
     (r"^AttributeError: '([\w.]+)' object has no attribute '(\w+)'", "attribute"),
     (r"^ValueError: invalid literal for int\(\) with base 10: (.*)$", "no_int"),
     (r"^ValueError: could not convert string to float: (.*)$", "no_float"),
+    (r"^(?:decimal\.)?InvalidOperation: \[<class 'decimal\.ConversionSyntax'>\]", "no_decimal"),
     (r"^ValueError: (?:too many|not enough) values to unpack", "unpack"),
     (r"^(?:json\.decoder\.)?JSONDecodeError: ", "no_json_text"),
     (r"^ValueError: time data .* does not match format|^ValueError: unconverted data remains", "date"),
@@ -1370,7 +1421,7 @@ STOPPED = [(re.compile(rule, re.S), call) for rule, call in [
 
 
 # The explanations that also hold when a toolbox stops, and not the player's own line.
-FAR = {"no_json", "no_json_text", "date", "iso", "letters", "no_file", "weights", "empty", "itself", "whole_number", "memory", "not_packed", "half_packed"}
+FAR = {"no_json", "no_json_text", "date", "iso", "letters", "no_file", "weights", "empty", "itself", "whole_number", "memory", "not_packed", "half_packed", *classerrors.FAR}
 
 
 # ---------------------------------------------------------------- for the checks and the practice
@@ -1430,10 +1481,11 @@ def _explain(code: str, error: str, file: str, seen: dict | None, practice: bool
         advice = case.raised()
         files = re.findall(r'^\s*File "([^"\n]*)", line \d+', error, re.M)
         far = not re.search(r"(?:^|[\\/])" + re.escape(file) + "$", files[-1]) and "environ" not in code.split("\n")[where[0] - 1]
-        for rule, call in STOPPED if advice is None else ():
+        for rule, call in classerrors.RULES + STOPPED if advice is None else ():
             if (m := rule.search(said)) and (not far or call in FAR):
                 advice = getattr(case, call)(*[g for g in m.groups() if g is not None])
-                break
+                if advice is not None:
+                    break
     at = advice.at if advice and advice.at else case.at
     return {"who": "Python", "said": said, "what": advice.what if advice else "", "fix": advice.fix if advice else "", "lines": _lines(code, *at),
             "values": [{"name": name, "is": look, "kind": _kind(t, n)} for name, t, look, n, _ in values if not look.startswith("<")]}

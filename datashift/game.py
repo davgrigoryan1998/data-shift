@@ -13,7 +13,7 @@ from .content import COMPANY, LEVELS, MISSIONS, NPCS
 from .content.oncall import ONCALL
 from .content.portfolio import PORTFOLIO
 from .paths import BACKUP_DIR, ROOT, SAVE_DIR, SAVE_FILE
-from . import memory, promo, reports, visits, watchsql
+from . import memory, promo, reports, studios, visits, watchsql
 from .watch import examples, film
 
 LOCK = threading.RLock()
@@ -22,7 +22,7 @@ LOCK = threading.RLock()
 RANKS = [
     (0, "Data Intern"), (150, "Junior Data Engineer"), (750, "Data Engineer"), (1450, "Data Engineer II"),
     (2600, "Senior Data Engineer"), (4000, "Staff Data Engineer"), (6000, "Principal Data Engineer"),
-    (7600, "Data Architect"), (9950, "Head of Data"),
+    (7600, "Data Architect"), (10050, "Head of Data"),
 ]
 SKILLS = ["Foundations", "Tools", "SQL", "Python", "Storage", "Ingestion", "Modeling", "Reliability"]
 START_COFFEE = 3
@@ -478,6 +478,16 @@ def app_visits(mid: str) -> dict:
     with LOCK:
         _require_open(load(), m)
     return visits.picture()
+
+
+def class_family(mid: str) -> dict:
+    """The classes in the player's own file, for the family tree in the guide of 2.C."""
+    m = _mission(mid)
+    if "```family" not in m.get("body", ""):
+        raise GameError("This task has no family tree.")
+    with LOCK:
+        _require_open(load(), m)
+    return studios.family()
 
 
 def promo_tables(mid: str) -> dict:

@@ -28,6 +28,8 @@ PORTFOLIO = {
             "files": ["pipelines/clean_feed.py"]},
     "2.P": {"title": "A log that's bigger than the memory", "text": "Processed two million log lines with 10 MB of memory instead of 1.4 GB, with a Python generator. Broken lines are logged and skipped, and too many of them stop the job with an exit code. The result showed that a new app version crashed six times as often.",
             "files": ["pipelines/app_crashes.py"]},
+    "2.C": {"title": "One program for four suppliers", "text": "Replaced three copied scripts with one Python program: a dataclass for the records, a base class with the business rules, and a small class for each supplier's file format. It uncovered almost €1,000 of wrong payments a month, and a new supplier now takes about 15 lines.",
+            "files": ["pipelines/studio_fees.py"]},
     "3.2": {"title": "A Postgres → DuckDB ingestion pipeline", "text": "Loaded the bets table into a local warehouse with load metadata (_loaded_at, _batch_id) and a run log with watermarks.",
             "files": ["pipelines/ingest_bets.py"]},
     "3.3": {"title": "Incremental loads with upserts", "text": "Loaded only changed rows using an updated_at watermark taken from the data, and upserted them so re-runs are safe.",

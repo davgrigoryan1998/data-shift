@@ -345,6 +345,28 @@ ONCALL = [
                  "Pack the log a second time, so it gets smaller", "Start the script again until it works"],
      "answer": 0,
      "explain": "`sorted()` collects everything first, so the generator doesn't help anymore. A bigger day was enough to fill the memory. And `except` never sees it, because the script is killed from outside."},
+    {"id": "oc-class-list", "after": "2.C", "difficulty": 2, "npc": "jonas", "title": "Everybody has the same errors",
+     "text": md("""
+        A new program collects the broken lines of every studio. Blue Kettle has one of them, and Tiny Comet has none. But the report says 1 for both:
+
+        ```python
+        class Studio:
+            errors = []
+
+            def __init__(self, name):
+                self.name = name
+
+        kettle = Studio("Blue Kettle")
+        comet = Studio("Tiny Comet")
+        kettle.errors.append("line 17")
+        ```
+
+        What's wrong?
+     """),
+     "options": ["`append` adds to every list that has the name `errors`", "Tiny Comet copies the errors of the studio before it", "The list belongs to the class, so all studios share it",
+                 "Without `@dataclass`, objects can't have fields of their own"],
+     "answer": 2,
+     "explain": "What stands right under `class` exists once, for all objects. That's fine for a fixed value like a share, but not for a list that grows. Make it in `__init__`: `self.errors = []`. Then every object gets a list of its own."},
     {"id": "oc-watermark-clock", "after": "3.3", "difficulty": 2, "npc": "lena", "title": "A few bets never arrive",
      "text": md("""
         Once or twice a day, a bet exists in the app but never reaches the warehouse. The pipeline does this:
