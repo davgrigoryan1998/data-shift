@@ -183,7 +183,8 @@ def _reason(message: str, text: str) -> str:
 
 def _not_green(t: Tests) -> str:
     if t.run.stopped:
-        return f"The tests weren't ready after {SECONDS} seconds, so the game stopped them."
+        return (f"The tests weren't ready after {SECONDS} seconds, so the game stopped them. Is your computer busy with something big? "
+                "Wait until that's finished, then run the checks again. If it isn't busy, look for a test that takes very long or never ends.")
     if "No module named pytest" in t.run.err:
         return "pytest isn't installed in this project. Run `.venv\\Scripts\\python -m pip install -r requirements.txt`, with `pytest` in that file."
     if t.bad:
@@ -192,6 +193,11 @@ def _not_green(t: Tests) -> str:
     if t.run.code == 5 or not t.count:
         return "pytest found no tests. The file must be called `tests/test_….py`, and each function `test_…`."
     return f"pytest stopped: {_code(run_last(t.run.err or t.run.out))}"
+
+
+def _says_no(t: Tests, meaning: str) -> str:
+    """What it means that the tests say no to a right pipeline. If they never came to an end, they didn't say anything."""
+    return f"{meaning} {_not_green(t)}" if t.bad else _not_green(t)
 
 
 def _disguise(folder: Path, bug: str = "") -> Path:
@@ -211,14 +217,14 @@ def _own_tests(rep: Report, tmp: Path, at_least: int) -> bool:
     t = _pytest(_disguise(_copy(tmp / "twin")), TESTS)
     if not rep.check("They also accept another pipeline that follows the brief", t.green,
                      f"{t.count} tests in `{TESTS}`" if t.green else
-                     "The game wrote a right pipeline of its own, and your tests say no to it. Test only what the brief promises, not your own "
-                     f"wording or your own functions. {_not_green(t)}"):
+                     _says_no(t, "The game wrote a right pipeline of its own, and your tests say no to it. Test only what the brief promises, not your own "
+                                 "wording or your own functions.")):
         return False
     return rep.check(f"There are at least {at_least} tests in `{TESTS}`", t.count >= at_least, f"{t.count}")
 
 
 def _unmask(rep: Report, tmp: Path, bugs: dict[str, str]) -> bool:
-    """Every impostor must make at least one test fail."""
+    """Every impostor must make at least one test fail. Tests that didn't come to an end haven't missed anything, so the game must not say that."""
     base = _copy(tmp / "impostors")
     files = {p.relative_to(base): p.read_bytes() for p in base.rglob("*") if p.is_file() and "input" not in p.relative_to(base).parts[:1]}
 
@@ -231,11 +237,13 @@ def _unmask(rep: Report, tmp: Path, bugs: dict[str, str]) -> bool:
 
     with ThreadPoolExecutor(AT_ONCE) as pool:
         results = dict(zip(bugs, pool.map(noticed, bugs)))
-    good = True
+    good, late = True, False
     for bug, what in bugs.items():
         t = results[bug]
         good &= rep.check(f"Impostor: it {what}", bool(t.bad), f"Caught by `{t.bad[0][0]}`" if t.bad else
-                          "Your tests are green, and didn't notice it. Which input would show the difference?")
+                          "Your tests are green, and didn't notice it. Which input would show the difference?" if t.green else
+                          "This time, the tests weren't ready either." if late and t.run.stopped else _not_green(t))
+        late |= t.run.stopped
     return good
 
 
@@ -534,7 +542,7 @@ def failing_test_first(ctx) -> Report:
             return rep
         t = _pytest(_disguise(_copy(Path(tmp) / "right")), TESTS)
         if rep.check("It fails for the right reason", t.green, "With a pipeline that knows vouchers, all your tests pass" if t.green else
-                     f"The game tried a pipeline that calculates vouchers correctly, and your test says no to that, too. {_not_green(t)}"):
+                     _says_no(t, "The game tried a pipeline that calculates vouchers correctly, and your test says no to that, too.")):
             _unmask(rep, Path(tmp), {"voucher": "ignores vouchers"})
     if rep.passed:
         rep.extra["mark"] = {"pull_requests": _pull_requests()}

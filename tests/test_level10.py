@@ -271,6 +271,27 @@ class TestsTest(Repository):
         self.write(check.TESTS, ALL)
         self.passes(check.strong_tests({}))
 
+    def test_tests_that_never_end(self):
+        """On a busy computer, the tests can take too long. Then the game doesn't know if they notice a bug, and it must not say that they missed it."""
+        real, slow = check.run_python, "bug-"
+
+        def run(*args, cwd, **more):
+            if cwd.name.startswith(slow):
+                return check.Run(1, "", "", True)
+            return real(*args, cwd=cwd, **more)
+
+        self.write(check.TESTS, GUIDE_TESTS + STAFF_AND_CANCELLED)
+        with mock.patch.object(check, "run_python", run):
+            bad = failed(check.first_tests({}))
+            self.assertEqual([label for label, _ in bad], [f"Impostor: it {what}" for what in check.FIRST_BUGS.values()])
+            self.assertIn("weren't ready after 90 seconds", bad[0][1])
+            self.assertIn("run the checks again", bad[0][1])
+            self.assertEqual({detail for _, detail in bad[1:]}, {"This time, the tests weren't ready either."})
+            slow = "twin"
+            rep = check.first_tests({})
+            self.fails(rep, "They also accept another pipeline", "weren't ready after 90 seconds")
+            self.assertNotIn("say no to it", str(failed(rep)))
+
     def test_four_tests_are_not_enough(self):
         self.fails(check.strong_tests({}), "at least 10")
         more = "\n".join(f"\n\ndef test_again_{n}():\n    assert order()" for n in range(8))

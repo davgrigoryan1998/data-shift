@@ -183,7 +183,7 @@ def matches_fetched(ctx: dict) -> Report:
     t = _try(FETCH, others[:5], wrong_key=True)
     loud = t.run.code != 0 and not t.run.stopped
     rep.check("With a wrong key, it stops with an error", loud,
-              "" if loud else "The API said 401, but your script went on as if everything was fine. `answer.raise_for_status()` turns a \"no\" into an error")
+              "" if loud else why(t.run, FETCH) if t.run.stopped else "The API said 401, but your script went on as if everything was fine. `answer.raise_for_status()` turns a \"no\" into an error")
     _your_matches(rep, api.morning(), f"Start MatchFeed in another terminal, then run `python {FETCH}`")
     return rep
 

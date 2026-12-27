@@ -123,6 +123,19 @@ class ApiTest(Case):
         self.fails(self.fetch(("json.dumps(match)", 'json.dumps({"match_id": match["match_id"]})')), "some values are different")
         self.fails(self.fetch(('TARGET.open("w"', 'open("elsewhere.jsonl", "w"')), "didn't write `data/partner/matches.jsonl`")
 
+    def test_a_wrong_key_and_no_end(self):
+        """A script that never stops asking hasn't gone on "as if everything was fine"."""
+        real = check._try
+
+        def endless(*args, wrong_key=False, **more):
+            t = real(*args, wrong_key=wrong_key, **more)
+            return t._replace(run=t.run._replace(code=1, err="", stopped=True)) if wrong_key else t
+
+        with mock.patch.object(check, "_try", endless):
+            bad = failed(self.fetch())
+        self.assertIn("didn't come to an end", str(bad))
+        self.assertNotIn("everything was fine", str(bad))
+
     def test_sync_mistakes(self):
         wait, after = s12.WAIT[1], s12.RETRY_AFTER[1]
         self.fails(self.sync((wait, "wait = 1 + random.random() / 9")), "waits longer and longer", "twice as long")
