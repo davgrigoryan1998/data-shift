@@ -3,6 +3,7 @@
 Every message here is a real one: the test runs the wrong code first, and then reads what the game says about it."""
 import contextlib
 import copy
+import gzip
 import io
 import json
 import linecache
@@ -26,6 +27,7 @@ BETS = 'bets = [{"player": "anna", "stake": 5.0, "status": "won"}, {"player": "b
 
 # Code that Python can't read, the place that the page marks, and a part of both sentences.
 UNREADABLE = [
+    ("for x in [1, 2]:\n    yield x", "yield x", "`yield` only works in a function", "Is the `def` line missing"),
     # something is missing
     ("if x == 1\n    y = 2", "1", "the `:` is missing", "Write `:`"),
     ("def f(x)\n    return x", ")", "starts with `def`", "Write `:`"),
@@ -389,6 +391,44 @@ class WhatItSaysTest(PyErrorsCase):
         """Nobody can explain every library. But the place in the player's own code is always worth something."""
         out = self.why("import re\nx = 1\nre.compile('(')")
         self.assertEqual((out["what"], out["fix"], marked(out)), ("", "", "re.compile('(')"))
+
+    def test_a_generator(self):
+        """`len(list(events))` is the usual advice, but for a file that's bigger than the memory (task 2.P), it's the worst one."""
+        code = "def read():\n    yield 1\nevents = read()\n"
+        out = self.why(code + "print(len(events))")
+        self.assertIn("is a generator", out["what"])
+        self.assertTrue(out["fix"].startswith("Count in the loop"))
+        self.assertIn("keeps all of them in the memory", out["fix"])
+        self.assertIn("`next(events)`", self.why(code + "print(events[0])")["fix"])
+        self.assertNotIn("next(", self.why(code + "print(events[5])")["fix"])
+        self.assertNotIn("list(", self.why(code + "print(events[5])")["fix"])
+
+    def test_packed_files(self):
+        with tempfile.TemporaryDirectory(prefix="datashift-test-") as folder:
+            log, plain, half = (Path(folder, name).as_posix() for name in ("log.jsonl.gz", "plain.gz", "half.gz"))
+            with gzip.open(log, "wt", encoding="utf-8") as file:
+                file.write('{"a": 1}\n' * 50)
+            Path(plain).write_text('{"a": 1}\n', encoding="utf-8")
+            Path(half).write_bytes(Path(log).read_bytes()[:-12])
+            for code, what, fix in (
+                (f"with open('{log}', encoding='utf-8') as f:\n    f.read()", "packed with gzip", "`import gzip`"),
+                (f"import json\nwith open('{log}', encoding='latin-1') as f:\n    json.loads(f.readline())", "packed with gzip", "gzip.open("),
+                (f"import gzip\nwith gzip.open('{plain}', 'rt') as f:\n    f.read()", "isn't packed with gzip", "`open(…)`"),
+                (f"import gzip\nwith gzip.open('{half}', 'rt') as f:\n    f.read()", "stops in the middle", "again"),
+                (f"import gzip\nwith gzip.open('{log}') as f:\n    f.readline().split(',')", "**bytes**", '`"rt"`'),
+            ):
+                with self.subTest(what):
+                    out = self.why(code)
+                    self.assertIn(what, out["what"])
+                    self.assertIn(fix, out["fix"])
+            letters = Path(folder, "letters.txt")
+            letters.write_bytes("Zoë".encode("latin-1"))
+            self.assertIn("has letters", self.why(f"open('{letters.as_posix()}', encoding='utf-8').read()")["what"])
+
+    def test_the_memory(self):
+        out = self.why("x = [0] * (2 ** 62)")
+        self.assertIn("more memory than there is", out["what"])
+        self.assertIn("piece by piece", out["fix"])
 
     def test_an_error_deep_in_a_toolbox(self):
         """The words of an error can look like one of the player's, but it comes from the inside of a library."""

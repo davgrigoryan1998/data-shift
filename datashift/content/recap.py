@@ -31,6 +31,7 @@ RECAP = {
     "2.4": "You asked your data lake for the GGR of every month. [[DuckDB]] read the files directly, without Postgres.",
     "2.5": "You learned how partners send JSON: twice, in local time, and one day in a new format. Files don't check anything, so your code has to: [[schema on read]].",
     "2.6": "You wrote `pipelines/clean_feed.py`. The partner's file goes in, and clean rounds come out: nothing twice, and all times in [[UTC]].",
+    "2.P": "You read a log that's bigger than the memory, with a [[generator]]: `yield` gives back one event after the other. Broken lines only get a warning.",
     "2.7": "You chose file formats and partitions. A month is a good [[partition key]], and a player ID isn't: it makes far too many small files.",
     "2.B": "The dashboard showed double money, because a job had run twice. Yours is [[idempotent]] now: run it again, and nothing changes.",
     # Level 3

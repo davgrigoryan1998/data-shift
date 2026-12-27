@@ -1,6 +1,6 @@
 """Tasks 1.P1 to 1.P3: the player's first Python scripts.
 
-Only these checks and the ones of Levels 9 to 12 run the player's own code. It runs like in the terminal: in a process of its own,
+Only these checks, the one of task 2.P and the ones of Levels 9 to 12 run the player's own code. It runs like in the terminal: in a process of its own,
 with the project's Python. The game stops it after a few seconds, so a loop that never ends can't block it.
 """
 from __future__ import annotations
@@ -163,7 +163,7 @@ def why(run: Run, name: str) -> str:
         return DIED
     if not what:
         return "It ended too early, with `exit()`. Delete that line: a script ends by itself after its last line."
-    if what.startswith("EOFError"):
+    if what.startswith("EOFError: EOF when reading"):
         return "The script waits for somebody to type something. The game can't do that: give the values names at the top, without `input()`."
     text = re.sub(COLOURS, "", run.err)
     places = re.findall(r'File "([^"\n]*' + re.escape(Path(name).name) + r')", line (\d+)', text)

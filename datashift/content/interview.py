@@ -1063,7 +1063,7 @@ PYTHON = [
     },
     # ------------------------------------------------ Kickaway
     {
-        "id": "ki-batches", "company": "kickaway", "title": "In small pieces", "minutes": 5, "level": 1, "pattern": "Batches", "task": "3.2",
+        "id": "ki-batches", "company": "kickaway", "title": "In small pieces", "minutes": 5, "level": 1, "pattern": "Batches", "task": "2.P",
         "text": "Our database takes at most `size` rows at once. **Cut the list `rows` into pieces** of this size, and give back a list of lists.",
         "call": "batches", "start": "def batches(rows, size):\n    ",
         "examples": [([1, 2, 3, 4, 5, 6, 7], 3)],

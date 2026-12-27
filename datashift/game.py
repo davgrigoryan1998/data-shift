@@ -13,7 +13,7 @@ from .content import COMPANY, LEVELS, MISSIONS, NPCS
 from .content.oncall import ONCALL
 from .content.portfolio import PORTFOLIO
 from .paths import BACKUP_DIR, ROOT, SAVE_DIR, SAVE_FILE
-from . import watchsql
+from . import memory, watchsql
 from .watch import examples, film
 
 LOCK = threading.RLock()
@@ -22,7 +22,7 @@ LOCK = threading.RLock()
 RANKS = [
     (0, "Data Intern"), (150, "Junior Data Engineer"), (750, "Data Engineer"), (1450, "Data Engineer II"),
     (2600, "Senior Data Engineer"), (4000, "Staff Data Engineer"), (6000, "Principal Data Engineer"),
-    (7600, "Data Architect"), (9550, "Head of Data"),
+    (7600, "Data Architect"), (9650, "Head of Data"),
 ]
 SKILLS = ["Foundations", "Tools", "SQL", "Python", "Storage", "Ingestion", "Modeling", "Reliability"]
 START_COFFEE = 3
@@ -448,6 +448,16 @@ def watch(mid: str, n: int) -> dict:
         raise GameError("There's no example with this number.")
     lang, code = found[n]
     return watchsql.watch(code, "sample") if lang == "sql" else {"steps": film(code)}
+
+
+def memory_runs(mid: str) -> dict:
+    """The player's last runs on the small server, for the picture in the guide of 2.P."""
+    m = _mission(mid)
+    if "```memory" not in m.get("body", ""):
+        raise GameError("This task has no picture of the memory.")
+    with LOCK:
+        _require_open(load(), m)
+    return {"limit": memory.SERVER, "runs": memory.runs()}
 
 
 def watch_file(mid: str) -> dict:

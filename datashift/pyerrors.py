@@ -493,6 +493,8 @@ class Unreadable:
         return Advice("A whole number can't start with a 0.", f"Write `{text.lstrip('0') or '0'}`. If the 0 is important, like in a code or a phone number, it's a text: `\"{text}\"`." if text else "", (t.a, t.b) if t else None)
 
     def outside(self, word: str) -> Advice | None:
+        if word == "yield":
+            return Advice("`yield` only works in a function, and this line isn't in one.", "Is the `def` line missing above it? Or are there too few spaces at the start of this line?")
         if self.row[:1] == " ":
             return Advice(f"`{word}` only works in a {'function' if word == 'return' else 'loop'}, and this line isn't in one.", "Look at the lines above it: is one of them missing, or does one start too far left?")
         return Advice(f"`{word}` only works in a {'function' if word == 'return' else 'loop'}, and this line isn't in one.",
@@ -600,7 +602,7 @@ UNREADABLE = [(re.compile(rule), call) for rule, call in [
     (r"^invalid non-printable character", "invisible"),
     (r"^invalid (?:decimal|binary|octal|hexadecimal) literal", "digit"),
     (r"^leading zeros in decimal", "zeros"),
-    (r"^'(return|break)' outside", "outside"),
+    (r"^'(return|break|yield)' outside", "outside"),
     (r"^'(continue)' not properly", "outside"),
     (r"^expected an indented block after (.*?) on line (\d+)", "block"),
     (r"^(?:unexpected indent|unindent does not match)", "spaces"),
@@ -891,7 +893,10 @@ class Stopped:
             return self.nothing(box, "you can't take anything out of it")
         if "function" in t or t == "method":
             return Advice(f"{self.show(box, 'This')} is a function, and a function needs round brackets.", f"Write `{self.src(box) or 'f'}({inside or '…'})`.")
-        if t in ("generator", "dict_keys", "dict_values", "dict_items", "set", "map", "filter", "zip"):
+        if t == "generator":
+            return Advice(f"{self.show(box, 'This')} is a generator: it gives back one value after the other, so nothing in it has a number.",
+                          f"Go through it with a loop." + (f" For only the first value, there's `next({self.src(box) or 'x'})`." if inside == "0" else ""))
+        if t in ("dict_keys", "dict_values", "dict_items", "set", "map", "filter", "zip"):
             return Advice(f"{self.show(box, 'This')} has no fixed places, so you can't take out a part with `[…]`.", f"Turn it into a list first: `list({self.src(box) or 'x'})[{inside or '0'}]`.")
         loop = self.loop_over(box)
         return Advice(f"{self.show(box, 'This')} is {_word(t)}, so there's nothing inside that you could take out with `[…]`.",
@@ -1105,6 +1110,8 @@ class Stopped:
         return Advice(f"{self.show(inner, 'This value')} is {_word(t)}, and `:.2f` only works with one number.", "Take the number out of it first.")
 
     def no_json_text(self, *_) -> Advice:
+        if "char 0)" in self.msg and ".gz" in self.code and "gzip" not in self.code:
+            return self.letters("0x8b", "1")
         if "char 0)" in self.msg:
             return Advice("This text isn't JSON. It's empty, or something else stands at its start.", "Look at it with `print`. A page with an error message often comes back instead of the data.")
         if "double quotes" in self.msg:
@@ -1183,7 +1190,10 @@ class Stopped:
         box = self.node.args[0] if isinstance(self.node, ast.Call) and self.node.args else None
         if t == "NoneType":
             return self.nothing(box, "it has no length")
-        return Advice(f"{self.show(box, 'This')} is {_word(t)}, and it has no length.", f"Turn it into a list first: `len(list({self.src(box) or 'x'}))`." if t in ("generator", "map", "filter", "zip") else
+        if t == "generator":
+            return Advice(f"{self.show(box, 'This')} is a generator: it gives back one value after the other, so nobody knows yet how many will come.",
+                          f"Count in the loop: `number = number + 1`. If it's only a few values, `len(list({self.src(box) or 'x'}))` works, too. But a list keeps all of them in the memory.")
+        return Advice(f"{self.show(box, 'This')} is {_word(t)}, and it has no length.", f"Turn it into a list first: `len(list({self.src(box) or 'x'}))`." if t in ("map", "filter", "zip") else
                       f"`len()` counts the entries of a list, or the letters of a text: `len(str({self.src(box) or 'x'}))`." if t in NUMBERS else "")
 
     def not_iterable(self, t: str) -> Advice:
@@ -1274,8 +1284,23 @@ class Stopped:
     def next(self, *_) -> Advice:
         return Advice("`next()` looked for something, and there was nothing (left).", "Say what should come out then: `next(…, None)`.")
 
-    def letters(self, *_) -> Advice:
+    def letters(self, byte: str = "", place: str = "") -> Advice:
+        if (byte, place) == ("0x8b", "1"):          # every gzip file starts with 1f 8b
+            return Advice("This file is packed with gzip, so there's no text in it that Python can read directly.", "Write `import gzip` at the top, and open it with `gzip.open(…, \"rt\", encoding=\"utf-8\")`.")
         return Advice("The file has letters that Python can't read in the usual way of Windows.", "Say how it's written: `open(…, encoding=\"utf-8\")`.")
+
+    def memory(self, *_) -> Advice:
+        return Advice("Python wanted more memory than there is.", "Something keeps too much at once, like a list, `.read()` or `sorted(…)`. Go through the data piece by piece, and keep only what you need, for example a number for each group.")
+
+    def not_packed(self, *_) -> Advice:
+        return Advice("This file isn't packed with gzip, although the script opens it like that.", "Is it already unpacked? Then a normal `open(…)` can read it. If not, the file is something else, or it's damaged.")
+
+    def half_packed(self, *_) -> Advice:
+        return Advice("The packed file stops in the middle.", "Somebody stopped the program that wrote it, or the download. Get the file again.")
+
+    def bytes_text(self, *_) -> Advice:
+        return Advice("One side here is a text, and the other one is **bytes**, like `b\"anna\"`. Python doesn't mix them.",
+                      "Look at how the file is open: `gzip.open(path)` and `open(path, \"rb\")` read bytes. With `\"rt\"` and `encoding=\"utf-8\"`, you get text.")
 
     def raised(self) -> Advice | None:
         if isinstance(self.stmt, ast.Raise):
@@ -1336,12 +1361,16 @@ STOPPED = [(re.compile(rule, re.S), call) for rule, call in [
     (r"^ImportError: cannot import name '(\w+)' from '([\w.]+)'", "no_import"),
     (r"^FileNotFoundError: .*?: '(.*)'", "no_file"),
     (r"^StopIteration", "next"),
-    (r"^UnicodeDecodeError: ", "letters"),
+    (r"^UnicodeDecodeError: (?:'utf-8' codec can't decode byte (0x8b) in position (1):)?", "letters"),
+    (r"^MemoryError", "memory"),
+    (r"^(?:gzip\.)?BadGzipFile: ", "not_packed"),
+    (r"^EOFError: Compressed file ended", "half_packed"),
+    (r"^TypeError: (?:a bytes-like object is required, not 'str'|write\(\) argument must be str, not bytes)|^TypeError: .*?can't concat str to bytes", "bytes_text"),
 ]]
 
 
 # The explanations that also hold when a toolbox stops, and not the player's own line.
-FAR = {"no_json", "no_json_text", "date", "iso", "letters", "no_file", "weights", "empty", "itself", "whole_number"}
+FAR = {"no_json", "no_json_text", "date", "iso", "letters", "no_file", "weights", "empty", "itself", "whole_number", "memory", "not_packed", "half_packed"}
 
 
 # ---------------------------------------------------------------- for the checks and the practice

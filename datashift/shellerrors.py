@@ -23,6 +23,7 @@ EDITORS = ("emacs", "nano", "vi", "vim")
 CRLF_FIX = "Look at it: `head -1 {0} | cat -A` shows `^M` at the end. Repair it: `sed -i 's/\\r$//' {0}`. If the script comes from your computer, click **CRLF** at the bottom right of VS Code, choose **LF**, save it, and copy it again."
 
 HOW = {
+    "killed": "There's no traceback and no line number, because the program didn't stop by itself. So the lines before it only show how far it came.",
     "linux": "A message in Linux has parts with a `:` between them. First comes the program that speaks, then the thing that it's about, and at the end the reason.",
     "docker": "This is Docker on your own computer. Nothing on the server has said anything yet.",
     "windows": "This is the terminal of Windows. It didn't find a program with this name, so nothing has started.",
@@ -82,9 +83,13 @@ def _not_there(m: re.Match) -> Advice:
     return Advice(what, "A path without `/` at its beginning starts in the folder where you are. `pwd` shows this folder, and `ls` what's in it. Do you have to go somewhere else first, for example `cd /srv/reports`?")
 
 
+KILLED = r"^(?:\S+: line \d+: +\d+ )?Killed\b|\bexit(?:ed with)? (?:code|status) 137\b|\bexit code:? 137\b|\bExited \(137\)"
 RULES: list[tuple[str, Callable[[re.Match], Advice] | Advice]] = [
     (r"No space left on device$", Advice("The disk is full, so Linux couldn't write everything. A file that was written in this moment is probably only half there.",
                                          "`df -h` shows which disk it is, and `du -ah . | sort -h | tail` finds the largest files. Before you remove one, look if a program still writes to it.")),
+    (KILLED, Advice(
+        "The system stopped this program from outside, so it couldn't say anything itself. Almost always, the reason is the memory: the program wanted more than there is.",
+        "Look for the place that keeps everything at once, like a list, `.read()` or `sorted(…)`. Go through the data piece by piece, for example with `yield` like in Task 2.P. If it really needs that much, give it more memory.")),
     (r"(?P<thing>\S+): (?:cannot execute: required file not found|\S+\^M: bad interpreter: No such file or directory)$",
      lambda m: Advice(f"`{_name(m['thing'])}` is there, but Linux can't find the program in its first line. Almost always, the script has Windows line ends.", CRLF_FIX.format(_name(m["thing"])))),
     (r"^(?P<who>\S+?)(?:: line \d+)?: (?:set: )?.*invalid option name", lambda m: Advice("This script has Windows line ends. So `pipefail` has an invisible letter at its end, and Bash doesn't know that word.", CRLF_FIX.format(_script(m["who"]) or "script.sh"))),

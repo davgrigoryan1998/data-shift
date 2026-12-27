@@ -190,6 +190,11 @@ def watch(mid: str, n: int):
     return _call(game.watch, mid, n)
 
 
+@app.get("/api/missions/{mid}/memory")
+def memory_runs(mid: str):
+    return _call(game.memory_runs, mid)
+
+
 @app.get("/api/missions/{mid}/watch-file")
 def watch_file(mid: str):
     return _call(game.watch_file, mid)

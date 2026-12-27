@@ -515,7 +515,7 @@ def _shell(lines: list[str]) -> dict | None:
     if not (found := shellerrors.read(lines)):
         return None
     who = {"linux": "Linux", "docker": "Docker", "windows": "Windows"}[found.kind]
-    return _answer(found.kind, found.said, why=_why(who, found.advice), how=shellerrors.HOW[found.kind])
+    return _answer(found.kind, found.said, why=_why(who, found.advice), how=shellerrors.HOW["killed" if re.search(shellerrors.KILLED, found.said) else found.kind])
 
 
 def _no_script(path: str, said: str) -> dict:

@@ -617,6 +617,7 @@
   function guideEl(m, toc) {
     const el = md(m.body);
     el.querySelectorAll(".can-watch").forEach((box, n) => FILM.attach(box, m.id + "/" + n, () => api("/api/missions/" + m.id + "/watch/" + n)));
+    el.querySelectorAll(".mm").forEach((box) => box.follow(() => api("/api/missions/" + m.id + "/memory")));
     let ticked = m.time.ticked;
     if (!ticked) {
       try { ticked = JSON.parse(localStorage.getItem(stepKey(m.id)) || "[]"); } catch (e) { ticked = []; }

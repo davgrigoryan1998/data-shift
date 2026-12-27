@@ -76,6 +76,9 @@ SAYS = [
     ("linux on windows", "windows", "`chmod` only works on Linux", "`docker exec -it -u data reports-01 bash`"),
     ("not installed", "windows", "can't find the program `duckdb`", "close VS Code completely"),
     ("cmd", "windows", "with the name `dokcer`", "`docker`?"),
+    ("killed", "linux", "The system stopped this program from outside", "piece by piece"),
+    ("killed in a script", "linux", "The system stopped this program from outside", "Task 2.P"),
+    ("killed in Docker", "linux", "Almost always, the reason is the memory", "give it more memory"),
 ]
 
 
@@ -88,7 +91,7 @@ class ShellErrorsTest(unittest.TestCase):
                 self.assertEqual(answer["kind"], kind)
                 self.assertIn(what, answer["why"]["what"])
                 self.assertIn(fix, answer["why"]["fix"])
-                self.assertEqual(answer["how"], shellerrors.HOW[kind])
+                self.assertEqual(answer["how"], shellerrors.HOW["killed" if name.startswith("killed") else kind])
                 marked = [r for r in answer["rows"] if r.get("flag") == "what"]
                 self.assertEqual([r["text"].strip() for r in marked], [answer["said"][:700]])
 

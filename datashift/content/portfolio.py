@@ -26,6 +26,8 @@ PORTFOLIO = {
             "files": ["sql/2.4_lake_monthly.sql"]},
     "2.6": {"title": "Cleaned a messy partner feed", "text": "Turned a JSON Lines feed with two schema versions, re-sent duplicates, test records, local times and money in cents into one clean UTC table.",
             "files": ["pipelines/clean_feed.py"]},
+    "2.P": {"title": "A log that's bigger than the memory", "text": "Processed two million log lines with 10 MB of memory instead of 1.4 GB, with a Python generator. Broken lines are logged and skipped, and too many of them stop the job with an exit code. The result showed that a new app version crashed six times as often.",
+            "files": ["pipelines/app_crashes.py"]},
     "3.2": {"title": "A Postgres → DuckDB ingestion pipeline", "text": "Loaded the bets table into a local warehouse with load metadata (_loaded_at, _batch_id) and a run log with watermarks.",
             "files": ["pipelines/ingest_bets.py"]},
     "3.3": {"title": "Incremental loads with upserts", "text": "Loaded only changed rows using an updated_at watermark taken from the data, and upserted them so re-runs are safe.",

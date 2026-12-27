@@ -15,6 +15,7 @@ A value is {"v": "12.5"}, {"list": [value, …]}, {"tuple": [value, …]} or {"d
 from __future__ import annotations
 
 import ast
+import inspect
 import re
 import sys
 from functools import lru_cache
@@ -66,6 +67,7 @@ class _Film:
         self.rounds: dict[int, int] = {}
         self.at = self.part = None
         self.skip: set[int] = set()
+        self.paused: set = set()        # generators that wait after a yield
 
     def show(self, *values, sep: str = " ", end: str = "\n") -> None:
         """Stands in for print()."""
@@ -85,13 +87,21 @@ class _Film:
         if frame.f_code.co_filename != FILE:
             return None
         function = "" if frame.f_code.co_name == "<module>" else frame.f_code.co_name
-        if event == "call" and function:
+        lazy = frame.f_code.co_flags & inspect.CO_GENERATOR
+        if event == "call" and lazy and frame in self.paused:
+            self.paused.discard(frame)
+            self.finish(f"The loop wants the next value. So `{function}` goes on, right after its `yield`.", called=frame)
+        elif event == "call" and lazy:
+            self.finish(f"The loop wants the first value, so Python jumps into `{function}`.", called=frame)
+        elif event == "call" and function:
             given = ", ".join(f"`{k}` = {_short(v)}" for k, v in _names(frame.f_locals).items())
             self.finish(f"This line calls `{function}`. Python jumps into the function, with {given}.", called=frame)
         elif event == "line":
             self.finish(then=frame.f_lineno)
             self.running = (frame, frame.f_lineno, _names(frame.f_locals), False)
         elif event == "return":
+            if lazy and self.running and isinstance(self.nodes[self.running[1]], ast.Expr) and arg is not None:
+                self.paused.add(frame)
             self.finish(back=arg)
             if function:         # the line that called isn't finished yet: it still has to use the result
                 caller = frame.f_back
@@ -161,6 +171,10 @@ class _Film:
                 return f"{worked_out}, so {'the new name ' if new else ''}`{name}` is {'' if new else 'now '}{_short(after[name])}."
             return (f"A new name: `{name}` is {_short(after[name])}." if new else
                     f"`{name}` was {_short(before[name])}, and now it's {_short(after[name])}.")
+        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Yield):
+            if then is None:
+                return f"`yield` hands {_short(_value(back))} to the loop, and the function **pauses** here."
+            return "The function goes on here."
         call = node.value if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call) else None
         if call and isinstance(call.func, ast.Attribute) and call.func.attr == "append":
             name = call.func.value.id

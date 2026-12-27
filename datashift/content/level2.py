@@ -1,10 +1,11 @@
 from ..checks import level2 as checks
 from ._md import md
+from .level2_bigfile import BIGFILE_TASK
 
 LEVEL = {
     "id": 2,
     "name": "Storage and File Formats",
-    "topic": "CSV, JSON, Parquet, partitions, DuckDB",
+    "topic": "CSV, JSON, Parquet, partitions, DuckDB, big files",
     "book": "Fundamentals of Data Engineering, Ch. 6 and Appendix A",
     "stage": "Playline grows: 40 people · 20,000 players",
     "blurb": "Analysts want a year of bets, fast, without slowing down the app. Build Playline's first data lake from files, learn why formats matter, and clean a messy feed from a new partner.",
@@ -755,6 +756,7 @@ LEVEL = {
             """)},
             "debrief": [("daniel", "One clean row per round, in UTC, in euros. Now my team can actually see how long people play. Thank you, this really matters.")],
         },
+        BIGFILE_TASK,
         # ------------------------------------------------------------------ 2.7
         {
             "id": "2.7",

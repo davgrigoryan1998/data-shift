@@ -65,7 +65,8 @@
     if (lines.every((l) => /^[A-Z_]+=/.test(l))) return { name: ".env", icon: "file" };
     if (lines.length > 1 && /^\w+(,\w+)+$/.test(lines[0])) return { name: "CSV", icon: "file" };   // a first line with column names
     if (/^[\d*,/-]+( [\d*,/-]+){4}$/.test(lines[0] || "")) return { name: "Schedule", icon: "clock" };
-    if (/\/$|\//.test(lines[0] || "") && !/\s\*\s/.test(lines[0])) return { name: "Folders", icon: "folder" };
+    if (/^\d{4}-\d\d-\d\d \d\d:\d\d/.test(lines[0] || "")) return { name: "Log", icon: "file" };
+    if (/^[^\s:]*\/[^\s:]*(\s{2,}.*)?$/.test(lines[0] || "")) return { name: "Folders", icon: "folder" };   // one path, and maybe a note next to it
     return { name: "Text", icon: "file" };
   }
 
@@ -255,6 +256,75 @@
     return el("div", "tl pp", pick, say);
   }
 
+  // ------------------------------------------------------------ ```memory: how much memory a script needs while it runs
+  //   limit 512                           MB, the memory of the server
+  //   view A list of all events           a button. After it, its line: seconds,MB seconds,MB …
+  //   line 0,0 0.5,150 1.8,512
+  //   note Each event goes …              or "wrong", like in a timeline
+  // Next to the examples, the page shows the player's own runs. app.js says how to ask the game for them.
+  const CLOCK = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
+  function memory(src) {
+    const views = [];
+    let limit = 0;
+    src.trim().split("\n").forEach((line) => {
+      const [word, ...rest] = line.trim().split(" "), text = rest.join(" ");
+      if (word === "limit") limit = +text;
+      else if (word === "view") views.push({ name: text, points: [], note: "", bad: false });
+      else if (word === "line") views.at(-1).points = rest.map((p) => p.split(",").map(Number));
+      else if (word === "note" || word === "wrong") Object.assign(views.at(-1), { note: text, bad: word === "wrong" });
+    });
+    const TOP = limit * 1.16, plot = el("div", "mm-plot"), sum = el("strong", "pg-sum"), note = el("p", "tl-note");
+    plot.setAttribute("aria-hidden", "true");
+    function show(i, all) {
+      const v = all[i], [end, last] = v.points.at(-1), most = v.peak || Math.max(...v.points.map((p) => p[1]));
+      const wide = [1, 2, 3, 5, 10, 20, 30, 60, 120, 300, 600].find((s) => s >= Math.max(end, 4.5) * 1.04) || Math.ceil(end * 1.05);
+      const at = ([t, mb]) => (t / wide * 100).toFixed(2) + " " + ((1 - mb / TOP) * 100).toFixed(2);
+      const path = "M" + v.points.map(at).join("L");
+      const killed = v.killed || most >= limit;
+      plot.classList.toggle("bad", killed);
+      plot.innerHTML = '<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="mm-area" d="' + path + "L" + (end / wide * 100).toFixed(2) + ' 100L0 100z"/><path class="mm-line" d="' + path + '"/></svg>';
+      const full = el("span", "mm-limit", el("span", "mm-long", "The server has "), limit + " MB"), dot = el("i", "mm-end"), x = [];
+      full.style.bottom = limit / TOP * 100 + "%";
+      full.style.textAlign = end / wide > 0.5 ? "left" : "right";       // the end of the line needs the other side
+      dot.style.left = end / wide * 100 + "%";
+      dot.style.bottom = last / TOP * 100 + "%";
+      const step = wide <= 5 ? 1 : wide / 5;
+      for (let s = 0; s <= wide; s += step) { const m = el("span", "mm-x", s + " s"); m.style.left = s / wide * 100 + "%"; x.push(m); }
+      if (killed) dot.append(ICON("x"));
+      plot.append(full, dot, ...x);
+      sum.textContent = killed ? "Killed at " + limit + " MB" : Math.round(most) + " MB at most";
+      verdict(note, v);
+    }
+    const say = el("div", "pg-say", sum, note);
+    say.setAttribute("aria-live", "polite");
+    const box = el("div", "tl mm", choose(views, (i) => show(i, views)), el("span", "tl-name", "The memory of your script, second by second"), plot, say);
+
+    // One of the player's own runs, as a view
+    const own = (r) => ({ name: "Your run, " + CLOCK.format(r.at * 1000) + ": " + (r.killed ? "killed" : r.ok ? Math.round(r.peak) + " MB" : "error"), mine: r.at, points: r.points.length > 1 ? r.points : [[0, 0], [r.seconds, r.peak]], peak: r.peak, killed: r.killed, bad: !r.ok,
+      note: r.killed ? "The server stopped your script after " + r.seconds.toFixed(1) + " s. It wanted more memory than there is."
+        : r.ok ? "Your script was ready after " + r.seconds.toFixed(1) + " s, and " + (r.peak < limit / 8 ? "the memory stayed almost empty." : "it needed " + Math.round(r.peak / limit * 100) + "% of the memory.")
+          : "Your script stopped after " + r.seconds.toFixed(1) + " s with an error or an exit code that isn't 0. The memory wasn't the reason." });
+    box.follow = (load) => {
+      let newest = 0, open = false;         // open: the page has already asked once
+      const look = async () => {
+        if (open && !box.isConnected) { removeEventListener("focus", look); return; }
+        let runs;
+        try { runs = (await load()).runs.slice(-3); } catch (e) { return; }      // without them, the examples are still there
+        const last = runs.length ? runs.at(-1).at : 0, first = !open;
+        open = true;
+        if (last <= newest) return;
+        const all = [...views, ...runs.map(own)], pick = choose(all, (i) => show(i, all));
+        newest = last;
+        [...pick.children].forEach((b, i) => { if (all[i].mine) b.classList.add("mm-own"); });
+        box.firstChild.replaceWith(pick);
+        if (!first) pick.lastChild.click();         // a new run, while the page was open
+      };
+      addEventListener("focus", look);
+      look();
+    };
+    return box;
+  }
+
   // ------------------------------------------------------------ dress a rendered guide
   const CALLOUTS = [
     { cls: "see", icon: "eye", test: (p) => /^You should see/.test(p.textContent) && p.firstElementChild && p.firstElementChild.tagName === "EM" },
@@ -266,6 +336,7 @@
     root.querySelectorAll('pre.code[data-lang="timeline"]').forEach((pre) => pre.replaceWith(timeline(pre.textContent)));
     root.querySelectorAll('pre.code[data-lang="pages"]').forEach((pre) => pre.replaceWith(pages(pre.textContent)));
     root.querySelectorAll('pre.code[data-lang="pipe"]').forEach((pre) => pre.replaceWith(pipe(pre.textContent)));
+    root.querySelectorAll('pre.code[data-lang="memory"]').forEach((pre) => pre.replaceWith(memory(pre.textContent)));
     root.querySelectorAll("pre.code").forEach((pre) => {
       const code = pre.querySelector("code");
       const before = pre.previousElementSibling ? pre.previousElementSibling.textContent : "";

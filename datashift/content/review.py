@@ -254,6 +254,17 @@ REVIEW = {
          "options": ["It's required by Parquet", "So you can always tell which format a row came from when something looks wrong", "To make the file bigger", "For sorting"],
          "answer": 1, "explain": "Lineage at row level: when numbers look odd, you can see which source format they came from."},
     ],
+    "2.P": [
+        {"id": "a", "q": "Your script reads a log of 50 GB, and the server has 512 MB of memory. What do you need?",
+         "options": ["A generator: with `yield`, there's only one line in the memory at a time", "A list, but with shorter names for the keys", "`file.readlines()` and not `file.read()`", "A server with 64 GB"],
+         "answer": 0, "explain": "`readlines()` and lists keep every line. A generator gives back one value, makes a pause, and forgets it when the next one comes."},
+        {"id": "b", "q": "A job in Docker ends without any traceback, with exit code 137. What do you think of first?",
+         "options": ["A typing mistake in the SQL", "The memory: the system killed it from outside", "A wrong password", "The job was too fast"],
+         "answer": 1, "explain": "No traceback means that Python couldn't say anything anymore. 137 is the number for a program that was killed, and the usual reason is too little memory."},
+        {"id": "c", "q": "80% of last night's log is broken. What should your nightly job do?",
+         "options": ["Write a report with the other 20%", "Log an `ERROR`, write no report, and end with an exit code that isn't 0", "Print the word \"broken\" and end with exit code 0", "Wait until the log is repaired"],
+         "answer": 1, "explain": "A missing report is better than a wrong one. And other programs, like Airflow, only see the exit code: 0 means that all went well."},
+    ],
     "2.7": [
         {"id": "a", "q": "Two questions decide a good partition key. Which two?",
          "options": ["Is it unique? Is it text?", "Do queries filter on it? How many folders would it create?", "Is it the primary key? Is it indexed?", "Is it short? Is it sorted?"],

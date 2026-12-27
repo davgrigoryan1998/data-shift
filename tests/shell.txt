@@ -138,3 +138,19 @@ At line:1 char:1
 ## cmd
 'dokcer' is not recognized as an internal or external command,
 operable program or batch file.
+
+## killed
+(.venv) PS C:\projects\data-shift> python -m datashift.tools.run_512mb pipelines/app_crashes.py
+The night server has 512 MB of memory. It runs: python pipelines/app_crashes.py
+
+Killed
+
+✗ After 2 s, the script wanted more than 512 MB. The server has no more, so it stopped it from outside.
+
+## killed in a script
+2026-12-06 03:12:44 INFO Reading data/app_log/2026-12-05.jsonl.gz
+./nightly.sh: line 12:   871 Killed                  python3 pipelines/app_crashes.py
+
+## killed in Docker
+job-1  | 2026-12-06 03:12:44 INFO Reading data/app_log/2026-12-05.jsonl.gz
+job-1 exited with code 137

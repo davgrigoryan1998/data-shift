@@ -159,6 +159,14 @@ class WebTest(unittest.TestCase):
         for i, view in enumerate(views):
             self.assertEqual("wrong" if i != 1 else "note", re.findall(r"^\s*(wrong|note) ", view, re.M)[0])
 
+    def test_questions_have_no_code_blocks(self):
+        """The page writes a question, its answers and its tips in one line each, so ``` would stay as it is."""
+        for mid, m in MISSIONS.items():
+            for q in m.get("questions", []):
+                for text in (q["q"], q["explain"], q.get("nudge", ""), *q.get("options", [])):
+                    self.assertNotIn("```", text, mid)
+                    self.assertNotIn("\n", text, mid)
+
     def test_the_links_to_the_window_for_errors(self):
         """[paste it here](#error) in a guide: md.js makes a button of it, and app.js opens the window. It's the only link of this kind."""
         guides = "".join(f.read_text(encoding="utf-8") for f in (REPO / "datashift" / "content").glob("*.py"))

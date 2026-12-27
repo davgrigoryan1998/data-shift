@@ -322,6 +322,29 @@ ONCALL = [
      "answer": 1,
      "explain": "An `else` branch is a guess about the future. Match every known version explicitly, and raise an error (or quarantine the record) for anything else."},
     # ------------------------------------------------------------------ Level 3 ideas
+    {"id": "oc-killed", "after": "2.P", "difficulty": 2, "npc": "lena", "title": "The night job ends without a word",
+     "text": md("""
+        For weeks, this small script ran every night. Since the big football weekend, it ends in the middle. There's no traceback in the log, only this:
+
+        ```
+        2026-12-06 03:12:44 INFO Reading data/app_log/2026-12-05.jsonl.gz
+        Killed
+        ```
+
+        The important lines of the script:
+
+        ```python
+        events = sorted(read_events(LOG), key=lambda e: e["at"])
+        for event in events:
+            count(event)
+        ```
+
+        `read_events` is a generator. What do you change?
+     """),
+     "options": ["Remove `sorted`: it keeps all events, and you only count them", "Write `try` and `except` around the loop, so that you see the error",
+                 "Pack the log a second time, so it gets smaller", "Start the script again until it works"],
+     "answer": 0,
+     "explain": "`sorted()` collects everything first, so the generator doesn't help anymore. A bigger day was enough to fill the memory. And `except` never sees it, because the script is killed from outside."},
     {"id": "oc-watermark-clock", "after": "3.3", "difficulty": 2, "npc": "lena", "title": "A few bets never arrive",
      "text": md("""
         Once or twice a day, a bet exists in the app but never reaches the warehouse. The pipeline does this:
