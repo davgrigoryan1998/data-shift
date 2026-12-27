@@ -444,6 +444,25 @@ ONCALL = [
                  "ORDER BY should be DESC", "Christmas isn't in UTC"],
      "answer": 1,
      "explain": "RANGE uses the values of the ORDER BY column, so it really means \"the last 7 days\" even when days are missing."},
+    {"id": "oc-union", "after": "4.D", "difficulty": 2, "npc": "daniel", "title": "The payments got smaller",
+     "text": md("""
+        Since last night, all payments of a day come from this query. Before, two separate queries gave €48,310 for the card and €9,105 for the bank. Now the sum is €57,195, and not €57,415:
+
+        ```sql
+        SELECT sum(amount)
+        FROM (
+            SELECT player_id, amount, day FROM card_payments
+            UNION
+            SELECT player_id, amount, day FROM bank_payments
+        );
+        ```
+
+        No error, no empty column. Where are the €220?
+     """),
+     "options": ["`sum` leaves out the payments where the player isn't known", "The columns of the two tables are in a different order",
+                 "Some players paid the same amount twice on one day, and `UNION` keeps only one of these rows", "The payments of the last hour haven't been loaded yet"],
+     "answer": 2,
+     "explain": "`UNION` throws away repeated rows, also when they come from the same table. Two payments of €20 on one day are two payments. `UNION ALL` keeps them."},
     {"id": "oc-stale-mart", "after": "4.B", "difficulty": 2, "npc": "priya", "title": "The dashboard stopped on Tuesday",
      "text": md("""
         It's Friday. The revenue dashboard's last day is Tuesday, but the warehouse has bets up to this morning. The dashboard reads `marts.daily_ggr`.

@@ -434,8 +434,35 @@ class Film:
                       f"`UNION` puts the rows under each other ({counts}) and throws away the ones that are there already: {gone} of them. `UNION ALL` would keep them.",
                       self.view([{"name": n} for n in cols], rows))
         else:
-            self.step(kind, at, f"`{kind}` keeps the rows of the first part that are {'not ' if kind == 'EXCEPT' else 'also '}in the second one: {_n(len(final))}.", self.result(cols, final))
+            self.sorted_out(kind, everything, at, cols, got, final)
         self.ending(a, b, node, cols, final, [])
+
+    def sorted_out(self, kind: str, everything: bool, at: tuple[int, int], cols: list[str], got: list[list[tuple]], final: list[tuple]) -> None:
+        """EXCEPT and INTERSECT: the rows of the first part, and which of them go. With ALL, one row takes only one twin with it."""
+        first, *others = ([tuple(map(_key, r)) for r in part] for part in got)
+        left = [Counter(part) for part in others]
+        rows, seen, twice, empty = [], set(), 0, False
+        for r, key in zip(got[0], first):
+            found = [c[key] > 0 for c in left]
+            stays = not any(found) if kind == "EXCEPT" else all(found)
+            if any(found):
+                empty = empty or None in r
+                if everything:
+                    left = [c - Counter([key]) for c in left]
+            again = stays and not everything and key in seen
+            twice += again
+            seen.add(key)
+            rows.append({"c": list(r), "s": "off" if again or not stays else ""})
+        if Counter(tuple(map(_key, r["c"])) for r in rows if not r["s"]) != Counter(tuple(map(_key, r)) for r in final):
+            raise NoSteps("except")
+        same = "Two rows are the same only if every column is the same" + (", and here, `NULL` and `NULL` are the same, too." if empty else ".")
+        where = "the second one" if len(got) == 2 else "one of the others" if kind == "EXCEPT" else "all the others"
+        say = (f"`{kind}` looks for every row of the first part in {where}. " + (f"The ones that are there, too, go. {_n(len(final))} {'stays' if len(final) == 1 else 'stay'}. " if kind == "EXCEPT" else f"Only the ones that are there, too, stay: {_n(len(final))}. ") + same)
+        if everything:
+            say += " With `ALL`, one row can only take one twin with it." if kind == "EXCEPT" else " With `ALL`, one row can only keep one twin."
+        if twice:
+            say += f" It also throws away repeated rows: {twice} of them. `{kind} ALL` would keep them."
+        self.step(kind + " ALL" * everything, at, say, self.view([{"name": n} for n in cols], rows))
 
     def recursion(self, a: int, b: int, name: str, node: dict, made: dict[str, str], aliases: list[str]) -> str:
         """WITH RECURSIVE: the first query runs once. The second one runs again and again, each time only with the rows of the round before."""
@@ -972,7 +999,7 @@ def skip_to(skip: int | None) -> int:
 def watch(sql: str, company: str) -> dict:
     """The film for the page, or {"error": what's wrong with the query}."""
     try:
-        return {**film(sql, company), "note": NOTE if company == "sample" else ""}
+        return {**film(sql, company), "note": NOTE if company in ("sample", "reports") else ""}
     except NoAnswer as exc:
         return exc.to_dict()
 

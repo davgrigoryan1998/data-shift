@@ -35,3 +35,18 @@ SAMPLE = {
         ) AS t(transaction_id, player_id, amount, type, days);
     """,
 }
+
+# The same for task 4.D: the report of the old system and the new one. Player 1 has the same numbers in both, player 2 other ones, 3 is only
+# in the old report, 5 only in the new one, and 4 has a country in one of them and none in the other.
+REPORTS = {
+    "id": "reports",
+    "tables": {
+        "old_report": ["player_id INTEGER", "country TEXT", "bets INTEGER", "staked NUMERIC(10,2)"],
+        "new_report": ["player_id INTEGER", "country TEXT", "bets INTEGER", "staked NUMERIC(10,2)"],
+    },
+    "notes": {},
+    "data": """
+        INSERT INTO old_report VALUES (1, 'Malta', 3, 45.00), (2, 'Finland', 5, 60.00), (3, 'Spain', 2, 20.00), (4, 'unknown', 1, 10.00);
+        INSERT INTO new_report VALUES (1, 'Malta', 3, 45.00), (2, 'Finland', 4, 50.00), (4, NULL, 1, 10.00), (5, 'Sweden', 1, 5.00);
+    """,
+}

@@ -87,10 +87,10 @@ class EveryQueryTest(FilmCase):
 
     def test_the_examples_in_the_guides(self):
         found = [(mid, code) for mid, m in MISSIONS.items() for lang, code in watch.examples(m.get("body", "")) if lang == "sql"]
-        self.assertEqual(Counter(mid for mid, _ in found), {"1.S1": 3, "1.S2": 2, "1.S3": 4, "1.7": 1, "1.8": 1})
+        self.assertEqual(Counter(mid for mid, _ in found), {"1.S1": 3, "1.S2": 2, "1.S3": 4, "1.7": 1, "1.8": 1, "4.D": 4})
         for mid, code in found:
             with self.subTest(mid, code=code.splitlines()[0]):
-                self.ends_well(code, "sample")
+                self.ends_well(code, MISSIONS[mid].get("sample", "sample"))
 
     def test_the_right_files_of_the_tasks(self):
         """Somebody who has solved the task can watch that, too."""
@@ -249,8 +249,8 @@ class WhatItSaysTest(FilmCase):
         union = one(both.format("UNION"), "UNION")
         self.assertIn("(8 + 1) and throws away the ones that are there already: 5 of them", union["say"])
         self.assertEqual((union["view"]["total"], union["view"]["left"]), (9, 4))
-        self.assertIn("that are not in the second one: 3 rows", one(both.format("EXCEPT"), "EXCEPT")["say"])
-        self.assertIn("that are also in the second one: 1 row.", one(both.format("INTERSECT"), "INTERSECT")["say"])
+        self.assertIn("The ones that are there, too, go. 3 rows stay.", one(both.format("EXCEPT"), "EXCEPT")["say"])
+        self.assertIn("Only the ones that are there, too, stay: 1 row.", one(both.format("INTERSECT"), "INTERSECT")["say"])
         sql = both.format("UNION ALL")
         self.assertEqual(cut(sql, one(sql, "UNION ALL")), "UNION ALL")
 

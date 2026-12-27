@@ -174,7 +174,7 @@
   }
   function verdict(note, v) {
     note.classList.toggle("bad", v.bad);
-    note.replaceChildren(ICON(v.bad ? "x" : "check"), el("span", null, v.note));
+    note.replaceChildren(ICON(v.bad ? "x" : "check"), el("span", null, ...v.note.split("`").map((part, i) => i % 2 ? el("code", null, part) : part)));
   }
 
   // ------------------------------------------------------------ ```pages: which pages of a table a query reads, with an index and without one
@@ -325,6 +325,83 @@
     return box;
   }
 
+  // ------------------------------------------------------------ ```players: two reports, compared player by player. One square for each
+  //   assistant                           only the report from step 2, or "own": the player's file, too. app.js says how to ask for them
+  // A square keeps its place when a new version of the player's file comes, so you can see it turn green.
+  const KINDS = { ".": ["same", "the same", "the same in both reports"], c: ["changed", "other numbers", "other numbers in the new report"], m: ["missing", "missing", "missing in the new report"], x: ["extra", "only in the new one", "only in the new report"] };
+  const NUMBER = new Intl.NumberFormat("en-GB");
+  function players(src) {
+    const mine = src.trim() === "own", map = el("div", "sq-map"), who = el("p", "sq-who muted small"), keys = el("div", "sq-keys"), sum = el("strong", "pg-sum"), note = el("p", "tl-note");
+    const TIP = "Point at a square, or tap it, to see which player it is.";
+    map.setAttribute("aria-hidden", "true");
+    const wide = matchMedia("(max-width: 640px)").matches ? 37 : 62;
+    let ids = [], now = new Map(), views = [];
+    function draw(all) {                    // every player who is in one of the versions
+      ids = [...new Set(all.flatMap((v) => v.players || []))].sort((a, b) => a - b);
+      const high = Math.ceil(ids.length / wide);
+      map.innerHTML = '<svg viewBox="0 0 ' + wide + " " + high + '">' + ids.map((id, i) => '<rect x="' + (i % wide + 0.1) + '" y="' + (Math.floor(i / wide) + 0.1) + '" width="0.8" height="0.8" rx="0.16" style="transition-delay:' + (i % wide) * 7 + 'ms"/>').join("") + "</svg>";
+    }
+    function show(v) {
+      now = new Map((v.players || []).map((id, i) => [id, v.marks[i]]));
+      const n = { ".": 0, c: 0, m: 0, x: 0 };
+      [...map.querySelectorAll("rect")].forEach((r, i) => {
+        const mark = now.get(ids[i]);
+        if (mark) n[mark] += 1;
+        r.setAttribute("class", v.error ? "sq-none" : "sq-" + (mark ? KINDS[mark][0] : "none"));
+      });
+      who.textContent = TIP;
+      map.classList.toggle("off", !!v.error);
+      keys.hidden = who.hidden = !!v.error;
+      if (v.error) {
+        sum.textContent = "Your file doesn't make a report yet";
+        verdict(note, { bad: true, note: v.error });
+        return;
+      }
+      keys.replaceChildren(...Object.entries(KINDS).map(([mark, [cls, name]]) => el("span", "sq-key", el("i", "sq-" + cls), name + ": " + NUMBER.format(n[mark]))));
+      const wrong = n.c + n.m + n.x;
+      sum.textContent = wrong ? NUMBER.format(wrong) + (wrong === 1 ? " player is different" : " players are different") : "No player is different";
+      verdict(note, { bad: wrong > 3, note: wrong > 3 ? "The two reports don't agree yet." : wrong ? "Look at " + (wrong === 1 ? "this one" : "each of them") + " very closely. Which report is right?" : "But does every number follow the rules from step 1?" });
+    }
+    map.addEventListener("pointerover", point);
+    map.addEventListener("click", point);
+    function point(e) {
+      const i = [...map.querySelectorAll("rect")].indexOf(e.target), mark = now.get(ids[i]);
+      if (i >= 0) who.textContent = "Player " + ids[i] + ": " + (mark ? KINDS[mark][2] : "in none of the reports");
+    }
+    const say = el("div", "pg-say", sum, note);
+    say.setAttribute("aria-live", "polite");
+    const wait = el("p", "muted small", "The game compares the reports …"), box = el("div", "tl sq", wait);
+
+    box.follow = (load) => {
+      let own = [], newest = 0;
+      const look = async () => {
+        if (newest && !box.isConnected) { removeEventListener("focus", look); return; }
+        let got;
+        try { got = await load(); } catch (e) { if (!views.length) wait.textContent = e.message; return; }
+        if (!mine) got.own = null;
+        const at = got.own ? got.own.at : 1, first = !views.length;
+        if (at === newest) return;
+        newest = at;
+        const same = (v) => (v.marks || v.error) === (got.own.marks || got.own.error);
+        if (got.own && !(first && same(got.assistant)) && !(own.length && same(own.at(-1)))) own = [...own.filter((v) => !v.error), got.own].slice(-3);
+        const left = (v) => v.error ? "error" : NUMBER.format([...v.marks].filter((m) => m !== ".").length) + " different";
+        views = [{ ...got.assistant, name: "The assistant's version" }, ...own.map((v) => ({ ...v, name: "Your file, " + CLOCK.format(v.at * 1000) + ": " + left(v) }))];
+        draw(views);
+        const pick = choose(views, (i) => show(views[i]));
+        [...pick.children].forEach((b, i) => { if (i) b.classList.add("mm-own"); });
+        const one = "very square is one player";
+        box.replaceChildren(...(own.length ? [pick, el("span", "tl-name", "E" + one)] : [el("span", "tl-name", "The assistant's version: e" + one)]), map, who, keys, say);
+        if (own.length) {               // first the version before, so you see what has changed
+          pick.lastChild.previousSibling.click();
+          setTimeout(() => pick.lastChild.click(), 250);
+        }
+      };
+      addEventListener("focus", look);
+      look();
+    };
+    return box;
+  }
+
   // ------------------------------------------------------------ dress a rendered guide
   const CALLOUTS = [
     { cls: "see", icon: "eye", test: (p) => /^You should see/.test(p.textContent) && p.firstElementChild && p.firstElementChild.tagName === "EM" },
@@ -337,6 +414,7 @@
     root.querySelectorAll('pre.code[data-lang="pages"]').forEach((pre) => pre.replaceWith(pages(pre.textContent)));
     root.querySelectorAll('pre.code[data-lang="pipe"]').forEach((pre) => pre.replaceWith(pipe(pre.textContent)));
     root.querySelectorAll('pre.code[data-lang="memory"]').forEach((pre) => pre.replaceWith(memory(pre.textContent)));
+    root.querySelectorAll('pre.code[data-lang="players"]').forEach((pre) => pre.replaceWith(players(pre.textContent)));
     root.querySelectorAll("pre.code").forEach((pre) => {
       const code = pre.querySelector("code");
       const before = pre.previousElementSibling ? pre.previousElementSibling.textContent : "";

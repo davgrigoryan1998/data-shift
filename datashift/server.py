@@ -195,6 +195,11 @@ def memory_runs(mid: str):
     return _call(game.memory_runs, mid)
 
 
+@app.get("/api/missions/{mid}/players")
+def report_players(mid: str):
+    return _call(game.report_players, mid)
+
+
 @app.get("/api/missions/{mid}/watch-file")
 def watch_file(mid: str):
     return _call(game.watch_file, mid)

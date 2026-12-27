@@ -13,7 +13,7 @@ from .content import COMPANY, LEVELS, MISSIONS, NPCS
 from .content.oncall import ONCALL
 from .content.portfolio import PORTFOLIO
 from .paths import BACKUP_DIR, ROOT, SAVE_DIR, SAVE_FILE
-from . import memory, watchsql
+from . import memory, reports, watchsql
 from .watch import examples, film
 
 LOCK = threading.RLock()
@@ -22,7 +22,7 @@ LOCK = threading.RLock()
 RANKS = [
     (0, "Data Intern"), (150, "Junior Data Engineer"), (750, "Data Engineer"), (1450, "Data Engineer II"),
     (2600, "Senior Data Engineer"), (4000, "Staff Data Engineer"), (6000, "Principal Data Engineer"),
-    (7600, "Data Architect"), (9650, "Head of Data"),
+    (7600, "Data Architect"), (9750, "Head of Data"),
 ]
 SKILLS = ["Foundations", "Tools", "SQL", "Python", "Storage", "Ingestion", "Modeling", "Reliability"]
 START_COFFEE = 3
@@ -447,7 +447,7 @@ def watch(mid: str, n: int) -> dict:
     if not 0 <= n < len(found):
         raise GameError("There's no example with this number.")
     lang, code = found[n]
-    return watchsql.watch(code, "sample") if lang == "sql" else {"steps": film(code)}
+    return watchsql.watch(code, m.get("sample", "sample")) if lang == "sql" else {"steps": film(code)}
 
 
 def memory_runs(mid: str) -> dict:
@@ -458,6 +458,16 @@ def memory_runs(mid: str) -> dict:
     with LOCK:
         _require_open(load(), m)
     return {"limit": memory.SERVER, "runs": memory.runs()}
+
+
+def report_players(mid: str) -> dict:
+    """Which players are different in the old report and in the new one, for the picture in the guide of 4.D."""
+    m = _mission(mid)
+    if "```players" not in m.get("body", ""):
+        raise GameError("This task has no picture with players.")
+    with LOCK:
+        _require_open(load(), m)
+    return reports.picture()
 
 
 def watch_file(mid: str) -> dict:

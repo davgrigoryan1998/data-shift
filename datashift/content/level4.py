@@ -1,5 +1,6 @@
 from ..checks import level4 as checks
 from ._md import md
+from .level4_diff import DIFF_TASK
 
 MART_STEP = md("""
     Write `pipelines/build_marts.py`. It needs only the warehouse, not Postgres, so it's a short script:
@@ -481,6 +482,7 @@ LEVEL = {
             """)},
             "debrief": [("daniel", "Now Marketing can see which months brought players who stayed. That changes their budget. Thank you!")],
         },
+        DIFF_TASK,
         # ------------------------------------------------------------------ 4.5
         {
             "id": "4.5",

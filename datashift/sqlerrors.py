@@ -21,12 +21,13 @@ ORDER = ["WITH", "SELECT", "FROM", "WHERE", "GROUP", "HAVING", "ORDER", "LIMIT",
 SET = ("UNION", "EXCEPT", "INTERSECT")
 # Words that a typing mistake can hit. In two of them, the space is missing.
 KNOWN = ["SELECT", "DISTINCT", "FROM", "WHERE", "GROUP", "HAVING", "ORDER", "LIMIT", "OFFSET", "JOIN", "LEFT", "RIGHT", "INNER", "FULL", "CROSS", "ON", "USING", "AND", "BETWEEN",
-         "LIKE", "CASE", "WHEN", "THEN", "ELSE", "UNION", "WITH", "OVER", "PARTITION", "FILTER", "AS", "BY", "NOT", "NULL", "IS", "IN", "DESC", "ASC"]
+         "LIKE", "CASE", "WHEN", "THEN", "ELSE", "UNION", "EXCEPT", "INTERSECT", "WITH", "OVER", "PARTITION", "FILTER", "AS", "BY", "NOT", "NULL", "IS", "IN", "DESC", "ASC"]
 GLUED = {"GROUPBY": "GROUP BY", "ORDERBY": "ORDER BY", "PARTITIONBY": "PARTITION BY", "LEFTJOIN": "LEFT JOIN", "INNERJOIN": "INNER JOIN", "ISNULL": "IS NULL", "NOTNULL": "NOT NULL",
          "ISNOT": "IS NOT", "NOTIN": "NOT IN", "UNIONALL": "UNION ALL"}
 KEYWORDS = {*KNOWN, *ORDER, *SET, "END", "ALL", "OUTER", "NATURAL", "OR", "EXISTS", "ANY", "RECURSIVE", "NULLS", "FIRST", "LAST", "ILIKE", "QUALIFY", "TRUE", "FALSE", "LATERAL",
             "TABLESAMPLE", "WINDOW", "FETCH", "FOR", "RETURNING"}
 OPERATORS = {"=", "<", ">", "<=", ">=", "<>", "!=", "==", "+", "-", "*", "/", "%", "||", "::", "LIKE", "ILIKE"}
+COMPARING = {"=", "<", ">", "<=", ">=", "<>", "!="}
 HANGING = {"AND", "OR", "NOT", "WHERE", "ON", "HAVING", "BY", "SELECT", "FROM", "JOIN", "IN", "LIKE", "BETWEEN", "WHEN", "THEN", "ELSE", ",", *OPERATORS - {"*"}}
 NAMES = {"ORDER", "GROUP", "USER", "TABLE", "DESC", "ASC", "DEFAULT", "CHECK", "LIMIT", "OFFSET", "END", "COLUMN", "PRIMARY", "TO"}      # nobody can use these as a name without quotes
 SUMS = {"count", "sum", "avg", "min", "max", "string_agg", "array_agg", "stddev", "variance", "median", "bool_or", "bool_and", "any_value", "mode"}
@@ -311,9 +312,9 @@ class Case:
         if t.text == ")" and p and p.up in HANGING:
             return Advice(f"After `{p.text}`, there must be one more part, but here comes `)`.", f"Write what's missing, or delete `{p.text}`.", (p.a, t.b))
         clause = self.clause(t.a)
-        if t.up == "FROM" and clause == "FROM" and (scope := self.scope(t.a)) and [ts[k].up for k in scope].count("CASE") > [ts[k].up for k in scope].count("END") and good(put(t.a, "END "), almost=True):
+        if t.up in ("FROM", "AS") and clause == ("FROM" if t.up == "FROM" else "SELECT") and (scope := self.scope(t.a)) and [ts[k].up for k in scope].count("CASE") > [ts[k].up for k in scope].count("END") and good(put(t.a, "END "), almost=True):
             case = max(k for k in scope if ts[k].up == "CASE" and k < i)
-            return Advice("This `CASE` has no `END`.", f"Write `END` before `{t.text}`, and after it a name for the new column: `END AS size`.", (ts[case].a, ts[case].b))
+            return Advice("This `CASE` has no `END`.", f"Write `END` before `{t.text}`" + (", and after it a name for the new column: `END AS size`." if t.up == "FROM" else "."), (ts[case].a, ts[case].b))
         opened, alone = self.brackets()
         if alone is not None and good(put(ts[alone].a, " ", ts[alone].b), almost=True):
             return Advice("Nothing opens this bracket: there's one `)` more than `(`.", "Delete it, or write the `(` where it should start.", (ts[alone].a, ts[alone].b))
@@ -330,17 +331,27 @@ class Case:
         if clause in ("SELECT", "GROUP", "ORDER", "WITH") or self.deep(i):
             if start.a and good(put(start.a, ", "), almost=clause in ("SELECT", "WITH") and t.text in (".", "(")):
                 return Advice(f"Before `{self.sql[start.a:ts[self.on(self.index(start.a))].b]}`, a comma is missing.", "Between two things in a list, there's always a comma.", (start.a, ts[self.on(self.index(start.a))].b))
+        if p and (p.up in SET or p.up == "ALL" and i > 1 and ts[i - 2].up in SET):
+            repairs = (("SELECT ", t.a), (f"SELECT * FROM {t.text}", t.b))
+            for text, until in repairs if any(x.up == "FROM" for x in ts[i:]) else repairs[::-1]:
+                if t.up != "SELECT" and good(put(t.a, text, until), almost=True):
+                    return Advice(f"After `{p.text}` comes a whole query, and it has its own `SELECT`.", f"Write `{text}{t.text if until == t.a else ''}` there.", (p.a, t.b))
+        if t.up in SET and (first := self.sorted_before(i)) and good(self.sql[:ts[first].a] + self.sql[t.a:], almost=True):
+            word = "ORDER BY" if ts[first].up == "ORDER" else "LIMIT"
+            return Advice(f"`{word}` can't stand before `{t.text}`. It belongs to the result of both queries.", "Write it once, at the very end. If only the first query needs it, put this query in brackets.", (ts[first].a, t.b))
         for word in ("ON", "JOIN", "WHERE") if clause == "FROM" else ():
             at = ts[self.back(i - 1)] if word == "WHERE" and t.up in OPERATORS | {"IN", "IS", "BETWEEN"} else start
             if at.a and good(put(at.a, word + " "), almost=True):
                 return Advice(f"Before `{self.sql[at.a:ts[self.on(self.index(at.a))].b]}`, the word `{word}` is missing.", {
                     "ON": "After `ON`, you say which rows belong together.", "JOIN": "Every new table needs a `JOIN` before it, and an `ON` after it.",
                     "WHERE": "The conditions for the rows start with `WHERE`."}[word], (at.a, ts[self.on(self.index(at.a))].b))
-        if clause in ("WHERE", "ON", "HAVING") and p and _is_name(p) and t.text[0] not in "(.," and t.up not in KEYWORDS and good(put(t.a, "= "), almost=True):
+        whole = p is not None and ts[max(self.back(i - 1) - 1, 0)].text in COMPARING        # `a > b` is a condition already
+        if clause in ("WHERE", "ON", "HAVING") and p and not whole and _is_name(p) and t.text[0] not in "(.," and t.up not in KEYWORDS and good(put(t.a, "= "), almost=True):
             left = ts[self.back(i - 1)].a
             return Advice(f"Between `{self.sql[left:p.b]}` and `{t.text}`, the sign is missing.", f"Is it `=`, `>` or `<`? For example `{self.sql[left:p.b]} = {t.text}`.", (left, t.b))
         if clause in ("WHERE", "ON", "HAVING") and good(put(t.a, "AND ")):
-            return Advice(f"Between two conditions, there must be `AND` or `OR`. Here, `{t.text}` comes directly after the first one.", f"Write `AND` before `{t.text}` if both must be true.")
+            name = self.sql[t.a:ts[self.on(i)].b]
+            return Advice(f"Between two conditions, there must be `AND` or `OR`. Here, `{name}` comes directly after the first one.", f"Write `AND` before `{name}` if both must be true, or `OR` if one is enough.")
         if t.up in NAMES and good(put(t.a, f'"{t.text}"', t.b)):
             return Advice(f"`{t.text}` is a word of SQL itself, so it can't be a name like this.", f"Take another name, or put it in double quotes: `\"{t.text}\"`.")
         return self.somewhere(t)
@@ -377,6 +388,10 @@ class Case:
             return Advice("After `OVER`, there must be brackets.", "Everything about the window stands in them: `OVER (PARTITION BY … ORDER BY …)`.", ((c if c.up == "OVER" else b).a, t.b))
         if a.up == "OVER" and b.up == "PARTITION" and c.up == "BY":                 # PostgreSQL only gets lost after the BY
             return Advice("After `OVER`, there must be brackets.", "Everything about the window stands in them: `OVER (PARTITION BY … ORDER BY …)`.", (a.a, t.b))
+        if c.up == "DISTINCT" and (b.up == "IS" or b.up == "NOT" and a.up == "IS") and t.up != "FROM":
+            return Advice("After `IS DISTINCT`, the word `FROM` is missing.", f"Write `IS {'NOT ' if b.up == 'NOT' else ''}DISTINCT FROM {self.sql[t.a:ts[self.on(i)].b]}`.", (b.a, t.b))
+        if t.up in ("SELECT", "WITH") and _is_name(c) and ts[0].up == "CREATE" and any(x.up in ("VIEW", "TABLE") for x in ts[1:i]) and self.lost(self.sql[:t.a] + "AS " + self.sql[t.a:]) is None:
+            return Advice(f"Between the name `{c.text}` and `{t.text}`, the word `AS` is missing.", f"Write `{c.text} AS`, and then the query.", (c.a, t.b))
         if t.up in ("DESC", "ASC") and c.up == "BY" and b.up == "ORDER":
             return Advice("After `ORDER BY`, the column is missing.", f"Write it before `{t.text}`: `ORDER BY … {t.text}`.", (b.a, t.b))
         if t.text == "(" and i + 1 < len(ts) and ts[i + 1].up in ("PARTITION", "ORDER") and c.text == ")":
@@ -412,6 +427,17 @@ class Case:
     def fine_quotes(self, t: Token) -> Advice:
         plain = t.text.strip(FINE)
         return Advice(f"SQL doesn't know the quotes in {t.text}. Word, phones and web pages write them like that.", f"Type them again: `'{plain}'`.", (t.a, t.b))
+
+    def sorted_before(self, i: int) -> int | None:
+        """The ORDER BY or LIMIT of the query that ends directly before this UNION."""
+        deep, found = 0, None
+        for k in range(i - 1, -1, -1):
+            deep += {")": 1, "(": -1}.get(self.toks[k].text, 0)
+            if deep < 0 or not deep and self.toks[k].up == "SELECT":
+                break
+            if not deep and self.toks[k].up in ("ORDER", "LIMIT"):
+                found = k
+        return found
 
     def somewhere(self, t: Token) -> Advice:
         return Advice(f"The database understands everything before `{t.text}`, and then it gets lost. So the mistake is here, or directly before it.")
@@ -643,6 +669,19 @@ class Case:
         return bool(opened) and opened[-1] > 0 and _is_name(self.toks[opened[-1] - 1])
 
     # ------------------------------------------------------------ piles
+    def behind_group(self, at: int) -> Advice | None:
+        """GROUP BY country AND stake > 5: somebody has added a condition at the end of the query."""
+        behind: list[int] | None = None
+        for k in self.scope(at):
+            if self.toks[k].up == "GROUP":
+                behind = []
+            elif behind is not None and self.toks[k].up in ("HAVING", "ORDER", "LIMIT", "CASE", "BETWEEN"):
+                return None
+            elif behind is not None and self.toks[k].up in ("AND", "OR"):
+                return Advice(f"The condition after `{self.toks[k].text}` stands behind `GROUP BY`, so the database makes piles with it.",
+                              "A condition for single rows belongs in `WHERE`, before `GROUP BY`.", (self.toks[k].a, self.toks[k].b))
+        return None
+
     def not_grouped(self, c: str) -> Advice:
         at = self.at[0] if self.at else 0
         clause, group = self.clause(at), " ".join(self.part(at, "GROUP").split())
@@ -650,8 +689,10 @@ class Case:
         if clause == "HAVING":
             return Advice(f"`HAVING` looks at whole piles, and `{c}` belongs to a single row." if group else "`HAVING` is for piles, and there's no `GROUP BY` here.",
                           "A condition for single rows belongs in `WHERE`, before `GROUP BY`." if group else "A condition for single rows belongs in `WHERE`: write that word instead of `HAVING`.")
+        scope = self.scope(at)
+        if (late := self.behind_group(at)) is not None:
+            return late
         if not group:
-            scope = self.scope(at)
             having = next((self.toks[i] for i in scope if self.toks[i].up == "HAVING"), None)
             if having and not any(self.toks[i].text.lower() in SUMS for i in scope):
                 return Advice("`HAVING` is for piles, and there's no `GROUP BY` here.", "A condition for single rows belongs in `WHERE`: write that word instead of `HAVING`.", (having.a, having.b))
@@ -799,6 +840,8 @@ class Case:
                       "A number has no letters in it, and it stands without quotes. Or is it the wrong column?" if "number" in says else "", at)
 
     def not_a_question(self, kind: str = "") -> Advice:
+        if (late := self.behind_group(self.at[0] if self.at else 0)) is not None:
+            return late
         c = self.here
         like = "> 0" if "number" in _kind(kind) else "= 'anna'"
         return Advice(f"After `{self.clause(self.at[0]) if self.at else 'WHERE'}`, there must be a question with the answer yes or no. `{c}` alone isn't one." if c else "Here, there must be a question with the answer yes or no.",
