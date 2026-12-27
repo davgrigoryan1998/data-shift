@@ -911,6 +911,26 @@ class Case:
         return Advice(f"There's no time zone with the name `{z}`.", (f"Do you mean `'{name}'`?" if name else "Its name is made of the part of the world and a big city there, like `'Europe/Helsinki'`.")
                       + ("" if at or not self.toks else " It isn't written in this query, so it comes from a column."), at)
 
+    def deadlock(self) -> Advice:
+        return Advice("Two transactions waited for each other: each one had a row that the other one needed. Postgres has stopped this one, so that the other one can go on.",
+                      "Write `ROLLBACK;`, and try the whole transaction again. If it happens often: change the rows in the same order everywhere, for example the smallest number first.")
+
+    def broken_off(self) -> Advice:
+        return Advice("There was an error earlier in this transaction. Until its end, Postgres refuses everything, also a simple `SELECT`.",
+                      "Write `ROLLBACK;`, and start again from `BEGIN;`. The real reason is the first error, further up.")
+
+    def lock_wait(self) -> Advice:
+        return Advice("Somebody else has this table or this row, and your statement didn't get it in time.",
+                      "Look in `pg_stat_activity` for a connection that's `idle in transaction`. As soon as it's finished, run your statement again. It has changed nothing.")
+
+    def cancelled(self, why: str) -> Advice:
+        if why == "user request":
+            return Advice("You stopped this statement, with **Ctrl+C** or with the stop button. It has changed nothing.", "Did it take so long because it waited for another window? Then finish the transaction there first.")
+        return Advice("This statement took longer than allowed, so Postgres stopped it.", "Does it wait for another window with an open transaction? Or does it read much more than it needs? `EXPLAIN` shows you.")
+
+    def not_in_order(self) -> Advice:
+        return Advice("Another transaction changed the same rows in the meantime. With this strict isolation level, Postgres then stops yours.", "That's normal here. Write `ROLLBACK;`, and run the whole transaction again.")
+
     def not_json(self) -> Advice:
         return Advice("This text isn't JSON.", "In JSON, all names and texts have double quotes, and there's no comma after the last one: `{\"name\": \"app_open\"}`. Is it the right column?")
 
@@ -1158,7 +1178,7 @@ class Case:
 
 
 # These rules read the message and its DETAIL, and that's enough. The query only makes the answer a little better.
-ALONE = {"time_zone", "no_cast", "there_twice", "one_row_twice", "twice_already", "points_nowhere", "still_needed", "empty", "breaks_rule", "old_rows", "own_number", "first_of_each", "needed_by", "no_unique",
+ALONE = {"time_zone", "deadlock", "broken_off", "lock_wait", "cancelled", "not_in_order", "no_cast", "there_twice", "one_row_twice", "twice_already", "points_nowhere", "still_needed", "empty", "breaks_rule", "old_rows", "own_number", "first_of_each", "needed_by", "no_unique",
          "two_keys", "other_type", "not_here", "not_alone"}
 # The words of PostgreSQL and of DuckDB -> what to do with them. The names in the groups are the arguments.
 RULES = [(re.compile(rule, re.I), call) for rule, call in (
@@ -1233,6 +1253,11 @@ RULES = [(re.compile(rule, re.I), call) for rule, call in (
     (r"Function with name \"?(?P<f>\w+)\"? does not exist", "function"),
     (r"No function matches the given name and argument types '(?P<f>\w+)\((?P<given>.*?)\)'", "function"),
     (r"for the function call \"(?P<f>\w+)\((?P<given>.*?)\)\"", "function"),
+    (r"deadlock detected", "deadlock"),
+    (r"current transaction is aborted, commands ignored", "broken_off"),
+    (r"canceling statement due to lock timeout|could not obtain lock on", "lock_wait"),
+    (r"canceling statement due to (?P<why>user request|statement timeout)", "cancelled"),
+    (r"could not serialize access", "not_in_order"),
     (r"division by zero", "zero"),
     (r"(?:Unknown TimeZone '|time zone \")(?P<z>[^'\"]+)(?:'|\" not recognized)", "time_zone"),
     (r"count\(\*\) must be used to call a parameterless aggregate", "nothing_to_count"),

@@ -713,6 +713,9 @@ def _away(text: str, path: str = "") -> Advice | None:
                       "Look for a typing mistake." if not own else "That's the name in your `.env`, but Postgres reads this file only when it starts for the first time. So it still has the name from before.")
     if re.search("database system is (?:starting up|not yet accepting)|" + SERVER + "server closed the connection unexpectedly", text):
         return Advice("The database is just starting.", "Wait a few seconds, and try again.")
+    if "terminating connection due to administrator command" in text and "Attempting reset: Succeeded" in text:
+        return Advice("Somebody has ended this connection, for example with `pg_terminate_backend`. An open transaction is gone, and nothing of it was saved.",
+                      "`psql` has already connected again, so you can go on. Start your transaction once more from `BEGIN;`.")
     if re.search(r"server closed the connection unexpectedly|terminating connection due to administrator command", text):
         return Advice("The database stopped while your script was working with it.", "Was the container stopped or started again in this moment? Run `docker compose up -d` in the project folder, and then your script once more.")
     return None

@@ -632,6 +632,7 @@
     livePicture(el, m, ".vi", "visits");
     livePicture(el, m, ".fu", "visits");
     livePicture(el, m, ".st", "streaks");
+    el.querySelectorAll(".lk").forEach((_, n) => livePicture(el, m, ".lk-" + n, "locks"));
     livePicture(el, m, ".fa", "family");
     livePicture(el, m, ".gt", "team");
     let ticked = m.time.ticked;

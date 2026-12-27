@@ -584,6 +584,68 @@
     return box;
   }
 
+  // ------------------------------------------------------------ ```locks: every window that works in the player's database, and who waits for whom.
+  // The guide has this picture several times. Only the ones on the screen ask, about once in a second, because things change while the player types elsewhere.
+  function locks(n) {
+    const wait = el("p", "muted small", "The game looks into your database …"), box = el("div", "tl lk lk-" + n, wait);
+    const list = el("ol", "lk-list"), people = el("div", "lk-people"), sum = el("strong", "pg-sum"), note = el("p", "tl-note"), say = el("div", "pg-say", sum, note);
+    say.setAttribute("aria-live", "polite");
+    let said = "", drawn = "", money = {}, timer = 0, busy = false;
+    const euros = (x) => "€" + x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const words = (text) => text.split("`").map((part, i) => i % 2 ? el("code", null, part) : part);
+    const long = (s) => s < 60 ? s + " s" : Math.floor(s / 60) + " min " + s % 60 + " s";
+
+    function card(s, all) {
+      const names = s.waits.map((pid) => (all.find((o) => o.pid === pid) || {}).name).filter(Boolean), held = all.filter((o) => o.waits.includes(s.pid)).length;
+      const kind = names.length ? "wait" : s.state.includes("aborted") ? "broken" : s.state.startsWith("idle in") ? "open" : s.state === "active" ? "busy" : "idle";
+      const text = { wait: "waits for " + names.join(" and "), broken: "broken transaction", open: "open transaction", busy: "is working", idle: "nothing open" }[kind];
+      const clock = el("span", "lk-clock", kind === "idle" ? "" : long(s.seconds));
+      const row = el("li", "lk-win lk-" + kind, el("div", "lk-head", ICON("terminal"), el("strong", null, s.name), el("span", "lk-state", text), clock),
+        s.query ? el("code", "lk-query", s.query) : null,
+        s.holds.length || s.wants || held ? el("div", "lk-chips", ...s.holds.map((h) => el("span", "lk-chip", ...words(h))), s.wants ? el("span", "lk-chip lk-wants", ...words(s.wants)) : null,
+          held ? el("span", "lk-chip lk-guilty", "holds " + held + " up") : null) : null);
+      row.style.setProperty("--deep", Math.min(s.depth, 3));
+      if (s.depth) row.classList.add("lk-under");
+      row.clock = clock;
+      return row;
+    }
+
+    box.follow = (load) => {
+      const look = async () => {
+        if (busy) return;
+        busy = true;
+        let got;
+        try { got = await load(); } catch (e) { got = { error: e.message }; } finally { busy = false; }
+        if (got.error) {
+          if (said !== got.error) { said = got.error; drawn = ""; wait.textContent = got.error; box.replaceChildren(wait); }
+          return;
+        }
+        if (!list.isConnected || wait.isConnected) box.replaceChildren(el("div", "lk-top", el("p", "tl-name", "Your database at this moment"), people), list, say);
+        const mark = JSON.stringify(got.sessions.map((s) => ({ ...s, seconds: 0 })));
+        if (mark !== drawn) { drawn = mark; list.replaceChildren(...got.sessions.map((s) => card(s, got.sessions))); }
+        else got.sessions.forEach((s, i) => { if (list.children[i].clock.textContent) list.children[i].clock.textContent = long(s.seconds); });
+        const now = Object.fromEntries(got.wallets.map((w) => [w.owner, w.balance]));
+        if (JSON.stringify(now) !== JSON.stringify(money) || !people.children.length) {
+          people.replaceChildren(...got.wallets.map((w) => el("span", "lk-purse" + (w.owner in money && money[w.owner] !== w.balance ? " lk-new" : ""), el("small", null, w.owner[0].toUpperCase() + w.owner.slice(1)), el("b", null, euros(w.balance)))));
+          people.title = "What everybody sees. Changes in an open transaction aren't here yet.";
+          money = now;
+        }
+        if (said !== got.says.title + got.says.text) {
+          said = got.says.title + got.says.text;
+          sum.textContent = got.says.title;
+          verdict(note, { bad: got.says.bad, note: got.says.text });
+        }
+      };
+      const seen = () => { const r = box.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; };
+      live(box, () => {
+        clearInterval(timer);
+        timer = setInterval(() => { if (!box.isConnected) clearInterval(timer); else if (document.visibilityState === "visible" && seen()) look(); }, 1200);
+        look();
+      });
+    };
+    return box;
+  }
+
   // ------------------------------------------------------------ ```streaks: the days on which five players played, and under them the streaks that the
   // player's own files find. A streak of seven days brings a bonus
   function streaks() {
@@ -953,6 +1015,7 @@
     root.querySelectorAll('pre.code[data-lang="tables"]').forEach((pre) => pre.replaceWith(tables()));
     root.querySelectorAll('pre.code[data-lang="players"]').forEach((pre) => pre.replaceWith(players(pre.textContent)));
     root.querySelectorAll('pre.code[data-lang="visits"]').forEach((pre) => pre.replaceWith(appVisits()));
+    root.querySelectorAll('pre.code[data-lang="locks"]').forEach((pre, n) => pre.replaceWith(locks(n)));
     root.querySelectorAll('pre.code[data-lang="streaks"]').forEach((pre) => pre.replaceWith(streaks()));
     root.querySelectorAll('pre.code[data-lang="copies"]').forEach((pre) => pre.replaceWith(copies(pre.textContent)));
     root.querySelectorAll('pre.code[data-lang="team"]').forEach((pre) => pre.replaceWith(team()));

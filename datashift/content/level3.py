@@ -1,6 +1,7 @@
 from ..checks import level3 as checks
 from ._md import md
 from .level3_index import INDEX_TASK
+from .level3_locks import LOCK_TASK
 from .level3_team import TEAM_TASK
 
 LEVEL = {
@@ -443,6 +444,7 @@ LEVEL = {
             "debrief": [("sam", "I've been hammering the app all morning and your warehouse keeps up. Respect 🫡")],
         },
         INDEX_TASK,
+        LOCK_TASK,
         # ------------------------------------------------------------------ 3.4
         {
             "id": "3.4",

@@ -427,6 +427,22 @@ ONCALL = [
                  "Restart the app", "Create a second index, so the first one is ready sooner"],
      "answer": 1,
      "explain": "A normal CREATE INDEX lets people read, but it stops all writing until it's ready. With CONCURRENTLY it takes longer, and the app goes on."},
+    {"id": "oc-two-jobs", "after": "3.T", "difficulty": 3, "npc": "sam", "title": "One invoice, two emails",
+     "text": md("""
+        The job for invoices got slow, so I started a second one next to it. Now some customers get their invoice twice. This is what both jobs do, again and again:
+
+        ```sql
+        SELECT invoice_id FROM invoices WHERE sent_at IS NULL LIMIT 1;
+        -- send the email
+        UPDATE invoices SET sent_at = now() WHERE invoice_id = 4711;
+        ```
+
+        Each step works. What's missing?
+     """),
+     "options": ["An index on `sent_at`, so that both jobs are faster", "`ORDER BY invoice_id`, so that both jobs go through the list in the same order",
+                 "Both can read the same invoice before one of them marks it. Take it with a lock: `FOR UPDATE SKIP LOCKED`", "A second `UPDATE` at the end, for the invoices that were sent twice"],
+     "answer": 2,
+     "explain": "Between the SELECT and the UPDATE, the second job finds the same invoice. With `FOR UPDATE`, the row belongs to the first one until its COMMIT, and `SKIP LOCKED` lets the second one take the next row and not wait."},
     {"id": "oc-clean-merge", "after": "3.G", "difficulty": 2, "npc": "jonas", "title": "Two good changes, one broken night",
      "text": md("""
         Yesterday, two pull requests were merged into the pipeline, one after the other. Both had a review, both were tested, and there was no conflict. At 03:00, the job stopped:

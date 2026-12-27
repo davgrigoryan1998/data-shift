@@ -483,9 +483,12 @@ class PlaceTest(unittest.TestCase):
         self.assertRegex(why["lines"][0]["text"], "^….*…$")
 
     def test_nothing_to_say(self):
-        for error in (Postgres("canceling statement due to statement timeout", None), "The disk is full", ValueError("no rows"), ""):
+        for error in (Postgres("the server is on fire", None), "The disk is full", ValueError("no rows"), ""):
             self.assertIsNone(sqlerrors.explain("SELECT 1", error, lambda: TABLES))
         self.assertIsNone(sqlerrors.explain("-- only a comment", "Parser Error: syntax error at end of input"))
+
+    def test_a_statement_that_took_too_long(self):
+        self.assertIn("longer than allowed", sqlerrors.explain("SELECT 1", Postgres("canceling statement due to statement timeout", None), lambda: TABLES)["what"])
 
     def test_an_unknown_error_has_at_least_its_place(self):
         why = sqlerrors.explain("SELECT stake FROM bets", Postgres("the moon is too bright", 8), lambda: TABLES)
