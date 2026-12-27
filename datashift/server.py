@@ -210,6 +210,11 @@ def app_visits(mid: str):
     return _call(game.app_visits, mid)
 
 
+@app.get("/api/missions/{mid}/streaks")
+def day_streaks(mid: str):
+    return _call(game.day_streaks, mid)
+
+
 @app.get("/api/missions/{mid}/players")
 def report_players(mid: str):
     return _call(game.report_players, mid)

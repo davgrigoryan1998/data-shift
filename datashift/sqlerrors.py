@@ -872,6 +872,9 @@ class Case:
         if sign in ("=>", "=<", "&&", "=="):
             return self.no_sign(sign)
         left, found, right = self.sides()
+        if (sign or found) in ("+", "-") and a.strip().upper() == "DATE" and b.strip().upper() in ("BIGINT", "HUGEINT"):
+            return Advice("From a date, you can only take away an `INTEGER`, and this number is a bigger kind (`BIGINT`). `row_number()` and `count()` always give such numbers.",
+                          "Turn the number into the smaller kind first: `day - CAST(n AS INTEGER)`.", self.at if found else None)
         if "a length of time" in (kinds := (_kind(a), _kind(b))) and "number" in kinds[0] + kinds[1] and (not sign or sign in COMPARING):
             return self.how_long()
         if (sign or found) == "-" and kinds == ("a text", "a text"):
@@ -896,6 +899,17 @@ class Case:
         return Advice(f"`{sign}` takes something out of JSON, but there's {kind} before it.",
                       f"Is JSON written in this text? Then turn it into JSON first: `{name}::jsonb {sign} …`." if kind == "a text" and not name.startswith("'") else
                       "Only the last arrow of a row is `->>`, because it gives a text. All the arrows before it are `->`." if kind == "a text" else "Is it the right column?", at)
+
+    def time_zone(self, z: str) -> Advice:
+        import duckdb
+        with duckdb.connect() as con:
+            zones = [n for n, in con.execute("SELECT name FROM pg_timezone_names() WHERE name LIKE '%/%' AND name NOT LIKE 'Etc/%'").fetchall()]
+        city = z.split("/")[-1].strip().replace(" ", "_").lower()
+        near = difflib.get_close_matches(city, [n.split("/")[-1].lower() for n in zones], 1, 0.75)
+        name = next((n for n in zones if near and n.split("/")[-1].lower() == near[0]), "")
+        at = next(((t.a, t.b) for t in self.toks if t.text == f"'{z}'"), None)
+        return Advice(f"There's no time zone with the name `{z}`.", (f"Do you mean `'{name}'`?" if name else "Its name is made of the part of the world and a big city there, like `'Europe/Helsinki'`.")
+                      + ("" if at or not self.toks else " It isn't written in this query, so it comes from a column."), at)
 
     def not_json(self) -> Advice:
         return Advice("This text isn't JSON.", "In JSON, all names and texts have double quotes, and there's no comma after the last one: `{\"name\": \"app_open\"}`. Is it the right column?")
@@ -929,6 +943,11 @@ class Case:
             return self.no_brackets() if name == "contains" else None
         if name in ELSEWHERE:
             return Advice(f"PostgreSQL has no function `{name}()`. It comes from another database.", f"Here, it's {ELSEWHERE[name]}.", at)
+        if name in ("generate_series", "range"):
+            if (date := self.bare_date()) is not None:
+                return date
+            if "date" in _kind(given.split(",")[0]) and "INTERVAL" not in given.upper():
+                return Advice(f"`{name}()` needs the size of a step, and for dates that's a length of time.", "Write it with its unit: `INTERVAL '1 day'`.", at)
         if name in REAL:
             kinds = [_kind(x) for x in re.split(r",\s*(?![^(]*\))", given) if x.strip()]
             if name == "count" and len(kinds) > 1:
@@ -1139,7 +1158,7 @@ class Case:
 
 
 # These rules read the message and its DETAIL, and that's enough. The query only makes the answer a little better.
-ALONE = {"no_cast", "there_twice", "one_row_twice", "twice_already", "points_nowhere", "still_needed", "empty", "breaks_rule", "old_rows", "own_number", "first_of_each", "needed_by", "no_unique",
+ALONE = {"time_zone", "no_cast", "there_twice", "one_row_twice", "twice_already", "points_nowhere", "still_needed", "empty", "breaks_rule", "old_rows", "own_number", "first_of_each", "needed_by", "no_unique",
          "two_keys", "other_type", "not_here", "not_alone"}
 # The words of PostgreSQL and of DuckDB -> what to do with them. The names in the groups are the arguments.
 RULES = [(re.compile(rule, re.I), call) for rule, call in (
@@ -1215,6 +1234,7 @@ RULES = [(re.compile(rule, re.I), call) for rule, call in (
     (r"No function matches the given name and argument types '(?P<f>\w+)\((?P<given>.*?)\)'", "function"),
     (r"for the function call \"(?P<f>\w+)\((?P<given>.*?)\)\"", "function"),
     (r"division by zero", "zero"),
+    (r"(?:Unknown TimeZone '|time zone \")(?P<z>[^'\"]+)(?:'|\" not recognized)", "time_zone"),
     (r"count\(\*\) must be used to call a parameterless aggregate", "nothing_to_count"),
     (r"schema(?: with name)? \"?(?P<s>[^\"\s]+)\"? does not exist", "schema"),
     (r"cannot execute (?P<what>[A-Z ]+?) in a read-only transaction", "only_reads"),

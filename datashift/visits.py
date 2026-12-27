@@ -57,9 +57,12 @@ def read(path: str) -> str | None:
 
 
 def run(con, path: str, sql: str) -> None:
+    make_view(con, path, sql, *VIEWS[path])
+
+
+def make_view(con, path: str, sql: str, view: str, columns: tuple[str, ...]) -> None:
     """Run one of the player's files, and see that its view is there, with all columns."""
     import duckdb
-    view, columns = VIEWS[path]
     try:
         con.execute(sql)
     except duckdb.InterruptException:

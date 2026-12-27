@@ -87,7 +87,7 @@ class EveryQueryTest(FilmCase):
 
     def test_the_examples_in_the_guides(self):
         found = [(mid, code) for mid, m in MISSIONS.items() for lang, code in watch.examples(m.get("body", "")) if lang == "sql"]
-        self.assertEqual(Counter(mid for mid, _ in found), {"1.S1": 3, "1.S2": 2, "1.S3": 4, "1.7": 1, "1.8": 1, "4.D": 4, "4.F": 4})
+        self.assertEqual(Counter(mid for mid, _ in found), {"1.S1": 3, "1.S2": 2, "1.S3": 4, "1.7": 1, "1.8": 1, "4.D": 4, "4.F": 4, "4.S": 4})
         for mid, code in found:
             with self.subTest(mid, code=code.splitlines()[0]):
                 self.ends_well(code, MISSIONS[mid].get("sample", "sample"))

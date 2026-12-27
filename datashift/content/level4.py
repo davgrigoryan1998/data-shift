@@ -2,6 +2,7 @@ from ..checks import level4 as checks
 from ._md import md
 from .level4_diff import DIFF_TASK
 from .level4_events import EVENTS_TASK
+from .level4_streaks import STREAK_TASK
 
 MART_STEP = md("""
     Write `pipelines/build_marts.py`. It needs only the warehouse, not Postgres, so it's a short script:
@@ -485,6 +486,7 @@ LEVEL = {
         },
         DIFF_TASK,
         EVENTS_TASK,
+        STREAK_TASK,
         # ------------------------------------------------------------------ 4.5
         {
             "id": "4.5",

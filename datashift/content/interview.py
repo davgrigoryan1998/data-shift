@@ -450,7 +450,7 @@ SQL = [
                  "The average counts a person on every day again. For different people in seven days, you must count `DISTINCT user_id` over the whole week, and you can't get this number from the daily numbers."),
     },
     {
-        "id": "hu-streak", "company": "hummi", "title": "Day after day", "minutes": 12, "level": 3, "pattern": "Gaps and islands", "task": "4.3",
+        "id": "hu-streak", "company": "hummi", "title": "Day after day", "minutes": 12, "level": 3, "pattern": "Gaps and islands", "task": "4.S",
         "text": "What's the **longest streak** of every user: the most days in a row on which they listened to something?",
         "columns": ["user_id", "days"], "key": "user_id",
         "asks": [

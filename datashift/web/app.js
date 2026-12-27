@@ -631,6 +631,7 @@
     livePicture(el, m, ".sq", "players");
     livePicture(el, m, ".vi", "visits");
     livePicture(el, m, ".fu", "visits");
+    livePicture(el, m, ".st", "streaks");
     livePicture(el, m, ".fa", "family");
     livePicture(el, m, ".gt", "team");
     let ticked = m.time.ticked;

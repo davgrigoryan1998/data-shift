@@ -523,6 +523,25 @@ ONCALL = [
                  "The first arrow has to be `->>`, too, because `amount` is a number", "Some events are there twice, and their amounts are added up"],
      "answer": 0,
      "explain": "Texts are compared letter by letter, and 2 comes after 1. Turn the amount into a number first: `CAST(event -> 'data' ->> 'amount' AS DECIMAL(10,2)) > 100`."},
+    {"id": "oc-twice-three", "after": "4.S", "difficulty": 2, "npc": "maya", "title": "Twice as many bets at 3 in the morning",
+     "text": md("""
+        I look for unusual nights, and this one is unusual. In Finland, there were 212 bets between 3 and 4 in the morning on Sunday, 25 October. On a normal Sunday, there are about 100 in this hour. In the hours around it, everything looks normal.
+
+        ```sql
+        SELECT extract(hour FROM placed_at AT TIME ZONE 'Europe/Helsinki') AS hour,
+               count(*) AS bets
+        FROM bets
+        WHERE CAST(placed_at AT TIME ZONE 'Europe/Helsinki' AS DATE) = '2026-10-25'
+        GROUP BY hour
+        ORDER BY hour;
+        ```
+
+        Is somebody attacking us?
+     """),
+     "options": ["Yes: twice as many bets in one hour are always a bot", "No: the query counts some bets twice, because it has no `DISTINCT`",
+                 "No: the clocks went back, so there were two hours with the name 3", "No: `AT TIME ZONE` gives the wrong hour in winter"],
+     "answer": 2,
+     "explain": "At 4 o'clock, the clocks in Finland went back to 3, and the hour came again. So two real hours are on one pile. In UTC, they're two different hours, and each of them is normal. In March, the opposite happens: one hour of the night is missing."},
     {"id": "oc-stale-mart", "after": "4.B", "difficulty": 2, "npc": "priya", "title": "The dashboard stopped on Tuesday",
      "text": md("""
         It's Friday. The revenue dashboard's last day is Tuesday, but the warehouse has bets up to this morning. The dashboard reads `marts.daily_ggr`.

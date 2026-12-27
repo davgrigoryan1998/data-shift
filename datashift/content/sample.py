@@ -75,3 +75,23 @@ TAPS = {
           (7, 1, 'app_open'), (7, 1, 'deposit_open'), (7, 1, 'deposit_method'), (7, 1, 'deposit_method'), (7, 2, 'app_open'), (7, 2, 'game_open'), (8, 1, 'deposit_open');
     """,
 }
+
+# For task 4.S: days in a row. Player 7 has two streaks, of three days and of two, and player 8 has one. On 3 March, nobody from Malta played.
+STREAKS = {
+    "id": "streaks",
+    "tables": {
+        "player_days": ["player_id INTEGER", "day DATE"],
+        "numbered": ["player_id INTEGER", "day DATE", "n INTEGER"],
+        "islands": ["player_id INTEGER", "day DATE", "n INTEGER", "island DATE"],
+        "calendar": ["day DATE"],
+        "from_malta": ["player_id INTEGER", "day DATE"],
+    },
+    "notes": {},
+    "data": """
+        INSERT INTO player_days VALUES (7, '2026-03-02'), (7, '2026-03-03'), (7, '2026-03-04'), (7, '2026-03-07'), (7, '2026-03-08'), (8, '2026-03-03'), (8, '2026-03-04');
+        INSERT INTO numbered SELECT player_id, day, row_number() OVER (PARTITION BY player_id ORDER BY day) FROM player_days ORDER BY 1, 2;
+        INSERT INTO islands SELECT *, day - n FROM numbered ORDER BY 1, 2;
+        INSERT INTO calendar VALUES ('2026-03-01'), ('2026-03-02'), ('2026-03-03'), ('2026-03-04');
+        INSERT INTO from_malta VALUES (4, '2026-03-01'), (9, '2026-03-01'), (4, '2026-03-02'), (4, '2026-03-04'), (9, '2026-03-04');
+    """,
+}

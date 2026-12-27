@@ -734,6 +734,30 @@ a.task-row:hover { border-color: var(--line-2); transform: translateX(3px); }
 .vi-keys i { position: static; margin: 0; animation: none; }
 .vi-keys .vi-visit { width: 24px; height: 16px; border-radius: 5px; }
 
+/* days in a row (4.S): one square for each day, and the streaks of the player's files under them */
+.st .tl-name { margin: 0; }
+.st { --day: light-dark(#4b5675, #b9c3e0); --run: light-dark(#7446d6, #b79aff); --prize: light-dark(#a86400, #ffc24d); }
+.st-lanes { display: flex; flex-direction: column; gap: 14px; }
+.st-lane { display: grid; grid-template-columns: 62px minmax(0, 1fr) 92px; gap: 14px; align-items: center; }
+.st-who strong { display: block; font-size: 0.88rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.st-who small { color: var(--muted); font-size: 0.76rem; }
+.st-row { display: grid; grid-template-columns: repeat(23, minmax(0, 1fr)); gap: 5px 3px; }
+.st-day { grid-row: 1; height: 24px; border: 1px solid var(--line-2); border-radius: 5px; }
+.st-day.st-on { border-color: transparent; background: var(--day); }
+.st-day.st-lost { border: 2px solid var(--bad); background: repeating-linear-gradient(135deg, color-mix(in oklab, var(--day) 45%, var(--surface-2)) 0 3px, var(--surface-2) 3px 6px); }
+.st-day.st-more { border: 2px dashed var(--bad); }
+.st-runs .st-row { grid-template-rows: 24px 20px; }
+.st-run { grid-row: 2; display: grid; place-items: center; border-radius: 99px; color: var(--surface-2); background: var(--run); font-size: 0.76rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; transform-origin: left; animation: vi-in 0.45s backwards cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.st-run.st-prize { background: var(--prize); }
+.st-run.st-wrong { outline: 2px dashed var(--bad); outline-offset: 1px; }
+.st-axis { margin: 8px 106px 0 76px; color: var(--muted); font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+.st-axis .st-row { gap: 0 3px; }
+.st-axis span { grid-row: 1; white-space: nowrap; }
+.st-axis .st-back { grid-row: 2; justify-self: center; color: var(--text); font-size: 0.74rem; font-weight: 700; }
+.st-axis .st-back::before { content: "↑ "; }
+.st .vi-keys .st-day { width: 18px; height: 18px; }
+.st .vi-keys .st-run { width: 30px; height: 14px; }
+
 /* the funnel of a deposit (4.F), for two versions of the app */
 .fu { --step: light-dark(#0b7d8a, #48cbd8); }
 .fu-both { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 34px; }
@@ -764,8 +788,17 @@ a.task-row:hover { border-color: var(--line-2); transform: translateX(3px); }
   .vi-event { width: 2px; }
   .vi-axis { margin: 4px 70px 0 42px; font-size: 0.72rem; }
   .vi-axis .vi-odd { display: none; }
+  .st-lane { grid-template-columns: 48px minmax(0, 1fr) 18px; gap: 8px; }
+  .st-lane .vi-n { font-size: 0; }              /* only its sign: the squares need the place */
+  .st-who strong { font-size: 0.78rem; }
+  .st-who small { font-size: 0.68rem; }
+  .st-row { gap: 4px 2px; }
+  .st-day { height: 20px; border-radius: 3px; }
+  .st-runs .st-row { grid-template-rows: 20px 18px; }
+  .st-run { font-size: 0.7rem; }
+  .st-axis { margin: 6px 26px 0 56px; font-size: 0.68rem; }
 }
-@media (prefers-reduced-motion: reduce) { .vi-visit, .fu-new svg { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .vi-visit, .st-run, .fu-new svg { animation: none; } }
 
 /* 2.C: three copied scripts as stripes */
 .cp { --same: light-dark(#c3cadd, #46527a); --other: light-dark(#2f6fdf, #7fabff); --fix: light-dark(#0b8a5f, #2fd08f); gap: 14px; }

@@ -584,6 +584,81 @@
     return box;
   }
 
+  // ------------------------------------------------------------ ```streaks: the days on which five players played, and under them the streaks that the
+  // player's own files find. A streak of seven days brings a bonus
+  function streaks() {
+    const wait = el("p", "muted small", "The game reads your files …"), box = el("div", "tl st", wait);
+    const NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const list = (all) => all.length < 2 ? all.join("") : all.slice(0, -1).join(", ") + " and " + all.at(-1);
+    let last = "";
+    function lane(p, mine, own, days, say) {
+      const row = el("div", "st-row"), plays = new Set(p.real), has = mine && new Set(mine);
+      const lost = has ? p.real.filter((d) => !has.has(d)) : [], more = has ? mine.filter((d) => !plays.has(d)) : [];
+      days.forEach((_, i) => {
+        const cell = el("i", "st-day" + (plays.has(i) ? " st-on" : "") + (lost.includes(i) ? " st-lost" : more.includes(i) ? " st-more" : ""));
+        cell.style.gridColumn = i + 1;
+        cell.title = say(i) + ": " + (plays.has(i) ? "played" : "no bet") + (lost.includes(i) ? ", but not in your file" : more.includes(i) ? ", but there's a day in your file" : "");
+        row.append(cell);
+      });
+      const right = p.streaks.map((s) => s.join()), same = own ? JSON.stringify(own) === JSON.stringify(p.streaks) : !lost.length && !more.length;
+      (own || []).filter(([a, b]) => b >= 0 && a < days.length && b >= a).slice(0, 23).forEach(([a, b, n], i) => {
+        const bar = el("span", "st-run" + (n >= 7 ? " st-prize" : "") + (right.includes([a, b, n].join()) ? "" : " st-wrong"), String(n));
+        bar.style.gridColumn = Math.max(a, 0) + 1 + " / " + (Math.min(b, days.length - 1) + 2);
+        bar.style.animationDelay = i * 110 + "ms";
+        bar.title = say(Math.max(a, 0)) + " to " + say(Math.min(b, days.length - 1)) + ": " + n + (n === 1 ? " day" : " days");
+        row.append(bar);
+      });
+      const best = own && own.length ? Math.max(...own.map((s) => s[2])) : 0;
+      const says = !has ? el("span", "vi-n") : el("span", "vi-n" + (same ? "" : " bad"), ICON(same ? "check" : "x"), !own ? (same ? "right" : lost.length + more.length + " wrong") : best >= 7 ? "bonus" : "no bonus");
+      const out = el("div", "st-lane", el("span", "st-who", el("strong", null, String(p.player)), el("small", null, p.country)), row, says);
+      out.setAttribute("role", "listitem");
+      return { row: out, same, lost: lost.length, more: more.length, player: p.player };
+    }
+    box.follow = (load) => live(box, async () => {
+      let got;
+      try { got = await load(); } catch (e) { if (!last) wait.textContent = e.message; return; }
+      const mark = JSON.stringify([got.mine, got.streaks, got.error]);
+      if (mark === last) return;
+      last = mark;
+      const say = (i) => { const [, m, d] = got.days[i].split("-"); return +d + " " + NAMES[m - 1]; };
+      const lanes = got.players.map((p) => lane(p, got.mine && got.mine[p.player], got.streaks && got.streaks[p.player], got.days, say));
+      const all = el("div", "st-lanes" + (got.streaks ? " st-runs" : ""), ...lanes.map((l) => l.row)), axis = el("div", "st-axis"), row = el("div", "st-row");
+      all.setAttribute("role", "list");
+      for (let i = 0; i < got.days.length; i += 7) { const s = el("span", null, say(i)); s.style.gridColumn = i + 1; row.append(s); }
+      const back = el("span", "st-back", "clocks go back"), at = got.days.indexOf("2026-10-25");
+      back.style.gridColumn = at + 1;
+      row.append(back);
+      axis.append(row);
+      const wrong = lanes.filter((l) => !l.same), off = lanes.filter((l) => l.lost || l.more);
+      const sum = el("strong", "pg-sum"), note = el("p", "tl-note"), words = el("div", "pg-say", sum, note);
+      words.setAttribute("aria-live", "polite");
+      const soon = (file, what) => { note.className = "muted small"; note.append("As soon as ", el("code", null, file), " runs, " + what); };
+      if (got.error) {
+        sum.textContent = "Your file doesn't run yet";
+        verdict(note, { bad: true, note: (got.error.file ? "`" + got.error.file + "`: " : "") + got.error.text });
+      } else if (!got.mine) {
+        sum.textContent = "Who has played seven days in a row?";
+        soon("sql/4.S_days.sql", "you see here which days it finds.");
+      } else if (off.length) {
+        sum.textContent = "Not every day is right yet";
+        const who = "player" + (off.length > 1 ? "s " : " ") + list(off.map((l) => l.player));
+        verdict(note, { bad: true, note: "Your days are different for " + who + ". " + (off.every((l) => l.player === 2077 || l.player === 2188) ? "They played late in the evening, after the clocks had gone back." : "They played after midnight, and somewhere else it was still the day before.") });
+      } else if (!got.streaks) {
+        sum.textContent = "Every day is right";
+        soon("sql/4.S_streaks.sql", "your streaks appear under the squares.");
+      } else {
+        sum.textContent = wrong.length ? (wrong.length === 5 ? "The streaks aren't right yet" : "Not every streak is right yet") : "All streaks are right";
+        verdict(note, wrong.length === 5 ? { bad: true, note: "All days of a streak need the same `island`. Do the numbers start again for every player (`PARTITION BY player_id`), and do you take them away from the day?" }
+          : wrong.length ? { bad: true, note: "Look at " + (wrong.length > 1 ? "players " : "player ") + list(wrong.map((l) => l.player)) + ". A streak should be exactly as long as its row of filled squares." }
+          : { bad: false, note: "Four of these five players get a bonus. For the old job, player 2041 never had more than two days in a row." });
+      }
+      const keys = el("div", "vi-keys", el("span", null, el("i", "st-day st-on"), "a day with a bet"), lanes.some((l) => l.lost) ? el("span", null, el("i", "st-day st-on st-lost"), "not in your file") : null,
+        lanes.some((l) => l.more) ? el("span", null, el("i", "st-day st-more"), "only in your file") : null, got.streaks && el("span", null, el("i", "st-run st-prize"), "seven days or more"));
+      box.replaceChildren(el("p", "tl-name", "Five players, on their own calendar"), el("div", "st-plot", all, axis), keys, words);
+    });
+    return box;
+  }
+
   // ------------------------------------------------------------ ```funnel: how many visits reach each step of a deposit, in both versions of the app
   const DOORS = ["Opened the page", "Chose a way to pay", "Pressed the button", "The money is here"];
   function funnel() {
@@ -878,6 +953,7 @@
     root.querySelectorAll('pre.code[data-lang="tables"]').forEach((pre) => pre.replaceWith(tables()));
     root.querySelectorAll('pre.code[data-lang="players"]').forEach((pre) => pre.replaceWith(players(pre.textContent)));
     root.querySelectorAll('pre.code[data-lang="visits"]').forEach((pre) => pre.replaceWith(appVisits()));
+    root.querySelectorAll('pre.code[data-lang="streaks"]').forEach((pre) => pre.replaceWith(streaks()));
     root.querySelectorAll('pre.code[data-lang="copies"]').forEach((pre) => pre.replaceWith(copies(pre.textContent)));
     root.querySelectorAll('pre.code[data-lang="team"]').forEach((pre) => pre.replaceWith(team()));
     root.querySelectorAll('pre.code[data-lang="family"]').forEach((pre) => pre.replaceWith(family()));

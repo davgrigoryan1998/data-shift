@@ -999,7 +999,7 @@ def skip_to(skip: int | None) -> int:
 def watch(sql: str, company: str) -> dict:
     """The film for the page, or {"error": what's wrong with the query}."""
     try:
-        return {**film(sql, company), "note": NOTE if company in ("sample", "reports", "taps") else ""}
+        return {**film(sql, company), "note": NOTE if company in ("sample", "reports", "taps", "streaks") else ""}
     except NoAnswer as exc:
         return exc.to_dict()
 
