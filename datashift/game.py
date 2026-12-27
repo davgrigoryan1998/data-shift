@@ -13,7 +13,7 @@ from .content import COMPANY, LEVELS, MISSIONS, NPCS
 from .content.oncall import ONCALL
 from .content.portfolio import PORTFOLIO
 from .paths import BACKUP_DIR, ROOT, SAVE_DIR, SAVE_FILE
-from . import locks, memory, promo, reports, streaks, studios, teamwork, visits, watchsql
+from . import invites, locks, memory, promo, reports, streaks, studios, teamwork, visits, watchsql
 from .watch import examples, film
 
 LOCK = threading.RLock()
@@ -22,7 +22,7 @@ LOCK = threading.RLock()
 RANKS = [
     (0, "Data Intern"), (150, "Junior Data Engineer"), (750, "Data Engineer"), (1450, "Data Engineer II"),
     (2600, "Senior Data Engineer"), (4000, "Staff Data Engineer"), (6000, "Principal Data Engineer"),
-    (7600, "Data Architect"), (10400, "Head of Data"),
+    (7600, "Data Architect"), (10500, "Head of Data"),
 ]
 SKILLS = ["Foundations", "Tools", "SQL", "Python", "Storage", "Ingestion", "Modeling", "Reliability"]
 START_COFFEE = 3
@@ -488,6 +488,16 @@ def day_streaks(mid: str) -> dict:
     with LOCK:
         _require_open(load(), m)
     return streaks.picture()
+
+
+def friend_invites(mid: str) -> dict:
+    """Who invited whom and who shares a device, and what the player's files make of it, for the two pictures in the guide of 4.R."""
+    m = _mission(mid)
+    if "```invites" not in m.get("body", ""):
+        raise GameError("This task has no picture with invitations.")
+    with LOCK:
+        _require_open(load(), m)
+    return invites.picture()
 
 
 def class_family(mid: str) -> dict:

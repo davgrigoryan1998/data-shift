@@ -54,6 +54,8 @@ PORTFOLIO = {
             "files": ["sql/4.F_events.sql", "sql/4.F_visits.sql", "sql/4.F_funnel.sql"]},
     "4.S": {"title": "Streaks in the player's own time zone", "text": "Rebuilt a bonus for seven days in a row (gaps and islands). The old job counted UTC days, so 51 bonuses were missing and 9 were paid by mistake, although the totals differed by only 42. Added a calendar table, so that days without activity count as 0.",
             "files": ["sql/4.S_days.sql", "sql/4.S_streaks.sql", "sql/4.S_calendar.sql"]},
+    "4.R": {"title": "Trees, circles and connected accounts in SQL", "text": "Replaced a report with three self-joins by a recursive query. It had paid partners for 109 of 245 invited players. Found 16 players who had invited each other in circles, and groups of accounts that share devices, without the false group of 82 players that one public tablet had connected.",
+            "files": ["sql/4.R_tree.sql", "sql/4.R_circles.sql", "sql/4.R_groups.sql"]},
     "4.B": {"title": "Cut a dashboard's warehouse cost by 99%", "text": "Replaced a dashboard that re-aggregated all raw bets every minute with a daily mart rebuilt after each load, verified from the query plan.",
             "files": ["pipelines/build_marts.py", "sql/4.B_dashboard.sql"]},
     "5.2": {"title": "A dbt project on DuckDB", "text": "Set up dbt with declared sources and staging models, built in dependency order with `dbt build`.",

@@ -721,6 +721,136 @@
     return box;
   }
 
+  // ------------------------------------------------------------ ```invites: who invited whom, with the levels and circles of the player's files ("tree"),
+  // and who shares a device, coloured by the player's groups ("groups")
+  function invites(kind) {
+    const wait = el("p", "muted small", "The game reads your files …"), box = el("div", "tl iv iv-" + kind, wait);
+    const TREE = { 2201: [150, 26], 2202: [92, 80], 2203: [212, 80], 2204: [46, 136], 2205: [132, 136], 2206: [212, 136], 2207: [46, 192], 2208: [46, 248] };
+    const ROUND = { 2301: [66, 42], 2302: [158, 42], 2303: [112, 118], 2304: [222, 104], 2305: [222, 184], 2310: [66, 204] };
+    const DEVICE = {
+      2401: [36, 62], 2402: [90, 26], 2403: [126, 134], 2404: [208, 74], 2405: [300, 34], 2406: [302, 112], 2407: [236, 172], 2408: [140, 206],
+      2501: [212, 246], 2502: [274, 262], 2503: [284, 322], 2504: [132, 300], 2505: [214, 366], 2601: [46, 306],
+      "dev-1c40": [88, 84], "dev-2e91": [168, 106], "dev-77d3": [262, 70], "dev-90fa": [276, 154], "dev-c6b8": [190, 196], "dev-a312": [212, 308], "dev-5ba7": [104, 246],
+    };
+    const NS = "http://www.w3.org/2000/svg", R = 18;
+    const draw = (name, attrs, ...inside) => { const n = document.createElementNS(NS, name); Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v)); n.append(...inside); return n; };
+    const list = (all) => all.length < 2 ? all.join("") : all.slice(0, -1).join(", ") + " and " + all.at(-1);
+    const plot = (w, h, title, ...inside) => draw("svg", { viewBox: "0 0 " + w + " " + h, role: "img", "aria-label": title }, ...inside);
+    // A line from one circle to the next one, with its point at the edge
+    function arrow([x1, y1], [x2, y2], cls) {
+      const far = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / far, uy = (y2 - y1) / far, x = x2 - ux * (R + 3), y = y2 - uy * (R + 3);
+      return draw("path", { class: "iv-line " + cls, d: "M" + (x1 + ux * R) + " " + (y1 + uy * R) + "L" + x + " " + y + "M" + (x - ux * 7 - uy * 5) + " " + (y - uy * 7 + ux * 5) + "L" + x + " " + y + "L" + (x - ux * 7 + uy * 5) + " " + (y - uy * 7 - ux * 5) });
+    }
+    function node([x, y], inside, name, cls, tip) {
+      const g = draw("g", { class: "iv-node " + cls }, draw("circle", { cx: x, cy: y, r: R }), draw("text", { x, y: y + 5 }, inside));
+      if (name) g.append(name === "2301" ? draw("text", { class: "iv-id iv-left", x: x - R - 5, y: y + 4 }, name) : draw("text", { class: "iv-id", x: x + R + 5, y: y + 4 }, name));
+      g.append(draw("title", {}, tip));
+      return g;
+    }
+    const soon = (note, file, what) => { note.className = "muted small"; note.append("As soon as ", el("code", null, file), " runs, " + what); };
+
+    function trees(got, sum, note) {
+      const tree = got.tree.mine, circles = got.circles.mine, right = got.right;
+      const level = (p) => tree && (tree[p] || []).join("/"), bad = [], astray = [], known = tree || circles;
+      const parts = [TREE, ROUND].map((places) => {
+        const lines = [], nodes = [];
+        Object.keys(places).forEach((p) => {
+          const by = got.by[p], inTree = places === TREE, wrong = tree && level(p) !== (inTree ? String(right.tree[p]) : "");
+          const mine = circles && circles[p] && circles[p].length > 0, should = p in right.circles, off = circles && (mine !== should || (mine && circles[p].join() !== String(right.circles[p])));
+          if (wrong) bad.push(p);
+          if (off) astray.push(p);
+          const same = mine && circles[by] && circles[by].length > 0;
+          if (by && String(by) !== p) lines.push(arrow(places[by], places[p], same ? "iv-round" : ""));
+          else if (by) lines.push(draw("path", { class: "iv-line" + (mine ? " iv-round" : ""), d: "M" + (places[p][0] - 8) + " " + (places[p][1] - 17) + "c-16 -34 32 -34 17 -4m-7.5 -4l7 5l5.5 -7" }));
+          nodes.push(node(places[p], tree ? level(p) || "–" : "?", p, (wrong || off ? "iv-bad " : "") + (mine ? "iv-in" : tree && level(p) ? "iv-has" : ""),
+            "Player " + p + (by ? ", invited by " + (String(by) === p ? "themself" : by) : ", came without a code") + (tree ? level(p) ? ", level " + level(p) : ", not in your tree" : "") + (mine ? ", in a circle" : "")));
+        });
+        const own = places === TREE;
+        return el("figure", null, plot(280, own ? 272 : 240, own ? "Eight players in a tree, from 2201 down to 2208" : "Six players who aren't in a tree: three in a circle, two below them, and one who has invited themself", ...lines, ...nodes),
+          el("figcaption", null, own ? "The tree of 2201" : "Players without a tree"));
+      });
+      const error = got.tree.error ? got.tree : got.circles.error ? got.circles : null;
+      if (error) {
+        sum.textContent = "Your file doesn't run yet";
+        verdict(note, { bad: true, note: (error.file ? "`" + error.file + "`: " : "") + error.error });
+      } else if (!known) {
+        sum.textContent = "Who is on which level?";
+        soon(note, got.tree.file, "the levels appear in the circles.");
+      } else if (bad.length) {
+        sum.textContent = "Not every level is right yet";
+        verdict(note, { bad: true, note: "Look at " + (bad.length > 1 ? "players " : "player ") + list(bad) + ". The level says how many steps somebody is below the top. The six players on the right can't have one." });
+      } else if (!circles) {
+        sum.textContent = "The tree is right";
+        soon(note, got.circles.file, "you see here who is in a circle. The six players on the right have no level, because no top is above them.");
+      } else if (astray.length) {
+        sum.textContent = "The circles aren't right yet";
+        const more = astray.filter((p) => !(p in right.circles));
+        verdict(note, { bad: true, note: more.length ? (more.length > 1 ? "Players " : "Player ") + list(more) + (more.length > 1 ? " don't" : " doesn't") + " come back to themselves, so they aren't part of a circle."
+          : (astray.length > 1 ? "Players " : "Player ") + list(astray) + (astray.length > 1 ? " are" : " is") + " in a circle, but your view doesn't say it like that. `circle` should be the smallest number in it." });
+      } else {
+        sum.textContent = "Two circles found";
+        verdict(note, { bad: false, note: "2301, 2302 and 2303 have invited each other, and 2310 has used their own code. 2304 and 2305 aren't in a circle. They only hang below one." });
+      }
+      return el("div", "iv-pair", ...parts);
+    }
+
+    function devices(got, sum, note) {
+      const mine = got.groups.mine, right = got.right.groups, people = Object.keys(DEVICE).filter((p) => p in right);
+      const of = (p) => mine && mine[p].length ? mine[p].join("/") : p;
+      const sizes = {}, colour = {};
+      people.forEach((p) => { sizes[of(p)] = (sizes[of(p)] || 0) + 1; });
+      Object.keys(sizes).filter((g) => sizes[g] > 1).forEach((g, i) => { colour[g] = i % 6 + 1; });
+      const cls = (p) => mine && colour[of(p)] ? "iv-g" + colour[of(p)] : "";
+      const together = (them) => !mine || new Set(them.map(of)).size === 1;
+      const lines = Object.entries(got.devices).flatMap(([d, them]) => them.map((p) => {
+        const [x1, y1] = DEVICE[d], [x2, y2] = DEVICE[p];
+        return draw("path", { class: "iv-line " + (together(them) ? cls(p) : "iv-cut"), d: "M" + x1 + " " + y1 + "L" + x2 + " " + y2 });
+      }));
+      const phones = Object.entries(got.devices).map(([d, them]) => {
+        const [x, y] = DEVICE[d], big = d === got.tablet || them.length > 4;
+        const [w, h] = big ? [26, 20] : [13, 21];
+        const g = draw("g", { class: "iv-dev " + (together(them) ? cls(them[0]) : "iv-cut") }, draw("rect", { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 4 }), draw("title", {}, d + ", used by " + list(them) + (d === got.tablet ? " and 48 others" : "")));
+        if (d === got.tablet) g.append(draw("text", { class: "iv-id iv-left", x: x - 19, y: y + 4 }, "tablet in a bar"));
+        return g;
+      });
+      const nodes = people.map((p) => node(DEVICE[p], p, "", cls(p) + (mine && !cls(p) ? " iv-alone" : ""), "Player " + p + (mine ? cls(p) ? ", in group " + of(p) : ", alone" : "")));
+      const same = (a, b) => people.every((p) => people.every((q) => (a(p) === a(q)) === (b(p) === b(q))));
+      if (got.groups.error) {
+        sum.textContent = "Your file doesn't run yet";
+        verdict(note, { bad: true, note: "`" + got.groups.file + "`: " + got.groups.error });
+      } else if (!mine) {
+        sum.textContent = "Who belongs together?";
+        soon(note, got.groups.file, "every group gets its own colour.");
+      } else if (Object.keys(sizes).length === 1) {
+        sum.textContent = "They're all in one group";
+        verdict(note, { bad: true, note: "The tablet in the bar connects two groups that have nothing to do with each other. Leave out devices with more than 10 players." });
+      } else if (same(of, (p) => String(right[p]))) {
+        sum.textContent = "Two groups, and a guest of the bar";
+        verdict(note, { bad: false, note: "Eight accounts on five phones, and five players on one tablet at home. The tablet in the bar doesn't connect anybody any more." });
+      } else {
+        sum.textContent = "The groups aren't right yet";
+        verdict(note, { bad: true, note: "Players who are connected by the phones should have the same colour, also over several steps." });
+      }
+      return el("div", "iv-one", plot(334, 392, "Fourteen players and the seven devices that they share", ...lines, ...phones, ...nodes));
+    }
+
+    box.follow = (load) => live(box, async () => {
+      let got;
+      try { got = await load(); } catch (e) { if (!last) wait.textContent = e.message; return; }
+      const mark = JSON.stringify(got);
+      if (mark === last) return;
+      last = mark;
+      const sum = el("strong", "pg-sum"), note = el("p", "tl-note"), words = el("div", "pg-say", sum, note);
+      words.setAttribute("aria-live", "polite");
+      const groups = kind === "groups", picture = (groups ? devices : trees)(got, sum, note);
+      const key = (cls, text) => el("span", null, el("i", "iv-key " + cls), text);
+      box.replaceChildren(el("p", "tl-name", groups ? "Who shares a device with whom?" : "An arrow goes from a player to the friend who was invited"), picture,
+        el("div", "vi-keys", ...(groups ? [key("", "a player"), key("iv-phone", "a phone or a tablet")] : [key("iv-has", "the level in your tree"), key("iv-in", "in a circle")])), words);
+    });
+    let last = "";
+    return box;
+  }
+
   // ------------------------------------------------------------ ```funnel: how many visits reach each step of a deposit, in both versions of the app
   const DOORS = ["Opened the page", "Chose a way to pay", "Pressed the button", "The money is here"];
   function funnel() {
@@ -1017,6 +1147,7 @@
     root.querySelectorAll('pre.code[data-lang="visits"]').forEach((pre) => pre.replaceWith(appVisits()));
     root.querySelectorAll('pre.code[data-lang="locks"]').forEach((pre, n) => pre.replaceWith(locks(n)));
     root.querySelectorAll('pre.code[data-lang="streaks"]').forEach((pre) => pre.replaceWith(streaks()));
+    root.querySelectorAll('pre.code[data-lang="invites"]').forEach((pre) => pre.replaceWith(invites(pre.textContent.trim())));
     root.querySelectorAll('pre.code[data-lang="copies"]').forEach((pre) => pre.replaceWith(copies(pre.textContent)));
     root.querySelectorAll('pre.code[data-lang="team"]').forEach((pre) => pre.replaceWith(team()));
     root.querySelectorAll('pre.code[data-lang="family"]').forEach((pre) => pre.replaceWith(family()));

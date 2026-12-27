@@ -1178,7 +1178,7 @@ class Case:
 
 
 # These rules read the message and its DETAIL, and that's enough. The query only makes the answer a little better.
-ALONE = {"time_zone", "deadlock", "broken_off", "lock_wait", "cancelled", "not_in_order", "no_cast", "there_twice", "one_row_twice", "twice_already", "points_nowhere", "still_needed", "empty", "breaks_rule", "old_rows", "own_number", "first_of_each", "needed_by", "no_unique",
+ALONE = {"time_zone", "union", "deadlock", "broken_off", "lock_wait", "cancelled", "not_in_order", "no_cast", "there_twice", "one_row_twice", "twice_already", "points_nowhere", "still_needed", "empty", "breaks_rule", "old_rows", "own_number", "first_of_each", "needed_by", "no_unique",
          "two_keys", "other_type", "not_here", "not_alone"}
 # The words of PostgreSQL and of DuckDB -> what to do with them. The names in the groups are the arguments.
 RULES = [(re.compile(rule, re.I), call) for rule, call in (

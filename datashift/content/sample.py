@@ -95,3 +95,17 @@ STREAKS = {
         INSERT INTO from_malta VALUES (4, '2026-03-01'), (9, '2026-03-01'), (4, '2026-03-02'), (4, '2026-03-04'), (9, '2026-03-04');
     """,
 }
+
+# For task 4.R: recursive queries. 1 is the top of a tree with four players, and 7, 8 and 9 have invited each other. In `pairs`, 1, 2 and 3 are connected, and so are 5 and 6.
+INVITES = {
+    "id": "invites",
+    "tables": {
+        "players": ["player_id INTEGER", "invited_by INTEGER"],
+        "pairs": ["player_id INTEGER", "other INTEGER"],
+    },
+    "notes": {},
+    "data": """
+        INSERT INTO players VALUES (1, NULL), (2, 1), (3, 1), (4, 2), (5, 4), (7, 9), (8, 7), (9, 8);
+        INSERT INTO pairs VALUES (1, 2), (2, 1), (2, 3), (3, 2), (5, 6), (6, 5);
+    """,
+}

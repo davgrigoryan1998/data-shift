@@ -471,7 +471,7 @@ class Film:
         left = self.write(self.point_to(node["left"], made))
         cols, rows = self.rows(left)
         cols = aliases or cols
-        self.step("Start", first, f"A `WITH RECURSIVE` block has two queries. The first one runs once, and gives the first {_n(len(rows))}.", self.result(cols, rows))
+        self.step("Start", first, f"A `WITH RECURSIVE` block has two queries. The first one runs once, and gives the first {_n(len(rows)) if len(rows) != 1 else 'row'}.", self.result(cols, rows))
         everything, last, n, before = list(rows), self.keep(left, cols), 1, len(rows)
         while rows and n < 200:
             sql = self.write(self.point_to(node["right"], {**made, name.lower(): last}))
@@ -999,7 +999,7 @@ def skip_to(skip: int | None) -> int:
 def watch(sql: str, company: str) -> dict:
     """The film for the page, or {"error": what's wrong with the query}."""
     try:
-        return {**film(sql, company), "note": NOTE if company in ("sample", "reports", "taps", "streaks") else ""}
+        return {**film(sql, company), "note": NOTE if company in ("sample", "reports", "taps", "streaks", "invites") else ""}
     except NoAnswer as exc:
         return exc.to_dict()
 

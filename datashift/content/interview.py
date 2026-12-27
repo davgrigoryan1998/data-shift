@@ -801,7 +801,7 @@ SQL = [
                  "Not really. If somebody sends money in a currency without a rate, it counts as euros, and nobody notices. Better: `CASE WHEN currency = 'EUR' THEN 1 ELSE rate END`, and a check that no other rate is missing."),
     },
     {
-        "id": "fe-team", "company": "fennbank", "title": "All the way down", "minutes": 12, "level": 3, "pattern": "A tree", "task": "3.4",
+        "id": "fe-team", "company": "fennbank", "title": "All the way down", "minutes": 12, "level": 3, "pattern": "A tree", "task": "4.R",
         "text": ("How many people work **below each manager**? Count the people who report to them directly, and also everybody further down.\n\n"
                  "Show only people who have somebody below them."),
         "columns": ["name", "people"], "key": "name",

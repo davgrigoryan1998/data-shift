@@ -796,6 +796,38 @@ a.task-row:hover { border-color: var(--line-2); transform: translateX(3px); }
 .st .vi-keys .st-day { width: 18px; height: 18px; }
 .st .vi-keys .st-run { width: 30px; height: 14px; }
 
+/* who invited whom, and who shares a device (4.R) */
+.iv { --g1: light-dark(#7446d6, #b79aff); --g2: light-dark(#0b7d8a, #48cbd8); --g3: light-dark(#a86400, #ffc24d); --g4: light-dark(#b8327a, #ff8fc4); --g5: light-dark(#2f6fd0, #86b6ff); --g6: light-dark(#5b7a12, #b3d65a); }
+.iv .tl-name { margin: 0; }
+.iv-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 14px 28px; }
+.iv figure { display: flex; flex-direction: column; margin: 0; }
+.iv figcaption { order: -1; margin-bottom: 8px; color: var(--muted); font-size: 0.82rem; font-weight: 600; }
+.iv svg { display: block; width: 100%; max-width: 380px; height: auto; margin: 0 auto; overflow: visible; }
+.iv-one svg { max-width: 440px; }
+.iv-line { fill: none; stroke: var(--line-2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: stroke 0.4s; }
+.iv-line.iv-round { stroke: var(--g3); stroke-width: 3; }
+.iv-line.iv-cut { stroke-dasharray: 2 6; }
+.iv-node circle { fill: var(--surface); stroke: var(--line-2); stroke-width: 2; transition: fill 0.4s, stroke 0.4s; }
+.iv-node text { fill: var(--text); font: 700 14px var(--sans); text-anchor: middle; font-variant-numeric: tabular-nums; }
+.iv .iv-id { fill: var(--muted); font: 600 11.5px var(--sans); text-anchor: start; }
+.iv .iv-left { text-anchor: end; }
+.iv-groups .iv-node text { font-size: 11px; }
+.iv-groups .iv-node text { transform: translateY(-1px); }
+.iv-has circle { fill: color-mix(in oklab, var(--g1) 18%, var(--surface)); stroke: var(--g1); }
+.iv-in circle { fill: color-mix(in oklab, var(--g3) 22%, var(--surface)); stroke: var(--g3); stroke-width: 3; }
+.iv-node.iv-bad circle { stroke: var(--bad); stroke-width: 3; stroke-dasharray: 5 4; }
+.iv-alone circle { stroke-dasharray: 3 4; }
+.iv-dev rect { fill: var(--muted); transition: fill 0.4s; }
+.iv-dev.iv-cut rect { fill: var(--surface-2); stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.iv-g1 { --mine: var(--g1); } .iv-g2 { --mine: var(--g2); } .iv-g3 { --mine: var(--g3); } .iv-g4 { --mine: var(--g4); } .iv-g5 { --mine: var(--g5); } .iv-g6 { --mine: var(--g6); }
+.iv-line[class*="iv-g"] { stroke: var(--mine); }
+.iv-node[class*="iv-g"] circle { fill: color-mix(in oklab, var(--mine) 24%, var(--surface)); stroke: var(--mine); }
+.iv-dev[class*="iv-g"] rect { fill: var(--mine); }
+.iv-key { width: 17px; height: 17px; border: 2px solid var(--line-2); border-radius: 50%; background: var(--surface); }
+.iv-key.iv-has { border-color: var(--g1); }
+.iv-key.iv-in { border-color: var(--g3); }
+.iv-key.iv-phone { width: 11px; border: 0; border-radius: 3px; background: var(--muted); }
+
 /* the funnel of a deposit (4.F), for two versions of the app */
 .fu { --step: light-dark(#0b7d8a, #48cbd8); }
 .fu-both { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 34px; }

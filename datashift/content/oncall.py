@@ -558,6 +558,29 @@ ONCALL = [
                  "No: the clocks went back, so there were two hours with the name 3", "No: `AT TIME ZONE` gives the wrong hour in winter"],
      "answer": 2,
      "explain": "At 4 o'clock, the clocks in Finland went back to 3, and the hour came again. So two real hours are on one pile. In UTC, they're two different hours, and each of them is normal. In March, the opposite happens: one hour of the night is missing."},
+    {"id": "oc-never-ends", "after": "4.R", "difficulty": 2, "npc": "sam", "title": "A job that needs four seconds runs for five hours",
+     "text": md("""
+        This job lists the games in every category. It has run every night for a year, and needs four seconds. Tonight, it's still running after five hours. The query is the same as yesterday, and the server is fine.
+
+        ```sql
+        WITH RECURSIVE inside AS (
+            SELECT category_id, category_id AS top
+            FROM categories
+            WHERE parent_id IS NULL OR category_id = 12
+            UNION ALL
+            SELECT c.category_id, i.top
+            FROM inside AS i
+            JOIN categories AS c ON c.parent_id = i.category_id
+        )
+        SELECT top, count(*) FROM inside GROUP BY top;
+        ```
+
+        Yesterday afternoon, somebody tidied up the categories: *Slots* (12) is now in *New games* (31). What do you check?
+     """),
+     "options": ["If the statistics of the table are old: run `ANALYZE categories`", "If somebody has added so many categories that the query needs more memory",
+                 "If *Slots* has lost its games, because its number has changed", "If *New games* is itself somewhere inside *Slots*: then the query goes round in a circle"],
+     "answer": 3,
+     "explain": "12 is in 31, and 31 is in 12. Every round finds the next category, and `UNION ALL` never says that it's done. Repair the data first. Then give the query a path or `UNION`, and the table a test that nobody is their own parent, so that one click can't stop a night again."},
     {"id": "oc-stale-mart", "after": "4.B", "difficulty": 2, "npc": "priya", "title": "The dashboard stopped on Tuesday",
      "text": md("""
         It's Friday. The revenue dashboard's last day is Tuesday, but the warehouse has bets up to this morning. The dashboard reads `marts.daily_ggr`.
