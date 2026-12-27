@@ -710,6 +710,62 @@ a.task-row:hover { border-color: var(--line-2); transform: translateX(3px); }
   .er-map > :nth-child(3) { order: 2; }
   .er-map > :nth-child(4), .er-map > :nth-child(6) { order: 3; }
 }
+
+/* the evening of five players (4.F): one line for each event, and the visits around them */
+.vi .tl-name, .fu .tl-name { margin: 0; }
+.vi { --air: 6px; --visit: light-dark(#7446d6, #b79aff); --event: light-dark(#4b5675, #c3cbe3); --pay: light-dark(#0b7d8a, #48cbd8); }
+.vi-lanes { display: flex; flex-direction: column; gap: 14px; }
+.vi-lane { display: grid; grid-template-columns: 46px minmax(0, 1fr) 84px; gap: 14px; align-items: center; }
+.vi-lane > strong { color: var(--muted); font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+.vi-track { position: relative; height: 46px; background: linear-gradient(var(--line-2), var(--line-2)) 0 50% / 100% 1px no-repeat; }
+.vi-event { position: absolute; top: 13px; width: 3px; height: 20px; margin-left: -1px; border-radius: 2px; background: var(--event); }
+.vi-event.vi-pay { background: var(--pay); }
+.vi-visit { position: absolute; top: 5px; height: 36px; border: 2px solid var(--visit); border-radius: 10px; background: color-mix(in oklab, var(--visit) 18%, var(--surface-2)); transform-origin: left; animation: vi-in 0.45s backwards cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.vi-visit.vi-wrong { border-color: var(--bad); border-style: dashed; background: color-mix(in oklab, var(--bad) 14%, var(--surface-2)); }
+@keyframes vi-in { from { opacity: 0; transform: scaleX(0.2); } }
+.vi-pause { position: absolute; top: 43px; transform: translateX(-50%); color: var(--text); font-size: 0.74rem; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.vi-n { display: inline-flex; align-items: center; gap: 5px; font-size: 0.86rem; font-weight: 700; white-space: nowrap; }
+.vi-n .ico { flex: none; width: 16px; height: 16px; color: var(--brand-ink); }
+.vi-n.bad .ico { color: var(--bad); }
+.vi-axis { position: relative; height: 20px; margin: 4px 98px 0 60px; color: var(--muted); font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+.vi-axis span { position: absolute; transform: translateX(-50%); }
+.vi-keys { display: flex; flex-wrap: wrap; gap: 6px 20px; color: var(--muted); font-size: 0.86rem; }
+.vi-keys span { display: inline-flex; align-items: center; gap: 8px; }
+.vi-keys i { position: static; margin: 0; animation: none; }
+.vi-keys .vi-visit { width: 24px; height: 16px; border-radius: 5px; }
+
+/* the funnel of a deposit (4.F), for two versions of the app */
+.fu { --step: light-dark(#0b7d8a, #48cbd8); }
+.fu-both { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 34px; }
+.fu-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 0 12px; }
+.fu-head strong { font: 700 1.05rem var(--display); }
+.fu-head span { color: var(--muted); font-size: 0.86rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.fu-grid { display: grid; grid-template-columns: minmax(0, 104px) minmax(0, 1fr) 34px; grid-template-rows: 34px 30px 34px 30px 34px 30px 34px; column-gap: 10px; align-items: center; }
+.fu-plot { grid-column: 2; grid-row: 1 / -1; align-self: stretch; }
+.fu-plot svg { display: block; width: 100%; height: 100%; }
+.fu-plot rect { fill: var(--step); }
+.fu-plot path { fill: var(--step); opacity: 0.24; }
+.fu-plot path.fu-bad { fill: var(--bad); opacity: 0.34; }
+.fu-new svg { animation: fu-in 0.6s cubic-bezier(0.2, 0.8, 0.3, 1); }
+@keyframes fu-in { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+.fu-door { grid-column: 1; font-size: 0.85rem; font-weight: 600; line-height: 1.2; }
+.fu-n { grid-column: 3; text-align: right; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+.fu-loss { grid-column: 2; z-index: 1; justify-self: center; padding: 1px 8px; border-radius: 99px; color: var(--muted); background: var(--surface-2); font-size: 0.76rem; font-weight: 600; white-space: nowrap; }
+.fu-loss.bad { color: var(--on-bad); background: var(--bad-fill); font-weight: 700; }
+.fu-ghost { opacity: 0.45; }
+.fu-ghost .fu-plot { filter: grayscale(1); }
+@media (max-width: 640px) {
+  .fu-both { grid-template-columns: minmax(0, 1fr); }
+  .vi { --air: 4px; }
+  .vi-visit { border-width: 1.5px; border-radius: 7px; }
+  .vi-lane { grid-template-columns: 34px minmax(0, 1fr) 62px; gap: 8px; }
+  .vi-lane > strong, .vi-n { font-size: 0.78rem; }
+  .vi-n .ico { width: 13px; height: 13px; }
+  .vi-event { width: 2px; }
+  .vi-axis { margin: 4px 70px 0 42px; font-size: 0.72rem; }
+  .vi-axis .vi-odd { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .vi-visit, .fu-new svg { animation: none; } }
 @media (prefers-reduced-motion: no-preference) {
   .er-fresh { stroke-dasharray: 1; animation: er-draw 0.8s 0.1s ease-out both; }
   .er-new { animation: er-hop 0.5s cubic-bezier(0.3, 1.5, 0.6, 1) both; }
@@ -864,7 +920,7 @@ pre.code code { display: block; width: max-content; min-width: 100%; background:
 .sf-table tr.piled td:first-child { border-left: 4px solid #245a47; }
 .sf-table td.new { animation: sf-new 0.5s ease-out; }
 @keyframes sf-new { from { background: #1f7a5c; } }
-.sf-note { max-width: none; padding: 0 16px 13px; background: #141c37; color: #97a3c6; font-size: 0.84rem; }
+.film .sf-note { max-width: none; padding: 0 16px 13px; background: #141c37; color: #97a3c6; font-size: 0.84rem; }
 .sf-own { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .sf-own .lc-out { width: 100%; }
 .sf-own .lc-out:empty { display: none; }

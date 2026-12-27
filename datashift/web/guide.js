@@ -12,7 +12,7 @@
     PRIMARY KEY FOREIGN REFERENCES UNIQUE CHECK DEFAULT GRANT REVOKE USAGE ROLE USER LOGIN PASSWORD PRIVILEGES TABLES TO RETURNING OVER PARTITION
     ROWS RANGE UNBOUNDED PRECEDING FOLLOWING CURRENT ROW INTERVAL FILTER ASC DESC NULLS FIRST LAST TRUE FALSE EXPLAIN ANALYZE BEGIN COMMIT
     ROLLBACK COPY FORMAT PARQUET HEADER CAST DATE TIMESTAMP TIME ZONE AT ATTACH DETACH INSTALL LOAD DESCRIBE SHOW QUALIFY TRUNCATE CASCADE
-    MATERIALIZED TEMP DAY DAYS MONTH HOUR FOR EACH EXECUTE OWNER ANY SOME GENERATED ALWAYS IDENTITY`) +
+    MATERIALIZED TEMP DAY DAYS MONTH HOUR MINUTE MINUTES FOR EACH EXECUTE OWNER ANY SOME GENERATED ALWAYS IDENTITY`) +
     "|" + words(`select from where group by order having limit join left inner cross on using as and or not in is null like between case when then
     else end distinct union all with over partition filter asc desc`);   // dbt models are in small letters. Not "day" or "date": those are columns
   const PY_WORDS = words(`False None True and as assert async await break class continue def del elif else except finally for from global if
@@ -514,6 +514,133 @@
     return box;
   }
 
+  // ------------------------------------------------------------ ```visits: one evening of five players. One line for each event, and around them the
+  // visits that the player's own files make of these events. app.js says how to ask for them
+  const HOURS = [0, 60, 120, 180, 240, 300, 360], TILL = 390;       // minutes after 18:00
+  function appVisits() {
+    const wait = el("p", "muted small", "The game reads your files …"), box = el("div", "tl vi", wait);
+    const place = (minute) => Math.min(100, minute / TILL * 100) + "%";
+    const clock = (minute) => String((18 + Math.floor(minute / 60)) % 24).padStart(2, "0") + ":" + String(minute % 60).padStart(2, "0");
+    let last = "";
+    function lane(p, mine) {
+      const at = p.steps.map((s) => s[0]), right = [];
+      at.forEach((m, i) => { if (i && m - at[i - 1] <= 30) right.at(-1)[1] = m; else right.push([m, m]); });
+      const same = mine && JSON.stringify(mine) === JSON.stringify(right), track = el("div", "vi-track");
+      (mine || []).forEach(([a, b], i) => {
+        const v = el("span", "vi-visit" + (same ? "" : " vi-wrong"));
+        v.style.left = "calc(" + place(a) + " - var(--air))";
+        v.style.width = "calc(" + place(b - a) + " + 2 * var(--air) + 2px)";
+        v.style.animationDelay = i * 120 + "ms";
+        v.title = "Visit " + (i + 1) + ": " + clock(a) + " to " + clock(b);
+        track.append(v);
+      });
+      p.steps.forEach(([m, name], i) => {
+        const line = el("i", "vi-event" + (name.startsWith("deposit") ? " vi-pay" : ""));
+        line.style.left = place(m);
+        line.title = clock(m) + " " + name;
+        track.append(line);
+        const pause = i ? m - at[i - 1] : 0;
+        if (pause >= 30 && pause < 40) {              // the two that are easy to get wrong
+          const note = el("small", "vi-pause", pause + " min");
+          note.style.left = place(m - pause / 2);
+          track.append(note);
+        }
+      });
+      const n = mine ? mine.length : 0;
+      const says = !mine ? el("span", "vi-n") : el("span", "vi-n" + (same ? "" : " bad"), ICON(same ? "check" : "x"), n ? n + (n === 1 ? " visit" : " visits") : "nothing");
+      const row = el("div", "vi-lane", el("strong", null, String(p.player)), track, says);
+      row.setAttribute("role", "listitem");
+      return { row, same };
+    }
+    box.follow = (load) => live(box, async () => {
+      let got;
+      try { got = await load(); } catch (e) { if (!last) wait.textContent = e.message; return; }
+      const mark = JSON.stringify([got.visits, got.error]);
+      if (mark === last) return;
+      last = mark;
+      const lanes = got.evening.map((p) => lane(p, got.visits && got.visits[p.player])), wrong = lanes.filter((l) => !l.same).length;
+      const list = el("div", "vi-lanes", ...lanes.map((l) => l.row)), axis = el("div", "vi-axis");
+      list.setAttribute("role", "list");
+      HOURS.forEach((m, i) => { const h = el("span", i % 2 ? "vi-odd" : null, clock(m)); h.style.left = place(m); axis.append(h); });
+      const sum = el("strong", "pg-sum"), note = el("p", "tl-note"), say = el("div", "pg-say", sum, note);
+      say.setAttribute("aria-live", "polite");
+      if (got.error && !got.visits) {
+        sum.textContent = "Your file doesn't run yet";
+        verdict(note, { bad: true, note: (got.error.file ? "`" + got.error.file + "`: " : "") + got.error.text });
+      } else if (!got.visits) {
+        sum.textContent = "How many visits do you see?";
+        note.className = "muted small";
+        note.append("As soon as ", el("code", null, "sql/4.F_visits.sql"), " runs, your visits appear here.");
+      } else {
+        sum.textContent = wrong ? wrong + (wrong === 1 ? " player isn't right yet" : " of 5 players aren't right yet") : "All five players are right";
+        const lost = got.evening.filter((p) => !got.visits[p.player].length).map((p) => p.player);
+        verdict(note, lost.length ? { bad: true, note: "Your files don't have player " + lost.join(" and player ") + ". Does every event have its player, in both versions of the app?" }
+          : wrong ? { bad: true, note: "Look at the pauses. A visit is over after more than 30 minutes without an event, and every player has visits of their own." }
+          : { bad: false, note: "A pause of 30 minutes is still the same visit, 31 are too long, and midnight doesn't matter." });
+      }
+      const keys = el("div", "vi-keys", el("span", null, el("i", "vi-event"), "an event"), el("span", null, el("i", "vi-event vi-pay"), "an event of a deposit"), got.visits && el("span", null, el("i", "vi-visit"), "a visit in your file"));
+      box.replaceChildren(el("p", "tl-name", "Saturday, 12 December. Every line is one event of a player."), el("div", "vi-plot", list, axis), keys, say);
+    });
+    return box;
+  }
+
+  // ------------------------------------------------------------ ```funnel: how many visits reach each step of a deposit, in both versions of the app
+  const DOORS = ["Opened the page", "Chose a way to pay", "Pressed the button", "The money is here"];
+  function funnel() {
+    const wait = el("p", "muted small", "The game reads your files …"), box = el("div", "tl fu", wait), HIGH = 34, GAP = 30;
+    let last = "", before = {};
+    function one(row, ghost) {
+      const [version, visits, ...n] = row, top = Math.max(n[0], 1), wide = n.map((x) => Math.min(100, x / top * 100));
+      const old = before[version] || wide.map(() => 0);
+      const loss = n.slice(1).map((x, i) => n[i] ? 1 - x / n[i] : 0), worst = Math.max(...loss);
+      const shape = (w) => w.map((x, i) => {
+        const y = i * (HIGH + GAP), next = w[i + 1];
+        const cls = next != null && (loss[i] === worst && worst > 0.2 || loss[i] < 0) ? "fu-bad" : "";
+        return '<rect x="' + (50 - x / 2) + '" y="' + y + '" width="' + Math.max(x, 0.6) + '" height="' + HIGH + '"/>' + (next == null ? "" :
+          '<path class="' + cls + '" d="M' + (50 - x / 2) + " " + (y + HIGH) + "H" + (50 + x / 2) + "L" + (50 + next / 2) + " " + (y + HIGH + GAP) + "H" + (50 - next / 2) + 'Z"/>');
+      }).join("");
+      const high = 4 * HIGH + 3 * GAP, plot = el("div", "fu-plot");
+      plot.innerHTML = '<svg viewBox="0 0 100 ' + high + '" preserveAspectRatio="none" aria-hidden="true">' + shape(wide) + "</svg>";
+      if (!ghost && old.join() !== wide.join()) plot.classList.add("fu-new");
+      before[version] = wide;
+      const cells = DOORS.flatMap((door, i) => {
+        const out = [el("span", "fu-door", door), el("b", "fu-n", ghost ? "" : NUMBER.format(n[i]))];
+        if (i < 3 && !ghost) {
+          const bad = loss[i] === worst && worst > 0.2 || loss[i] < 0;
+          out.push(el("span", "fu-loss" + (bad ? " bad" : ""), loss[i] < 0 ? NUMBER.format(n[i + 1] - n[i]) + " more?" : Math.round(loss[i] * 100) + "% leave"));
+        }
+        return out.map((c) => { c.style.gridRow = c.classList.contains("fu-loss") ? i * 2 + 2 : i * 2 + 1; return c; });
+      });
+      const fig = el("div", "fu-one" + (ghost ? " fu-ghost" : ""), el("p", "fu-head", el("strong", null, "Version " + version), ghost ? null : el("span", null, NUMBER.format(visits) + " visits")), el("div", "fu-grid", plot, ...cells));
+      return fig;
+    }
+    box.follow = (load) => live(box, async () => {
+      let got;
+      try { got = await load(); } catch (e) { if (!last) wait.textContent = e.message; return; }
+      const mark = JSON.stringify([got.funnel, got.error]);
+      if (mark === last) return;
+      last = mark;
+      const rows = got.funnel || [], fine = rows.length && rows.every((r) => r.slice(1).every((n) => typeof n === "number"));
+      const sum = el("strong", "pg-sum"), note = el("p", "tl-note"), say = el("div", "pg-say", sum, note);
+      say.setAttribute("aria-live", "polite");
+      if (got.error && !fine) {
+        sum.textContent = "Your file doesn't run yet";
+        verdict(note, { bad: true, note: (got.error.file ? "`" + got.error.file + "`: " : "") + got.error.text });
+      } else if (!fine) {
+        sum.textContent = rows.length ? "There's an empty number in your funnel" : "Your funnel comes here";
+        note.className = "muted small";
+        note.append(rows.length ? "Every row needs a version and five numbers." : el("span", null, "As soon as ", el("code", null, "sql/4.F_funnel.sql"), " runs, this picture shows your own numbers."));
+      } else {
+        const more = rows.some((r) => r.slice(3).some((n, i) => n > r[i + 2])), none = rows.find((r) => r[2] && !r[5]);
+        sum.textContent = more ? "A step is bigger than the one before it" : none ? "In version " + none[0] + ", nobody gets to the end" : "Both versions, step by step";
+        verdict(note, more ? { bad: true, note: "Nobody can choose a way to pay without opening the page. Do you count visits, or taps?" } : none ? { bad: true, note: "Is that true? A 0 can also mean that nobody has written it down." }
+          : { bad: false, note: "Compare the same step in both versions. Where is the difference big?" });
+      }
+      box.replaceChildren(el("p", "tl-name", "Visits that reach each step of a deposit"), el("div", "fu-both", ...(fine ? rows : [["4.9", 0, 100, 86, 78, 72], ["5.0", 0, 100, 86, 78, 72]]).map((r) => one(r, !fine))), say);
+    });
+    return box;
+  }
+
   // ------------------------------------------------------------ dress a rendered guide
   const CALLOUTS = [
     { cls: "see", icon: "eye", test: (p) => /^You should see/.test(p.textContent) && p.firstElementChild && p.firstElementChild.tagName === "EM" },
@@ -528,6 +655,8 @@
     root.querySelectorAll('pre.code[data-lang="memory"]').forEach((pre) => pre.replaceWith(memory(pre.textContent)));
     root.querySelectorAll('pre.code[data-lang="tables"]').forEach((pre) => pre.replaceWith(tables()));
     root.querySelectorAll('pre.code[data-lang="players"]').forEach((pre) => pre.replaceWith(players(pre.textContent)));
+    root.querySelectorAll('pre.code[data-lang="visits"]').forEach((pre) => pre.replaceWith(appVisits()));
+    root.querySelectorAll('pre.code[data-lang="funnel"]').forEach((pre) => pre.replaceWith(funnel()));
     root.querySelectorAll("pre.code").forEach((pre) => {
       const code = pre.querySelector("code");
       const before = pre.previousElementSibling ? pre.previousElementSibling.textContent : "";

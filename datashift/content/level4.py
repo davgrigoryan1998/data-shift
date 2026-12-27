@@ -1,6 +1,7 @@
 from ..checks import level4 as checks
 from ._md import md
 from .level4_diff import DIFF_TASK
+from .level4_events import EVENTS_TASK
 
 MART_STEP = md("""
     Write `pipelines/build_marts.py`. It needs only the warehouse, not Postgres, so it's a short script:
@@ -45,7 +46,7 @@ FRESH_STEP = md("""
 LEVEL = {
     "id": 4,
     "name": "The Data Warehouse",
-    "topic": "How warehouses work, advanced SQL, query cost",
+    "topic": "How warehouses work, advanced SQL, app events, query cost",
     "book": "Fundamentals of Data Engineering, Ch. 3, 6 and 8",
     "stage": "Playline grows: 90 people · 120,000 players",
     "blurb": "Your warehouse is the place where the whole company asks questions. Learn how warehouses are built and paid for, answer harder questions with advanced SQL, and stop a dashboard from burning money.",
@@ -483,6 +484,7 @@ LEVEL = {
             "debrief": [("daniel", "Now Marketing can see which months brought players who stayed. That changes their budget. Thank you!")],
         },
         DIFF_TASK,
+        EVENTS_TASK,
         # ------------------------------------------------------------------ 4.5
         {
             "id": "4.5",

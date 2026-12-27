@@ -28,15 +28,20 @@ class Wrong(Exception):
         self.error, self.tables = error, tables
 
 
-@contextmanager
 def database(**bets):
-    """A DuckDB connection with the four tables, and with a limit for the time. two_reports.fill says what `bets` can be."""
+    """The four tables of 4.D. two_reports.fill says what `bets` can be."""
+    return sandbox(lambda con: two_reports.fill(con, **bets))
+
+
+@contextmanager
+def sandbox(fill):
+    """A DuckDB connection in the memory, with a limit for the time. After `fill(con)` has made the tables, there's no way out of it."""
     import duckdb
     con = duckdb.connect(config={"memory_limit": "1GB", "threads": 2})
     over = threading.Event()
     timer = threading.Timer(SECONDS, lambda: (over.set(), con.interrupt()))
     try:
-        two_reports.fill(con, **bets)
+        fill(con)
         con.execute("SET TimeZone = 'UTC'")
         con.execute("SET enable_external_access = false")
         timer.start()

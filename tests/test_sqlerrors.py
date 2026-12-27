@@ -126,6 +126,19 @@ QUERIES = [
     ("SELECT * FROM bets ORDER BY DESC", "ORDER BY DESC", "the column is missing", "before `DESC`"),
     ("SELECT * FROM bets WHERE stake < (SELECT max(stake) bets)", "bets", "has no `FROM`", "Write `FROM bets`"),
     ("SELECT * FROM bets WHERE stake < (SELECT max(stake))", "SELECT max(stake)", "has no `FROM`", "the table"),
+    ("WITH a AS (SELECT * FROM bets, b AS (SELECT 1 AS x) SELECT * FROM a, b", "(", "nothing closes it", "before that comma"),
+    ("SELECT count(*) FILTER WHERE stake > 5 FROM bets", "FILTER WHERE", "there must be brackets", "`FILTER (WHERE …)`"),
+    ("SELECT sum(stake) OVER (ORDER BY placed_at PARTITION BY player_id) FROM bets", "PARTITION", "`PARTITION BY` comes first", "`OVER (PARTITION BY … ORDER BY …)`"),
+    # JSON, and time between two rows
+    ("SELECT '{\"a\": 1}'::json ->> stak FROM bets", "stak", "a key of the JSON", "`->> 'stak'`"),
+    ("SELECT '{\"stake\": 1}'::json ->> \"stk\" AS stk FROM games", '"stk"', "a key of the JSON", "`->> 'stk'`"),
+    ("SELECT '{\"a\": 1}'::json >> 'a'", ">>", "has three signs", "`->>`"),
+    ("SELECT lag(stake) FROM bets", "lag(stake)", "looks at other rows", "`OVER (ORDER BY …)`"),
+    ("SELECT sum(lag(stake) OVER (ORDER BY placed_at)) OVER (ORDER BY placed_at) FROM bets", None, "inside of another one", "`WITH` block"),
+    ("SELECT * FROM bets WHERE placed_at - placed_at > 30", "30", "is a length of time, and `30` is only a number", "`INTERVAL '30 minutes'`"),
+    ("SELECT status - status FROM bets", None, "can't take one text away from another", "real times"),
+    ("SELECT bool_or(status) FROM bets", "bool_or(status)", "`status` isn't a question", "`bool_or(status = …)`"),
+    ("SELECT bet_id FROM bets WHERE …", "…", "The `…` is still in your query", "your own part"),
     # functions, types and values
     ("SELECT sum() FROM bets", "sum()", "needs something in its brackets", "a column"),
     ("SELECT * FROM raw.bets", "raw.bets", "no table `raw.bets`", "`bets`"),
@@ -217,6 +230,10 @@ MESSAGES = [
     ("WITH a AS (SELECT 1 AS x), SELECT * FROM a", 'syntax error at or near "SELECT"', "SELECT *", ",", "no other block", "Delete the comma"),
     ("WITH a AS (SELECT * FROM b), b AS (SELECT 1 AS x) SELECT * FROM a", 'relation "b" does not exist', "b)", "b", "not ready here yet", "stand before it"),
     ("WITH a AS (SELECT * FROM a) SELECT * FROM a", 'relation "a" does not exist', "a)", "a", "reads from itself", "`WITH RECURSIVE a AS (…)`"),
+    ("SELECT username ->> 'a' FROM players", "operator does not exist: text ->> unknown", "->>", "->>", "takes something out of JSON, but there's a text before it", "`username::jsonb ->> …`"),
+    ("SELECT '{\"a\": {\"b\": 1}}'::json ->> 'a' ->> 'b'", "operator does not exist: text ->> unknown", "->> 'b'", "->>", "there's a text before it", "Only the last arrow"),
+    ("SELECT '{a: 1}'::json", "invalid input syntax for type json", "'{a", "'{a: 1}'", "This text isn't JSON", "double quotes"),
+    ("SELECT * FROM bets WHERE placed_at > now() - INTERVAL 30 MINUTE", 'syntax error at or near "30"', "30", "INTERVAL 30 MINUTE", "as a text, with quotes", "`INTERVAL '30 minutes'`"),
     ("CREATE TABLE x AS SELECT 1", "cannot execute CREATE TABLE AS in a read-only transaction", None, "CREATE", "only reads", "DBeaver"),
     ("SELECT stake / (stake - stake) FROM bets", "division by zero", None, "stake / (stake - stake)", "divided by 0", "`nullif(x, 0)`"),
 ]
@@ -332,6 +349,15 @@ class SqlErrorsTest(unittest.TestCase):
                     with self.assertRaises(NoAnswer) as said:
                         livecode.query(con, sql)
                     self.says(said.exception.why, mark, what, fix, sql)
+
+    def test_what_only_duckdb_says(self):
+        """It tries to read a text as JSON, and it knows INTERVAL without quotes."""
+        for sql, mark, what, fix in (("SELECT username ->> 'a' FROM players", None, "This text isn't JSON", "double quotes"),
+                                     ("SELECT * FROM bets WHERE placed_at - placed_at > INTERVAL 30", "INTERVAL 30", "minutes, hours or days", "`INTERVAL '30 minutes'`")):
+            with self.subTest(sql), livecode.database("sample") as con:
+                with self.assertRaises(NoAnswer) as said:
+                    livecode.query(con, sql)
+                self.says(said.exception.why, mark, what, fix, sql)
 
     def test_what_postgres_says(self):
         for sql, message, at, mark, what, fix in MESSAGES:

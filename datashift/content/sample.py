@@ -50,3 +50,28 @@ REPORTS = {
         INSERT INTO new_report VALUES (1, 'Malta', 3, 45.00), (2, 'Finland', 4, 50.00), (4, NULL, 1, 10.00), (5, 'Sweden', 1, 5.00);
     """,
 }
+
+# The same for task 4.F: a few taps in the app. The new version (5.0) has the player in another place. Player 7 comes twice. Player 8 has a pause of
+# exactly 30 minutes, so that's one visit. In `numbered_events`, player 7 taps two times on the same way to pay.
+TAPS = {
+    "id": "taps",
+    "tables": {
+        "raw_events": ["event JSON"],
+        "events": ["player_id INTEGER", "happened_at TIMESTAMP", "name TEXT"],
+        "marked": ["player_id INTEGER", "happened_at TIMESTAMP", "is_new INTEGER"],
+        "numbered_events": ["player_id INTEGER", "visit INTEGER", "name TEXT"],
+    },
+    "notes": {},
+    "data": """
+        INSERT INTO raw_events VALUES
+          ('{"name": "app_open", "player_id": 7, "app": {"version": "4.9"}}'), ('{"name": "game_open", "player_id": 7, "app": {"version": "4.9"}}'),
+          ('{"name": "app_open", "player_id": 9, "app": {"version": "4.9"}}'), ('{"name": "app_open", "player": {"id": 8}, "app": {"version": "5.0"}}');
+        INSERT INTO events VALUES
+          (7, '2026-12-12 18:00', 'app_open'), (8, '2026-12-12 18:02', 'app_open'), (7, '2026-12-12 18:04', 'deposit_open'), (8, '2026-12-12 18:32', 'game_open'),
+          (7, '2026-12-12 19:10', 'app_open'), (7, '2026-12-12 19:12', 'game_open');
+        INSERT INTO marked VALUES
+          (7, '2026-12-12 18:00', 1), (7, '2026-12-12 18:04', 0), (7, '2026-12-12 19:10', 1), (7, '2026-12-12 19:12', 0), (8, '2026-12-12 18:02', 1), (8, '2026-12-12 18:32', 0);
+        INSERT INTO numbered_events VALUES
+          (7, 1, 'app_open'), (7, 1, 'deposit_open'), (7, 1, 'deposit_method'), (7, 1, 'deposit_method'), (7, 2, 'app_open'), (7, 2, 'game_open'), (8, 1, 'deposit_open');
+    """,
+}

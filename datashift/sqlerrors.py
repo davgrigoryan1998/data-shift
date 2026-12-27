@@ -19,7 +19,7 @@ import unicodedata
 from collections.abc import Callable
 from typing import NamedTuple
 
-WORD = re.compile(r"""(?P<skip>--[^\n]*|/\*.*?\*/|\s+)|'(?:''|[^'])*'?|"(?:""|[^"])*"?|[‘’‚‛“”„‟´][^‘’‚‛“”„‟´\n]*[‘’‚‛“”„‟´]?|\d+(?:\.\d+)?|\w+|::|<=|>=|<>|!=|==|=>|=<|\|\||&&|.""", re.S)
+WORD = re.compile(r"""(?P<skip>--[^\n]*|/\*.*?\*/|\s+)|'(?:''|[^'])*'?|"(?:""|[^"])*"?|[‘’‚‛“”„‟´][^‘’‚‛“”„‟´\n]*[‘’‚‛“”„‟´]?|\d+(?:\.\d+)?|\w+|::|->>|->|>>|<=|>=|<>|!=|==|=>|=<|\|\||&&|.""", re.S)
 ORDER = ["WITH", "SELECT", "FROM", "WHERE", "GROUP", "HAVING", "ORDER", "LIMIT", "OFFSET"]
 SET = ("UNION", "EXCEPT", "INTERSECT")
 # Words that a typing mistake can hit. In two of them, the space is missing.
@@ -29,10 +29,12 @@ GLUED = {"GROUPBY": "GROUP BY", "ORDERBY": "ORDER BY", "PARTITIONBY": "PARTITION
          "ISNOT": "IS NOT", "NOTIN": "NOT IN", "UNIONALL": "UNION ALL"}
 KEYWORDS = {*KNOWN, *ORDER, *SET, "END", "ALL", "OUTER", "NATURAL", "OR", "EXISTS", "ANY", "RECURSIVE", "NULLS", "FIRST", "LAST", "ILIKE", "QUALIFY", "TRUE", "FALSE", "LATERAL",
             "TABLESAMPLE", "WINDOW", "FETCH", "FOR", "RETURNING"}
+ARROWS = {"->", "->>"}           # they take something out of JSON
 OPERATORS = {"=", "<", ">", "<=", ">=", "<>", "!=", "==", "+", "-", "*", "/", "%", "||", "::", "LIKE", "ILIKE"}
 COMPARING = {"=", "<", ">", "<=", ">=", "<>", "!="}
 HANGING = {"AND", "OR", "NOT", "WHERE", "ON", "HAVING", "BY", "SELECT", "FROM", "JOIN", "IN", "LIKE", "BETWEEN", "WHEN", "THEN", "ELSE", ",", *OPERATORS - {"*"}}
 NAMES = {"ORDER", "GROUP", "USER", "TABLE", "DESC", "ASC", "DEFAULT", "CHECK", "LIMIT", "OFFSET", "END", "COLUMN", "PRIMARY", "TO"}      # nobody can use these as a name without quotes
+WINDOWS = {"lag", "lead", "row_number", "rank", "dense_rank", "first_value", "last_value", "nth_value", "ntile", "percent_rank", "cume_dist"}
 SUMS = {"count", "sum", "avg", "min", "max", "string_agg", "array_agg", "stddev", "variance", "median", "bool_or", "bool_and", "any_value", "mode"}
 FINE = "‘’‚‛“”„‟´"         # quotes from Word, a phone or a web page
 
@@ -326,6 +328,8 @@ class Case:
                 return Advice("This bracket is open, and nothing closes it.", f"The list ends before `{ts[k].text}`, so write the `)` there.", (ts[opened].a, ts[opened].b))
             if good(put(t.a, ") "), almost=True) and not end:
                 return Advice("This bracket is open, and nothing closes it.", f"Write the `)` before `{t.text}`.", (ts[opened].a, ts[opened].b))
+            if t.text == "(" and i > 3 and ts[i - 1].up == "AS" and ts[i - 3].text == "," and good(put(ts[i - 3].a, ")"), almost=True):      # WITH a AS (SELECT … FROM bets, b AS (…
+                return Advice("This bracket is open, and nothing closes it.", f"The block ends before `{ts[i - 2].text} AS`, so write the `)` before that comma.", (ts[opened].a, ts[opened].b))
             if good(self.closed()):
                 return Advice("This bracket is open, and nothing closes it.", "Write the `)` at the end.", (ts[opened].a, ts[opened].b))
         if t.text == "," and clause in ("WHERE", "ON", "HAVING") and good(put(t.a, " AND ", t.b), almost=True):
@@ -387,6 +391,13 @@ class Case:
             return self.no_brackets()
         if t.text == "%" and b.up in ("LIKE", "ILIKE") or c.up in ("LIKE", "ILIKE") and t.text == "%":
             return Advice("The pattern after `LIKE` is a text, so it needs single quotes.", f"Write `{b.text} '{c.text}%'`." if b.up in ("LIKE", "ILIKE") else "For example `LIKE '%win'`.", (c.a, t.b))
+        if c.up == "INTERVAL" and re.fullmatch(r"\d+", t.text):                     # DuckDB can read INTERVAL 30 MINUTE, and PostgreSQL can't
+            unit = ts[i + 1].text.lower().rstrip("s") + "s" if i + 1 < len(ts) and re.fullmatch(r"(?i)(second|minute|hour|day|week|month|year)s?", ts[i + 1].text) else ""
+            return Advice("PostgreSQL wants a length of time as a text, with quotes around the number and its unit.", f"Write `INTERVAL '{t.text} {unit or 'minutes'}'`.", (c.a, ts[i + 1].b if unit else t.b))
+        if t.text != "(" and c.up == "FILTER":
+            return Advice("After `FILTER`, there must be brackets, with `WHERE` in them.", f"Write `FILTER (WHERE {t.text if _is_name(t) else '…'})`.", (c.a, t.b))
+        if t.up == "PARTITION" and any(x.up == "ORDER" for x in ts[max(0, i - 6):i]):
+            return Advice("In the brackets of `OVER`, `PARTITION BY` comes first, and `ORDER BY` after it.", "Change places: `OVER (PARTITION BY … ORDER BY …)`.", (t.a, t.b))
         if t.text != "(" and c.up == "OVER" or c.up == "PARTITION" and b.up == "OVER" or t.text == "(" and c.up == "PARTITION" and b.up == "OVER":
             return Advice("After `OVER`, there must be brackets.", "Everything about the window stands in them: `OVER (PARTITION BY … ORDER BY …)`.", ((c if c.up == "OVER" else b).a, t.b))
         if a.up == "OVER" and b.up == "PARTITION" and c.up == "BY":                 # PostgreSQL only gets lost after the BY
@@ -543,6 +554,10 @@ class Case:
         owners = [name for name, columns in self.tables.items() if plain.lower() in columns]
         mine = list(dict.fromkeys([x for alias, columns in real.items() for x in columns if not t or alias == t.lower()] + self.offers))
         i = self.index(at[0])
+        if plain == "…":
+            return Advice("The `…` is still in your query. In a guide, it marks a place that you fill yourself.", "Write your own part of the query there.")
+        if not t and 0 < i < len(self.toks) and self.toks[i - 1].text in ARROWS:
+            return self.json_key(i)
         if not sources and (missing := self.no_from(plain, owners)) is not None:
             return missing
         if raw and raw[0] in FINE and i < len(self.toks):
@@ -587,6 +602,10 @@ class Case:
         listed = next(((sources[a] or a, columns) for a, columns in real.items() if columns and (not t or a == t.lower())), None)
         return Advice(f"There's no column `{plain}` in the tables of this query." if not t else f"`{t}` has no column `{plain}`.",
                       f"`{listed[0]}` has {_list(listed[1]) if len(listed[1]) < 13 else ', '.join(f'`{x}`' for x in listed[1][:12]) + ', and more'}." if listed else "")
+
+    def json_key(self, i: int) -> Advice:
+        arrow, key = self.toks[i - 1].text, self.toks[i]
+        return Advice(f"After `{arrow}` comes a key of the JSON. Without single quotes, the database looks for a column with the name `{key.text.strip(FINE + chr(34))}`.", f"Write `{arrow} '{key.text.strip(FINE + chr(34))}'`.", (key.a, key.b))
 
     def no_from(self, c: str = "", owners: list[str] | None = None) -> Advice | None:
         """SELECT username, FORM players: the database reads FORM as a column, and complains about the first name that it doesn't know."""
@@ -744,6 +763,16 @@ class Case:
         return Advice(f"`{name}` comes from a function with `OVER`. These run after `{clause}`, so the numbers don't exist yet." if name else f"Functions with `OVER` run after `{clause}`, so their numbers don't exist yet.",
                       "Put this query in a `WITH` block" + (f", without that condition. Then a second query can filter `{name}`." if name else ", with a name for the new column. Then a second query can filter it."), at)
 
+    def window_alone(self, f: str = "") -> Advice:
+        i = next((i for i, t in enumerate(self.toks[:-1]) if self.toks[i + 1].text == "(" and (t.text.lower() == f.lower() if f else t.text.lower() in WINDOWS)), None)
+        name = self.toks[i].text if i is not None else f
+        return Advice((f"`{name}()` looks" if name else "This function looks") + " at other rows, so the database has to know which ones, and in which order.", "Write `OVER (ORDER BY …)` after it, or `OVER (PARTITION BY … ORDER BY …)`.",
+                      (self.toks[i].a, self.toks[self.on(i)].b) if i is not None else None)
+
+    def window_in_window(self) -> Advice:
+        return Advice("There's one function with `OVER` inside of another one. The database can only do one of them at a time.",
+                      "Take the inner one in a `WITH` block, and give its column a name. The query after it can use this name.")
+
     def nested(self) -> Advice:
         return Advice("There's one sum or count inside of another one. A `GROUP BY` only goes one step.", "Take the first step in a `WITH` block, and the second one in the query after it.")
 
@@ -803,10 +832,29 @@ class Case:
                 return Advice(f"Without quotes, `{date}` is a calculation: {five[0].text} minus {int(five[2].text)} minus {int(five[4].text)}.", f"A date needs single quotes: `'{date}'`.", (five[0].a, five[4].b))
         return None
 
-    def no_cast(self, a: str, b: str) -> Advice:
+    def how_long(self) -> Advice:
+        """A length of time next to a number: … <= 30, or INTERVAL 30."""
+        for i, t in enumerate(self.toks):
+            if t.up == "INTERVAL" and i + 1 < len(self.toks) and re.fullmatch(r"\d+", self.toks[i + 1].text) and (i + 2 == len(self.toks) or not _is_name(self.toks[i + 2])):
+                return Advice(f"`INTERVAL {self.toks[i + 1].text}` doesn't say if it's minutes, hours or days.", f"Write the unit, too: `INTERVAL '{self.toks[i + 1].text} minutes'`.", (t.a, self.toks[i + 1].b))
+        found = [i for i, t in enumerate(self.toks[1:], 1) if re.fullmatch(r"\d+", t.text) and self.toks[i - 1].text in COMPARING]
+        t = self.toks[found[0]] if len(found) == 1 else None
+        n = t.text if t else "30"
+        return Advice(f"A pause between two times is a length of time, and `{n}` is only a number. {n} minutes, hours or days?", f"Write the unit, too: `INTERVAL '{n} minutes'`.", (t.a, t.b) if t else None)
+
+    def no_cast(self, a: str, b: str) -> Advice | None:
+        if "int" in a.lower() and b.upper() == "INTERVAL":
+            if any(t.up == "INTERVAL" for t in self.toks):
+                return self.how_long()
+            return Advice("Somewhere, there's an `INTERVAL` with a number and no unit. Minutes, hours or days?",          # DuckDB only notices it when somebody asks the view
+                          "Write both in quotes, for example `INTERVAL '30 minutes'`." + (" It isn't in this query, so look at the view that it reads." if self.toks else ""))
+        if not self.toks:
+            return None
         return self.bare_date() or Advice(f"The database can't turn {_kind(a)} into {_kind(b)}.", "Is it the right column?")
 
     def operator(self, sign: str, given: str) -> Advice:
+        if sign == ">>" and re.search(r"-\s*>>", self.sql):            # event - >> 'name'
+            return self.arrow(sign)
         kinds = re.split(r",\s*(?![^(]*\))", given)
         if len(kinds) == 1:
             return Advice(f"Before `{sign}`, something is missing.", "A sign like this needs a value on both sides.")
@@ -824,6 +872,12 @@ class Case:
         if sign in ("=>", "=<", "&&", "=="):
             return self.no_sign(sign)
         left, found, right = self.sides()
+        if "a length of time" in (kinds := (_kind(a), _kind(b))) and "number" in kinds[0] + kinds[1] and (not sign or sign in COMPARING):
+            return self.how_long()
+        if (sign or found) == "-" and kinds == ("a text", "a text"):
+            return Advice("Both of them are texts, and the database can't take one text away from another.", "Are there dates or times in them? Then turn both into real times first, with `CAST(… AS timestamp)`.", self.at if found else None)
+        if sign in ARROWS or sign == ">>" and "JSON" in kinds:
+            return self.arrow(sign, kinds[0])
         if not left or _kind(a) == _kind(b):
             return Advice(f"These two values don't fit together: one is {_kind(a)}, and the other one {_kind(b)}.")
         number = next((x for x in (left, right) if re.fullmatch(r"\d+(\.\d+)?", x)), "")
@@ -832,6 +886,19 @@ class Case:
         return Advice(f"`{left}` is {_kind(a)}, and `{right}` is {_kind(b)}. The database doesn't know how to put them together with `{found}`.",
                       f"Is it the right column? If yes, compare it with a text: `'{number}'`." if number and "a text" in both and found in ("=", "<>", "!=") else
                       f"To move a date, add a length of time: `{left} {found} interval '{number} day{'' if number == '1' else 's'}'`." if number and "date" in _kind(a) and found in "+-" else f"Is it the right column? If yes, {turn}.")
+
+    def arrow(self, sign: str, kind: str = "") -> Advice:
+        i = next((i for i, t in enumerate(self.toks) if t.text == sign and (not self.at or t.a >= self.at[0])), None)
+        at = (self.toks[i].a, self.toks[i].b) if i is not None else None
+        if sign == ">>":
+            return Advice("The arrow that takes a text out of JSON has three signs: `->>`.", "Write `->>`, without a space in it.", at)
+        name = self.toks[i - 1].text if i else "x"
+        return Advice(f"`{sign}` takes something out of JSON, but there's {kind} before it.",
+                      f"Is JSON written in this text? Then turn it into JSON first: `{name}::jsonb {sign} …`." if kind == "a text" and not name.startswith("'") else
+                      "Only the last arrow of a row is `->>`, because it gives a text. All the arrows before it are `->`." if kind == "a text" else "Is it the right column?", at)
+
+    def not_json(self) -> Advice:
+        return Advice("This text isn't JSON.", "In JSON, all names and texts have double quotes, and there's no comma after the last one: `{\"name\": \"app_open\"}`. Is it the right column?")
 
     def cannot_read(self, value: str, kind: str = "timestamp") -> Advice:
         says = _kind(kind)
@@ -872,6 +939,9 @@ class Case:
                 return Advice(f"`{name}()` needs numbers, but this column is a text.", "Is it the right column? If there are really numbers in it, turn them into numbers first: `x::numeric`.", at)
             if kinds and kinds[-1] == "a text" and name in ("date_trunc", "to_char", "extract", "date_part"):
                 return Advice(f"`{name}()` needs a date, but this column is a text.", "Is it the right column? If there are really dates in it, turn them into dates first: `x::timestamp`.", at)
+            if name in ("bool_or", "bool_and") and kinds != ["yes or no"]:
+                inside = self.sql[self.toks[i + 2].a:self.toks[self.on(i) - 1].b] if self.on(i) > i + 2 else "x"
+                return Advice(f"`{name}()` asks every row a question with yes or no, and `{inside}` isn't a question.", f"Compare it with something: `{name}({inside} = …)`.", at)
             if not kinds:
                 return Advice(f"`{name}()` needs something in its brackets.", "Most of the time, it's a column.", at)
             return Advice(f"`{name}()` exists, but not for these values" + (f": you gave it {' and '.join(kinds)}." if kinds else "."), "Look at the order of the values in the brackets, and at their types.", at)
@@ -1047,6 +1117,8 @@ class Case:
         """SELECT cast(stak AS int) AS stak: the only `stak` that DuckDB knows is the new name behind AS."""
         ts = self.toks
         at = next(((t.a, t.b) for i, t in enumerate(ts) if t.text.strip('"').lower() == c.lower() and not (i and ts[i - 1].up == "AS")), None)
+        if at and (i := self.index(at[0])) and ts[i - 1].text in ARROWS:
+            return self.json_key(i)
         behind = self.new_name(c, at[0]) if at else ""
         if any(t.text.strip('"').lower() == c.lower() for t in tokens(behind)):
             near = difflib.get_close_matches(c.lower(), [x for columns in self.tables.values() for x in columns], 1, 0.7)
@@ -1067,7 +1139,7 @@ class Case:
 
 
 # These rules read the message and its DETAIL, and that's enough. The query only makes the answer a little better.
-ALONE = {"there_twice", "one_row_twice", "twice_already", "points_nowhere", "still_needed", "empty", "breaks_rule", "old_rows", "own_number", "first_of_each", "needed_by", "no_unique",
+ALONE = {"no_cast", "there_twice", "one_row_twice", "twice_already", "points_nowhere", "still_needed", "empty", "breaks_rule", "old_rows", "own_number", "first_of_each", "needed_by", "no_unique",
          "two_keys", "other_type", "not_here", "not_alone"}
 # The words of PostgreSQL and of DuckDB -> what to do with them. The names in the groups are the arguments.
 RULES = [(re.compile(rule, re.I), call) for rule, call in (
@@ -1118,7 +1190,9 @@ RULES = [(re.compile(rule, re.I), call) for rule, call in (
     (r"aggregate functions are not allowed in (?P<clause>WHERE|GROUP BY|JOIN conditions|FILTER)", "sum_in"),
     (r"(?P<clause>WHERE|HAVING|GROUP BY) clause cannot contain window functions", "window_in"),
     (r"window functions are not allowed in (?P<clause>WHERE|HAVING|GROUP BY)", "window_in"),
-    (r"aggregate function calls cannot (?:be nested|contain window function calls)", "nested"),
+    (r"aggregate function calls cannot contain window function calls|window function calls cannot be nested", "window_in_window"),
+    (r"aggregate function calls cannot be nested", "nested"),
+    (r"window function (?P<f>\w+) requires an OVER clause|Window functions are not supported here", "window_alone"),
     (r"more than one row returned by a subquery", "many_rows"),
     (r"subquery returns \d+ columns|subquery must return only one column|subquery has too many columns", "many_columns"),
     (r"each (?:UNION|EXCEPT|INTERSECT) query must have the same number of columns|Set operations can only apply to expressions with the same number", "union"),
@@ -1128,6 +1202,7 @@ RULES = [(re.compile(rule, re.I), call) for rule, call in (
     (r"for SELECT DISTINCT, ORDER BY expressions must appear", "distinct_order"),
     (r"operator does not exist: (?P<a>[\w \[\]]+?) (?P<sign>[^\w\s]+|~~\*?) (?P<b>[\w \[\]]+)", "compare"),
     (r"Cannot compare values of type (?P<a>.+?) and (?:values of )?type (?P<b>[\w(), ]+?)(?: -|$|\n)", "compare"),
+    (r"invalid input syntax for type jsonb?\b|Malformed JSON", "not_json"),
     (r"invalid input syntax for type (?P<kind>[\w ]+): \"(?P<value>.*?)\"", "cannot_read"),
     (r"date/time field value out of range: \"(?P<value>.*?)\"", "cannot_read"),
     (r"(?:invalid )?(?P<kind>timestamp|date) field (?:value out of range|format): \"(?P<value>.*?)\"", "cannot_read"),

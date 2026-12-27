@@ -954,7 +954,7 @@ LEVEL = {
                 spark.stop()
                 ```
 
-                `createOrReplaceTempView` gives a DataFrame a name, so that you can use it in SQL. You know the rest from Level 1:
+                `createOrReplaceTempView` gives a DataFrame a name, so that you can use it in SQL. You know the rest from task 4.F:
 
                 - **steps:** `lag` gets the time of the event before, for each player.
                 - **numbered:** a pause of more than 30 minutes counts as 1. The running count gives each visit a number.

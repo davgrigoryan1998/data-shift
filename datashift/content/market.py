@@ -72,6 +72,8 @@ TAUGHT = [
      "say": "I've counted live bets in windows of five minutes, by the time when they happened. Bets that arrive a bit late still go into the right window."},
     {"id": "api", "name": "APIs", "find": r"(?:REST(?:ful)? ?)?APIs?|webhooks?|REST(?:ful)?(?: services)?", "tasks": ["12.2", "12.3"], "share": None,
      "say": "I've written a client for a partner's API: page after page, only what's new, slower when they ask for it, and with a clear end when they're down."},
+    {"id": "events", "name": "App events and JSON", "find": r"JSONB?|semi[- ]structured(?: data)?|event tracking|tracking (?:plans?|data)|(?:product|app|user|behaviou?ral|web) events?(?: data)?|event data|clickstreams?(?: data)?|sessioni[sz]ation|(?:conversion |product )?funnels?|product analytics", "tasks": ["4.F", "2.6"], "share": None,
+     "say": "I've turned raw JSON events of an app into sessions and a funnel, with window functions. The new version had other names for the same things. After I had repaired that, the funnel showed a button that didn't work on one system."},
     {"id": "contracts", "name": "Data contracts", "find": r"data contracts?|contracts(?=, (?:tests|lineage|monitoring))|schema (?:evolution|registry|changes|management)", "tasks": ["5.B"], "share": None,
      "say": "After a new sign-up form had changed our country codes, I wrote a data contract: which columns, which values, and who to call before something changes."},
     {"id": "reports", "name": "Reports and dashboards", "family": "bi", "find": r"dashboards?|data[- ]visuali[sz]ations?|reporting(?! (?:to|line|directly))|semantic layers?", "wide": r"BI(?: tools?)?|business intelligence(?: tools?)?|(?:data )?visuali[sz]ation tools?", "tasks": ["8.3", "8.4"], "share": 34,

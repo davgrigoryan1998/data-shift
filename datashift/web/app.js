@@ -629,6 +629,8 @@
     livePicture(el, m, ".mm", "memory");
     livePicture(el, m, ".er", "tables");
     livePicture(el, m, ".sq", "players");
+    livePicture(el, m, ".vi", "visits");
+    livePicture(el, m, ".fu", "visits");
     let ticked = m.time.ticked;
     if (!ticked) {
       try { ticked = JSON.parse(localStorage.getItem(stepKey(m.id)) || "[]"); } catch (e) { ticked = []; }

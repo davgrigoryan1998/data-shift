@@ -463,6 +463,24 @@ ONCALL = [
                  "Some players paid the same amount twice on one day, and `UNION` keeps only one of these rows", "The payments of the last hour haven't been loaded yet"],
      "answer": 2,
      "explain": "`UNION` throws away repeated rows, also when they come from the same table. Two payments of €20 on one day are two payments. `UNION ALL` keeps them."},
+    {"id": "oc-json-text", "after": "4.F", "difficulty": 2, "npc": "maya", "title": "€20 is more than €100",
+     "text": md("""
+        We have to look at every deposit of more than €100. Since we read them from the events of the app, the list is much too long. There are deposits of €20 and €50 in it:
+
+        ```sql
+        SELECT event ->> 'player_id' AS player_id,
+               event -> 'data' ->> 'amount' AS amount
+        FROM raw_events
+        WHERE event ->> 'name' = 'deposit_done'
+          AND event -> 'data' ->> 'amount' > '100';
+        ```
+
+        What's wrong with this query?
+     """),
+     "options": ["`->>` gives a text. As a text, `'20'` comes after `'100'`, like in a dictionary", "The amounts are in cents, so the limit has to be 10000",
+                 "The first arrow has to be `->>`, too, because `amount` is a number", "Some events are there twice, and their amounts are added up"],
+     "answer": 0,
+     "explain": "Texts are compared letter by letter, and 2 comes after 1. Turn the amount into a number first: `CAST(event -> 'data' ->> 'amount' AS DECIMAL(10,2)) > 100`."},
     {"id": "oc-stale-mart", "after": "4.B", "difficulty": 2, "npc": "priya", "title": "The dashboard stopped on Tuesday",
      "text": md("""
         It's Friday. The revenue dashboard's last day is Tuesday, but the warehouse has bets up to this morning. The dashboard reads `marts.daily_ggr`.

@@ -48,6 +48,7 @@ RECAP = {
     "4.3": "You showed the trend with an average over seven days. With gaps in the data, only [[`RANGE`]] means \"the last seven days\", and `ROWS` doesn't.",
     "4.4": "You put players into groups by the month when they signed up. Such a group is a [[cohort]], and how many come back is the [[retention]].",
     "4.D": "The totals of two reports were the same, and half of the players were wrong. [[`EXCEPT`]] and a [[`FULL JOIN`]] showed which ones.",
+    "4.F": "You gave every app event the number of its visit: [[`lag`]] finds the pause, and a [[running total]] counts them. The 0 in a funnel was only a new name.",
     "4.5": "You sorted changes into cheaper and not cheaper. Fewer columns and partitions save money, and [[`LIMIT`]] saves nothing.",
     "4.B": "A dashboard counted all bets again every minute. You gave it a small, finished table, a [[mart]], and the cost fell by 99%.",
     # Level 5

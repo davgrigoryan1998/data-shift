@@ -483,7 +483,7 @@ SQL = [
                  "Yes: `lag(day)` finds the day before. If it isn't yesterday, a new streak begins (1, otherwise 0). A running total of these ones gives each streak a number."),
     },
     {
-        "id": "hu-sessions", "company": "hummi", "title": "One sitting", "minutes": 12, "level": 3, "pattern": "Sessions", "task": "11.6",
+        "id": "hu-sessions", "company": "hummi", "title": "One sitting", "minutes": 12, "level": 3, "pattern": "Sessions", "task": "4.F",
         "text": ("When somebody starts the next song **more than 30 minutes** after the start of the one before, we say that a new session begins.\n\n"
                  "How many sessions does each user have?"),
         "columns": ["user_id", "sessions"], "key": "user_id",

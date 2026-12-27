@@ -11,6 +11,7 @@ from datashift.content import LEVELS, MISSIONS, NPCS
 from datashift.content.design import CASES
 from datashift.content.experience import ITEMS
 from datashift.content.interview import COMPANIES
+from datashift.content.portfolio import PORTFOLIO
 
 WEB = REPO / "datashift" / "web"
 SCRIPTS = ("app.js", "guide.js", "film.js", "sqlfilm.js", "art.js", "chart.js", "icons.js", "live.js", "rounds.js", "jobs.js", "plan.js", "show.js", "errors.js", "back.js")
@@ -173,6 +174,13 @@ class WebTest(unittest.TestCase):
         self.assertEqual(set(re.findall(r"\]\((#[^)]*)\)", guides)), {"#error"})
         self.assertIn('class="to-error"', read("md.js"))
         self.assertIn('closest(".to-error")) openErrors()', read("app.js"))
+
+    def test_the_files_in_the_portfolio(self):
+        """The preview shows only the name of a file, because its link is for GitHub. In md.js, code is already a number between two zero bytes."""
+        rule = re.compile(re.search(r's = s\.replace\(/(\\\[\(\\u0000.+)/g, "\$1"\);', read("md.js"))[1])
+        for task, p in PORTFOLIO.items():
+            for file in p.get("files", []):
+                self.assertEqual(rule.sub(r"\1", f"Code: [\x001\x00]({file})."), "Code: \x001\x00.", task)
 
     def test_every_part_of_an_interview_has_a_picture(self):
         drawn = set(re.findall(r"^    (\w+): \(\) => rect\(0, 0, 320, 150", read("art.js"), re.M))

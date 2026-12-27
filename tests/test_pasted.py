@@ -437,6 +437,30 @@ class DatabaseTest(PastedCase):
                 wrong += bool(out["why"] and out["why"]["lines"] and not out["note"])
         self.assertLess(wrong, total * 0.02)            # two queries can have the same word at the same place
 
+    def test_a_text_that_is_not_json(self):
+        """The message names no word, but at its place there must be a text in quotes."""
+        sql = "SELECT '{a: 1}'::json"
+        text = self.dbeaver(sql, "invalid input syntax for type json", 8)
+        self.assertIn("isn't JSON", self.read(text, sql, lambda: TABLES)["why"]["what"])
+        self.assertIsNone(self.read(text, "SELECT stake FROM bets", lambda: TABLES)["why"])
+
+    def test_a_key_of_json_without_quotes(self):
+        """DuckDB names no place for it. The game looks for the arrow in the files of today."""
+        helpers.fresh_root("sql")
+        text = 'D .read sql/a.sql\nBinder Error: Column "event_id" referenced that exists in the SELECT clause - but this column cannot be referenced before it is defined'
+        self.assertEqual(self.read(text)["needs"], "query")
+        put("sql/a.sql", "SELECT event ->> event_id AS event_id\nFROM raw_events;")
+        out = self.read(text)
+        self.assertIn("a key of the JSON", out["why"]["what"])
+        self.assertIn("`sql/a.sql`, line 1", out["where"])
+
+    def test_a_length_of_time_without_its_unit(self):
+        error = "Conversion Error: Unimplemented type for cast (INTEGER -> INTERVAL)"
+        self.assertIn("a number and no unit", self.read(error)["why"]["what"])
+        self.assertIn("the view that it reads", self.read("D SELECT count(*) FROM numbered_events;\n" + error)["why"]["fix"])
+        self.assertIn("`INTERVAL 30` doesn't say", self.read("D SELECT INTERVAL 30;\n" + error)["why"]["what"])
+        self.assertIsNone(self.read("Conversion Error: Unimplemented type for cast (INTEGER -> DATE)")["why"])
+
     def test_the_word_has_moved(self):
         """The player has changed something above it since then. If the name stands only once in the query, nothing else can be meant."""
         text = self.dbeaver("SELECT country, usernme FROM players", 'column "usernme" does not exist', 17)

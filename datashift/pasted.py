@@ -765,10 +765,16 @@ def _query(sql: str, said: Said, tables, alone: bool = False) -> tuple[dict, str
     return best
 
 
+LATER = re.compile(r'(?:Binder Error: )?Column "(\w+)" referenced that exists in the SELECT clause')          # SELECT event ->> name AS name. DuckDB names no place
+
+
 def _saved(said: Said, tables) -> tuple[dict, Mine] | None:
     """The query, if it stands in one of the player's files of today, and the word at the place is the one in the message."""
-    files = sorted((ROOT / "sql").glob("*.sql"), key=lambda f: -f.stat().st_mtime)[:20] if said.position or said.row else []
+    key = LATER.match(said.text)
+    files = sorted((ROOT / "sql").glob("*.sql"), key=lambda f: -f.stat().st_mtime)[:20] if said.position or said.row or key else []
     for file in files:
+        if key and not (file.stat().st_size < 50_000 and re.search(rf"->>?\s*{key[1]}\b", _text(file))):
+            continue
         if time.time() - file.stat().st_mtime < 86_400 and file.stat().st_size < 50_000 and (found := _query(_text(file), said, tables)) and found[0]["what"]:
             return found[0], Mine(file, f"sql/{file.name}", "")
     return None
@@ -784,6 +790,7 @@ def _typed(lines: list[str]) -> list[str]:
     if sum(map(len, lines := lines[-300:])) > 30_000:
         return []
     rows = [re.sub(r"^(?:\w+[=\-'\"(*][#>] |(?:memory )?D |[·‣] )", "", line) for line in lines]
+    rows = [row for row in rows if not re.match(r"\.[a-z]+\b", row)]          # .read sql/a.sql is for DuckDB, and no part of a query
     starts = [i for i in range(len(rows) - 1, -1, -1) if QUERY.match(rows[i]) and not rows[i][:1].isspace()][:3]
     return ["\n".join(rows[i:]).strip("\n") for i in ([0] if starts or 0 < sum(1 for row in rows if row) < 40 else []) + starts]
 
@@ -846,6 +853,8 @@ def _word(sql: str, place: tuple[int, int], said: Said) -> int:
         here, after = toks[i].text, toks[i + 1].text if i + 1 < len(toks) else ""
         if here in (".", ",", ")", ";"):
             return 0
+        if said.text.startswith("invalid input syntax for type json"):         # it points at the text that isn't JSON
+            return 2 * (here[0] == "'")
         if said.text.startswith("SELECT *"):
             return 2 * (here == "*")
         if said.text.startswith("count(*) must"):

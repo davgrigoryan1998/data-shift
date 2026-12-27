@@ -44,6 +44,8 @@ PORTFOLIO = {
             "files": ["sql/4.4_cohorts.sql"]},
     "4.D": {"title": "A report migration, checked row by row", "text": "Compared a rewritten monthly report with the old system's version, player by player. Behind a 99.99% match, 592 players were different. Found the four mistakes in the query, and explained the last three differences.",
             "files": ["sql/4.D_compare.sql", "sql/4.D_new_report.sql"]},
+    "4.F": {"title": "App events: sessions and a deposit funnel", "text": "Turned 19,363 raw JSON events into clean tables (repeated events, schema drift between two app versions), grouped them into sessions with window functions, and built a funnel. It showed a button that didn't work for one way to pay on one system.",
+            "files": ["sql/4.F_events.sql", "sql/4.F_visits.sql", "sql/4.F_funnel.sql"]},
     "4.B": {"title": "Cut a dashboard's warehouse cost by 99%", "text": "Replaced a dashboard that re-aggregated all raw bets every minute with a daily mart rebuilt after each load, verified from the query plan.",
             "files": ["pipelines/build_marts.py", "sql/4.B_dashboard.sql"]},
     "5.2": {"title": "A dbt project on DuckDB", "text": "Set up dbt with declared sources and staging models, built in dependency order with `dbt build`.",
