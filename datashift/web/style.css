@@ -790,6 +790,40 @@ a.task-row:hover { border-color: var(--line-2); transform: translateX(3px); }
 .cp-is-hole code { color: #ff8a7a; font-family: var(--sans); font-weight: 600; }
 .cp-is-gap code { color: #8792b3; font-family: var(--sans); }
 
+/* 3.G: the commits in the shared repository */
+.gt { --you: light-dark(#0b8a5f, #35d39a); --sam: light-dark(#2f6fdf, #7fabff); --lena: light-dark(#8a93ac, #8f9abb); }
+.gt .tl-name { margin: 0; }
+.gt-graph { display: flex; gap: 12px; }
+.gt-graph svg { flex: none; overflow: visible; }
+.gt-line { fill: none; stroke: var(--line-2); stroke-width: 2.5; }
+.gt-dot { stroke: var(--surface-2); stroke-width: 3; paint-order: stroke; }
+.gt-you { fill: var(--you); }
+.gt-sam { fill: var(--sam); }
+.gt-lena { fill: var(--lena); }
+.gt-not { fill: var(--surface-2); stroke: var(--sam); stroke-width: 2; stroke-dasharray: 3 3; }
+.gt .gt-rows { flex: 1; gap: 0; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.gt .gt-row { box-sizing: border-box; display: flex; max-width: none; align-items: center; justify-content: space-between; gap: 10px; margin: 0; padding: 0; }
+.gt-text { min-width: 0; }
+.gt-text strong { display: block; overflow: hidden; font-weight: 600; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.gt-text small { display: block; color: var(--muted); font-size: 0.8rem; line-height: 1.35; }
+.gt-text small code { padding: 0; border: 0; background: none; font-size: 0.95em; }
+.gt-ghost strong { color: var(--muted); }
+.gt-refs { display: flex; flex: none; gap: 6px; }
+.gt-ref { padding: 1px 9px; border: 1.5px solid var(--you); border-radius: 99px; background: color-mix(in oklab, var(--you) 14%, var(--surface)); font: 600 0.76rem/1.6 var(--mono); white-space: nowrap; }
+.gt-far { border-color: var(--sam); background: color-mix(in oklab, var(--sam) 14%, var(--surface)); }
+.gt-ghost .gt-ref { border-style: dashed; font-family: var(--sans); }
+.gt-want { display: flex; flex-direction: column; gap: 9px; }
+.gt-rules { display: flex; flex-wrap: wrap; gap: 8px; }
+.gt-rule { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border: 1.5px dashed var(--line-2); border-radius: 99px; color: var(--muted); font-size: 0.88rem; }
+.gt-rule .ico { flex: none; width: 16px; height: 16px; }
+.gt-there { border: 1.5px solid var(--you); background: color-mix(in oklab, var(--you) 12%, var(--surface)); color: var(--text); }
+.gt-lost { border: 1.5px solid var(--bad); color: var(--bad); }
+.gt .pg-say { min-height: 84px; }
+@media (max-width: 560px) {
+  .gt-refs { flex-direction: column; gap: 3px; align-items: flex-end; }
+  .gt-ref { padding: 0 7px; font-size: 0.7rem; }
+}
+
 /* 2.C: the player's own classes as a family */
 .fa { --kin: light-dark(#7446d6, #b79aff); --way: light-dark(#0b7d8a, #48cbd8); }
 .fa .tl-name { margin: 0; }

@@ -38,6 +38,8 @@ PORTFOLIO = {
             "files": ["sql/3.E_indexes.sql"]},
     "3.4": {"title": "Daily KPIs from the warehouse", "text": "Clarified a vague request, then built daily settled GGR by UTC settlement date from the warehouse, matching the source.",
             "files": ["sql/3.4_daily.sql"]},
+    "3.G": {"title": "Teamwork in one repository", "text": "Solved a merge conflict so that both changes survived, found a merge that was clean for Git but showed amounts 100 times too big, and recovered a lost commit with the reflog.",
+            "files": []},
     "3.B": {"title": "Reconciliation and a silent-data-loss fix", "text": "Found changes with backdated timestamps that an incremental load skipped, built an automatic reconciliation, and fixed the pipeline by re-checking mutable rows.",
             "files": ["pipelines/reconcile.py", "pipelines/ingest_bets.py"]},
     "4.3": {"title": "A 7-day moving average", "text": "Daily GGR with a RANGE-based 7-day moving average, computed over the full history before filtering.",

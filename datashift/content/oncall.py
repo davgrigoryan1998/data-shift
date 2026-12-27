@@ -427,6 +427,26 @@ ONCALL = [
                  "Restart the app", "Create a second index, so the first one is ready sooner"],
      "answer": 1,
      "explain": "A normal CREATE INDEX lets people read, but it stops all writing until it's ready. With CONCURRENTLY it takes longer, and the app goes on."},
+    {"id": "oc-clean-merge", "after": "3.G", "difficulty": 2, "npc": "jonas", "title": "Two good changes, one broken night",
+     "text": md("""
+        Yesterday, two pull requests were merged into the pipeline, one after the other. Both had a review, both were tested, and there was no conflict. At 03:00, the job stopped:
+
+        ```
+        Binder Error: Referenced column "stake" not found in FROM clause!
+        Candidate bindings: "stake_cents", "payout_cents", "status"
+        ```
+
+        ```
+        a1f03c2 Merge pull request 52: new report of big bets
+        77be910 Merge pull request 51: rename stake to stake_cents
+        ```
+
+        How could that happen?
+     """),
+     "options": ["Git has lost some lines while it was merging the second one", "Pull request 52 was tested before 51 was merged. It adds a new file that still uses the old name",
+                 "DuckDB needs a restart after a column gets a new name", "Somebody has used `git push --force`, so pull request 51 is gone"],
+     "answer": 1,
+     "explain": "Each change was right alone, and they only break together. Git doesn't see it, because they're in different files. The repair is one word in the new report. So that it doesn't happen again: bring `main` into your branch and run the tests again, right before the merge. GitHub can demand that."},
     {"id": "oc-deletes", "after": "3.1", "difficulty": 2, "npc": "maya", "title": "Chargebacks that never left",
      "text": md("""
         The app deletes a deposit when the bank reverses it (a chargeback). Finance says the warehouse still shows deposits that no longer exist. The pipeline loads `transactions` incrementally by `updated_at`.

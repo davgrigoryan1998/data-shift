@@ -8,5 +8,6 @@ Checks that need Postgres get an in-memory DuckDB stand-in with the same tables.
 import os
 import tempfile
 
-ROOT = tempfile.mkdtemp(prefix="datashift-tests-")
+ROOT = os.path.join(tempfile.mkdtemp(prefix="datashift-tests-"), "data-shift")        # some tasks work in folders next to it
+os.mkdir(ROOT)
 os.environ["DATASHIFT_ROOT"] = ROOT

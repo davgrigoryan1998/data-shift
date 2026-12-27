@@ -1,0 +1,192 @@
+Real messages of Git 2.56 for commands that didn't work (tests/test_level3_team.py reads them)
+
+## push
+To C:\Users\you\projects\data-shift\data\night-report.git
+ ! [rejected]        main -> main (fetch first)
+error: failed to push some refs to 'C:\Users\you\projects\data-shift\data\night-report.git'
+hint: Updates were rejected because the remote contains work that you do not
+hint: have locally. This is usually caused by another repository pushing to
+hint: the same ref. If you want to integrate the remote changes, use
+hint: 'git pull' before pushing again.
+hint: See the 'Note about fast-forwards' in 'git push --help' for details.
+
+## push after a fetch
+ ! [rejected]        main -> main (non-fast-forward)
+error: failed to push some refs to 'C:/x/o.git'
+hint: Updates were rejected because the tip of your current branch is behind
+hint: its remote counterpart. If you want to integrate the remote changes,
+hint: use 'git pull' before pushing again.
+
+## push with a lease
+ ! [rejected]        main -> main (stale info)
+error: failed to push some refs to 'C:/x/o.git'
+
+## conflict
+Auto-merging queries/revenue.sql
+CONFLICT (content): Merge conflict in queries/revenue.sql
+Automatic merge failed; fix conflicts and then commit the result.
+
+## conflict of a rebase
+Auto-merging f.sql
+CONFLICT (content): Merge conflict in f.sql
+error: could not apply dfccb07... rb
+hint: Resolve all conflicts manually, mark them as resolved with
+hint: "git add/rm <conflicted_files>", then run "git rebase --continue".
+
+## conflict of a stash
+Auto-merging f.sql
+CONFLICT (content): Merge conflict in f.sql
+On branch main
+Unmerged paths:
+	both modified:   f.sql
+
+no changes added to commit (use "git add" and/or "git commit -a")
+The stash entry is kept in case you need it again.
+
+## deleted
+CONFLICT (modify/delete): f.sql deleted in d and modified in HEAD.  Version HEAD of f.sql left in tree.
+Automatic merge failed; fix conflicts and then commit the result.
+
+## local changes
+error: Your local changes to the following files would be overwritten by merge:
+	f.sql
+Please commit your changes or stash them before you merge.
+Aborting
+Updating 2c3b3b5..6de3b0a
+
+## untracked
+error: The following untracked working tree files would be overwritten by merge:
+	h.sql
+Please move or remove them before you merge.
+Aborting
+
+## still a conflict
+error: Merging is not possible because you have unmerged files.
+hint: Fix them up in the work tree, and then use 'git add/rm <file>'
+hint: as appropriate to mark resolution and make a commit.
+fatal: Exiting because of an unresolved conflict.
+
+## merge not finished
+error: You have not concluded your merge (MERGE_HEAD exists).
+hint: Please, commit your changes before merging.
+fatal: Exiting because of unfinished merge.
+
+## switch in a merge
+fatal: cannot switch branch while merging
+Consider "git merge --quit" or "git worktree add".
+
+## no merge
+fatal: There is no merge to abort (MERGE_HEAD missing).
+
+## divergent
+hint: You have divergent branches and need to specify how to reconcile them.
+fatal: Need to specify how to reconcile divergent branches.
+
+## wrong name
+merge: orgin/main - not something we can merge
+
+## name of the guide
+merge: 791642a - not something we can merge
+
+## unknown revision
+fatal: ambiguous argument 'HEAD~99': unknown revision or path not in the working tree.
+Use '--' to separate paths from revisions, like this:
+'git <command> [<revision>...] -- [<file>...]'
+
+## unknown branch
+fatal: invalid reference: top-wins
+
+## no file
+fatal: pathspec 'queries/bygame.sql' did not match any files
+
+## no quotes
+error: pathspec 'out' did not match any file(s) known to git
+error: pathspec 'test' did not match any file(s) known to git
+error: pathspec 'players' did not match any file(s) known to git
+
+## typo
+git: 'pus' is not a git command. See 'git --help'.
+
+The most similar commands are
+	push
+	pull
+
+## no upstream
+fatal: The current branch feat has no upstream branch.
+To push the current branch and set the remote as upstream, use
+
+    git push --set-upstream origin feat
+
+## branch exists
+fatal: a branch named 'main' already exists
+
+## not merged
+error: the branch 'feat' is not fully merged
+hint: If you are sure you want to delete it, run 'git branch -D feat'
+
+## src refspec
+error: src refspec mian does not match any
+error: failed to push some refs to 'C:/x/o.git'
+
+## no repository
+fatal: not a git repository (or any of the parent directories): .git
+
+## no origin
+fatal: 'origin' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+
+## remote exists
+error: remote origin already exists.
+
+## who are you
+Author identity unknown
+
+*** Please tell me who you are.
+
+Run
+
+  git config --global user.email "you@example.com"
+  git config --global user.name "Your Name"
+
+to set your account's default identity.
+Omit --global to set the identity only in this repository.
+
+fatal: no email was given and auto-detection is disabled
+
+## lock
+fatal: Unable to create 'C:/x/a/.git/index.lock': File exists.
+
+Another git process seems to be running in this repository, or the lock file may be stale
+
+## revert a merge
+error: commit 1ec9a22457d4174e53f9bb406fbadf3219ef38a5 is a merge but no -m option was given.
+fatal: revert failed
+
+## no message
+error: switch `m' requires a value
+
+## old commit
+Note: switching to 'HEAD~1'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+HEAD is now at 8ac7d7f mm
+
+## nothing new
+On branch main
+Your branch is ahead of 'origin/main' by 2 commits.
+  (use "git push" to publish your local commits)
+
+nothing to commit, working tree clean
+
+## not added
+On branch main
+Changes not staged for commit:
+	modified:   f.sql
+
+no changes added to commit (use "git add" and/or "git commit -a")

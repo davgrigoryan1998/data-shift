@@ -41,6 +41,7 @@ RECAP = {
     "3.3": "Your load only reads what has changed. The [[watermark]] remembers how far it got, and an [[upsert]] changes a bet or adds it.",
     "3.E": "You made slow queries fast with an [[index]]. With [[`EXPLAIN`]], Postgres shows you how it finds the rows.",
     "3.4": "You made the daily numbers for two weeks. Money counts on the day when a bet is [[settled]], not when it's placed or loaded.",
+    "3.G": "You and Sam changed the same file, and you solved the [[merge conflict]]: both wishes are in it. A lost commit came back from the [[reflog]].",
     "3.5": "You chose a way to load for different tables. A small table gets a [[full reload]], and a big one with a good `updated_at` an incremental load.",
     "3.B": "Settled bets were missing, because their changes came with an old time. Now a [[reconciliation]] compares both sides after the load.",
     # Level 4

@@ -200,6 +200,11 @@ def class_family(mid: str):
     return _call(game.class_family, mid)
 
 
+@app.get("/api/missions/{mid}/team")
+def team_graph(mid: str):
+    return _call(game.team_graph, mid)
+
+
 @app.get("/api/missions/{mid}/visits")
 def app_visits(mid: str):
     return _call(game.app_visits, mid)

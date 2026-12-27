@@ -690,6 +690,93 @@
     return el("div", "tl cp", el("div", "cp-head", ...SCRIPTS.map((n) => el("span", null, n.replace(".py", "")))), map, keys, say);
   }
 
+  // ------------------------------------------------------------ ```team: the commits in the repository that the player shares with Sam
+  const PEOPLE = { you: "You", sam: "Sam", lena: "Lena" }, ROW = 54, LANE = 24;
+  function team() {
+    const wait = el("p", "muted small", "The game reads your repository …"), box = el("div", "tl gt", wait);
+    let last = "";
+    const lines = (d, cls) => { const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", d); p.setAttribute("class", cls); return p; };
+
+    // Every line of commits gets a lane. A commit stands where its first child waits for it, and a merge opens a second lane.
+    function graph(got, top) {
+      const waits = [], at = [], edges = [];
+      got.commits.forEach((c, row) => {
+        let lane = waits.indexOf(c.id);
+        if (lane < 0) { lane = waits.indexOf(null); if (lane < 0) lane = waits.length; }
+        at.push(lane);
+        edges.filter((e) => e.to === c.id && e.end == null).forEach((e) => { e.end = row; e.goal = lane; });
+        waits.forEach((id, i) => { if (id === c.id) waits[i] = null; });
+        waits[lane] = null;
+        c.parents.forEach((p, n) => {
+          let to = waits.indexOf(p);
+          if (!n && to > lane) { waits[to] = null; waits[lane] = p; to = lane; }        // the line of the first parent stays on the left
+          if (to < 0) { to = n ? waits.indexOf(null) : lane; if (to < 0) to = waits.length; waits[to] = p; }
+          edges.push({ to: p, start: row, from: lane, lane: to });
+        });
+      });
+      const width = (Math.max(0, ...at, ...edges.map((e) => e.lane)) + 1) * LANE, height = (got.commits.length + top) * ROW;
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), x = (lane) => lane * LANE + LANE / 2, y = (row) => (row + top) * ROW + ROW / 2;
+      svg.setAttribute("width", width); svg.setAttribute("height", height); svg.setAttribute("aria-hidden", "true");
+      const bend = (a, y1, b, y2) => a === b ? "V" + y2 : "C" + x(a) + " " + (y1 + ROW * 0.55) + " " + x(b) + " " + (y1 + ROW * 0.45) + " " + x(b) + " " + y2;
+      edges.forEach((e) => {
+        const y1 = y(e.start), end = e.end == null ? height : y(e.end), goal = e.goal == null ? e.lane : e.goal;
+        let d = "M" + x(e.from) + " " + y1 + bend(e.from, y1, e.lane, Math.min(end, y1 + ROW));
+        if (end > y1 + ROW) d += "V" + (end - ROW > y1 + ROW || goal === e.lane ? Math.max(y1 + ROW, goal === e.lane ? end : end - ROW) : y1 + ROW);
+        if (goal !== e.lane && end > y1 + ROW) d += bend(e.lane, end - ROW, goal, end);
+        else if (goal !== e.lane) d = "M" + x(e.from) + " " + y1 + bend(e.from, y1, goal, end);
+        svg.append(lines(d, "gt-line"));
+      });
+      const dot = (cx, cy, cls) => { const c = document.createElementNS("http://www.w3.org/2000/svg", "circle"); c.setAttribute("cx", cx); c.setAttribute("cy", cy); c.setAttribute("r", 7); c.setAttribute("class", cls); svg.append(c); };
+      got.commits.forEach((c, row) => dot(x(at[row]), y(row), "gt-dot gt-" + c.who));
+      return { svg, width };
+    }
+
+    const row = (c, cls, small, ...right) => { const r = el("li", "gt-row" + cls, el("div", "gt-text", el("strong", null, c.title), el("small", null, PEOPLE[c.who], ...small)), right.length ? el("div", "gt-refs", ...right) : null); r.style.height = ROW + "px"; return r; };
+
+    function says(got) {
+      const lost = got.rules.filter((r) => !r.there), whose = (r) => r.who === "sam" ? "Sam's" : "Your";
+      if (got.gone) return ["Sam's commit is gone", true, "The shared repository doesn't have it anymore. That's what `git push --force` does."];
+      if (got.open) return ["The merge waits for you", true, got.open === 1 ? "One place in `revenue.sql` still has marks. What did you both want there?" : got.open + " places in `revenue.sql` still have marks. What did you both want there?"];
+      if (got.joined && lost.length) return ["Something is lost", true, whose(lost[0]) + " part isn't in `revenue.sql`: " + lost[0].what + "."];
+      if (got.merging) return ["Both changes are in the file", false, "Run the report. If the numbers are right: `git add queries/revenue.sql`, and `git commit --no-edit`."];
+      if (got.unknown.length) return ["There's news", false, "Somebody has pushed, and your copy doesn't know it yet. `git fetch` brings it, and `git pull` also merges it."];
+      if (got.ahead && got.behind) return ["Two lines", false, "Both of you started from the same commit. `git merge origin/main` brings the lines together."];
+      if (got.behind) return ["The others are ahead", false, "`git merge origin/main` brings their commits into your `main`."];
+      if (got.ahead) return ["Only you have the newest commit", false, "`git push` sends it to the others."];
+      return ["Everybody has the same", false, "`main` and `origin/main` are at the same commit."];
+    }
+
+    box.follow = (load) => live(box, async () => {
+      let got;
+      try { got = await load(); } catch (e) { if (!last) wait.textContent = e.message; return; }
+      const mark = JSON.stringify(got);
+      if (mark === last) return;
+      last = mark;
+      const name = el("p", "tl-name", "Your repository now, with the newest commit at the top"), sum = el("strong", "pg-sum"), note = el("p", "tl-note"), say = el("div", "pg-say", sum, note);
+      say.setAttribute("aria-live", "polite");
+      if (!got.there) {
+        sum.textContent = "Your commits come here";
+        note.className = "muted small";
+        note.append("As soon as the folder ", el("code", null, "night-report"), " is there (step 1), you see it here.");
+        box.replaceChildren(name, say);
+        return;
+      }
+      const [title, bad, text] = says(got);
+      sum.textContent = title;
+      verdict(note, { bad, note: text });
+      const g = graph(got, got.unknown.length), list = el("ol", "gt-rows",
+        ...got.unknown.map((c) => row(c, " gt-ghost", [], el("span", "gt-ref gt-far", "only in the shared one"))),
+        ...got.commits.map((c) => row(c, "", [" · ", el("code", null, c.id)], ...c.refs.map((r) => el("span", "gt-ref" + (r.startsWith("origin/") ? " gt-far" : ""), r)))));
+      got.unknown.forEach((c, i) => { const o = document.createElementNS("http://www.w3.org/2000/svg", "circle"); o.setAttribute("cx", LANE / 2); o.setAttribute("cy", i * ROW + ROW / 2); o.setAttribute("r", 7); o.setAttribute("class", "gt-dot gt-not"); g.svg.append(o); });
+      const want = got.joined && got.rules.length ? el("div", "gt-want", el("p", "tl-name", "What you both wanted from revenue.sql"), el("div", "gt-rules", ...got.rules.map((r) => {
+        const cls = got.open ? "" : r.there ? " gt-there" : " gt-lost";           // with marks in the file, nothing is decided yet
+        return el("span", "gt-rule" + cls, got.open ? null : ICON(r.there ? "check" : "x"), el("span", null, el("b", null, r.who === "sam" ? "Sam: " : "You: "), r.what));
+      }))) : null;
+      box.replaceChildren(name, el("div", "gt-graph", g.svg, list), ...(want ? [want] : []), say);
+    });
+    return box;
+  }
+
   // ------------------------------------------------------------ ```family: the classes in the player's own file, and where Python finds each method
   const KIDS = { BlueKettle: 4, PaperLantern: 5, TinyComet: 5, OwlAndOak: 6 };          // and the step that they belong to
   function family() {
@@ -792,6 +879,7 @@
     root.querySelectorAll('pre.code[data-lang="players"]').forEach((pre) => pre.replaceWith(players(pre.textContent)));
     root.querySelectorAll('pre.code[data-lang="visits"]').forEach((pre) => pre.replaceWith(appVisits()));
     root.querySelectorAll('pre.code[data-lang="copies"]').forEach((pre) => pre.replaceWith(copies(pre.textContent)));
+    root.querySelectorAll('pre.code[data-lang="team"]').forEach((pre) => pre.replaceWith(team()));
     root.querySelectorAll('pre.code[data-lang="family"]').forEach((pre) => pre.replaceWith(family()));
     root.querySelectorAll('pre.code[data-lang="funnel"]').forEach((pre) => pre.replaceWith(funnel()));
     root.querySelectorAll("pre.code").forEach((pre) => {

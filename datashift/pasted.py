@@ -1,7 +1,7 @@
 """An error that the player copied out of a tool: DBeaver, the terminal, a Linux server, pytest, dbt, or a log of Spark, Airflow or GitHub.
 
 Such a text is long, and most of its lines don't matter. So the page first shows the ones that do: what happened, and where. Then comes
-the same explanation as in the checks (sqlerrors.py, pyerrors.py). Spark and the command line have rules of their own (sparkerrors.py, shellerrors.py). If the text alone isn't
+the same explanation as in the checks (sqlerrors.py, pyerrors.py). Spark, Git and the command line have rules of their own (sparkerrors.py, giterrors.py, shellerrors.py). If the text alone isn't
 enough, the page asks for the query or the script.
 
 Nothing here runs the player's code, and nothing leaves the computer. The game only reads: the text, and the file of the project that it names.
@@ -22,7 +22,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import NamedTuple
 
-from . import plans, pyerrors, shellerrors, sparkerrors, sqlerrors
+from . import giterrors, plans, pyerrors, shellerrors, sparkerrors, sqlerrors
 from .checks.base import give_password, read_env
 from .paths import ROOT
 from .sqlerrors import Advice, tokens
@@ -111,7 +111,9 @@ def _read(text: str, code: str, tables) -> dict | None:
     if plan := plans.read(rows):
         return {**_answer("plan", plan["say"][0]["what"] if plan["say"] else ""), "rows": [], "plan": plan}
     lines = _airflow(rows)
-    answer = _pytest(lines, code, tables) or _dbt(lines) or _python(lines, code, tables) or _command(lines) or _database(lines, code, tables) or _shell(lines)
+    answer = _pytest(lines, code, tables) or _dbt(lines) or _python(lines, code, tables) or _command(lines) or _database(lines, code, tables) or _git(lines) or _shell(lines)
+    if answer and answer["kind"] != "git" and (advice := giterrors.marks(lines) or giterrors.sqlite(answer["said"])):
+        answer |= {"why": _why("Git" if giterrors.marks(lines) else "SQLite", advice), "needs": "", "note": ""}
     if answer:
         answer["rows"] = _rows(rows, answer["rows"], answer["kind"] in ("pytest", "dbt"))
     return answer
@@ -507,6 +509,13 @@ def _command(lines: list[str]) -> dict | None:
                 near = difflib.get_close_matches(m[1].lower(), PACKAGES, 1, 0.7)
                 answer["why"] = _why("pip", Advice(f"pip can't find a package with the name `{m[1]}`.", f"Do you mean `{near[0]}`?" if near and near[0] != m[1].lower() else "Look for a typing mistake, and for the internet connection. Some packages also aren't ready yet for a very new version of Python."))
             return answer
+    return None
+
+
+def _git(lines: list[str]) -> dict | None:
+    """Git has stopped, or it didn't understand a command."""
+    if found := giterrors.read(lines):
+        return _answer("git", found.said, why=_why("Git", found.advice), how=found.how)
     return None
 
 

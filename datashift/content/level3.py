@@ -1,6 +1,7 @@
 from ..checks import level3 as checks
 from ._md import md
 from .level3_index import INDEX_TASK
+from .level3_team import TEAM_TASK
 
 LEVEL = {
     "id": 3,
@@ -548,6 +549,7 @@ LEVEL = {
             """)},
             "debrief": [("maya", "Fourteen days, settled date, UTC, to the cent. The board will love this.")],
         },
+        TEAM_TASK,
         # ------------------------------------------------------------------ 3.5
         {
             "id": "3.5",
