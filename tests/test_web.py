@@ -169,9 +169,10 @@ class WebTest(unittest.TestCase):
                     self.assertNotIn("\n", text, mid)
 
     def test_the_links_to_the_window_for_errors(self):
-        """[paste it here](#error) in a guide: md.js makes a button of it, and app.js opens the window. It's the only link of this kind."""
+        """[paste it here](#error) in a guide: md.js makes a button of it, and app.js opens the window. #my-film starts the film of the player's own script."""
         guides = "".join(f.read_text(encoding="utf-8") for f in (REPO / "datashift" / "content").glob("*.py"))
-        self.assertEqual(set(re.findall(r"\]\((#[^)]*)\)", guides)), {"#error"})
+        self.assertEqual(set(re.findall(r"\]\((#[^)]*)\)", guides)), {"#error", "#my-film"})
+        self.assertEqual([i for i, m in MISSIONS.items() if "#my-film" in m["body"]], [i for i, m in MISSIONS.items() if "script" in m])
         self.assertIn('class="to-error"', read("md.js"))
         self.assertIn('closest(".to-error")) openErrors()', read("app.js"))
 

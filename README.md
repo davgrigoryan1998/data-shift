@@ -60,7 +60,7 @@ A finished query only shows you its result, not what happened on the way. **Watc
 - It says when something is a trap, for example a `count(*)` that counts a player without any bets as 1, or a `WHERE` that makes a `LEFT JOIN` useless.
 - The button is on the examples in the guides, in "Show what you know" and in the interview practice, but not during a technical screen. When you hand in an answer there, you can play yours next to a good one.
 - In four tasks of Level 1, it also plays **your own file**, on a few small example tables. It never touches your database.
-- The first Python tasks have the same button: there, you see line by line what Python remembers.
+- The first Python tasks have the same button: there, you see line by line what Python remembers. **Watch my script run** plays your own `practice/` scripts, up to the line where one stops with an error.
 
 ## When a query or a script fails
 
@@ -178,7 +178,7 @@ data-shift/
 - **Reset progress** (Career page) backs up your progress in `.datashift/backups/` first, and you can bring it back on the same page. Your own stories, your job ads and the hours you've worked stay with you.
 - The lights on the page of a task ("Is everything running?") only look: they ask a port on your own computer, log in to your database, or open the warehouse file for a moment. They never start anything.
 - Checks never change your files or your data: database queries run in read-only sessions, the warehouse is opened read-only, and file checks only read.
-- Three tasks in Level 1 (1.P1 to 1.P3) run a script of yours: `practice/bet.py`, `practice/bets.py` and `practice/players.py`. They run the same way as in your terminal, and the game stops them after a few seconds.
+- Three tasks in Level 1 (1.P1 to 1.P3) run a script of yours: `practice/bet.py`, `practice/bets.py` and `practice/players.py`. They run the same way as in your terminal, and the game stops them after a few seconds. "Watch my script run" does the same when you press the button.
 - Task 2.P runs copies of your `pipelines/app_crashes.py` on small logs of the game's own, in a temporary folder. Its "night server" (`python -m datashift.tools.run_512mb`) is only a normal program on your computer that ends your script when it wants more than 512 MB of memory.
 - Task 2.C runs a copy of your `pipelines/studio_fees.py` on files for other months, in a temporary folder. The picture of your classes only reads the text of the file. All its game studios are made up.
 - Task 3.G makes a practice repository of its own: `data/night-report.git`, and your copy, the folder `night-report` next to `data-shift`. If it's already there, nothing is written over it. The check and the picture only read them, and your own project's history isn't touched.

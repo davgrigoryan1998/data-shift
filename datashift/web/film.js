@@ -34,8 +34,17 @@
     }
     const all = v.list || v.tuple;
     if (!all.length) return el("span", "f-val f-empty", "[ ]");
-    return el("span", "f-cells", ...all.map((x, i) =>
-      el("span", "f-cell" + (i === at ? " on" : "") + (i === part ? " new" : ""), valueEl(x), el("small", null, String(i)))));
+    const place = (i) => (v.index ? v.index[i] : i);        // of a very long list, only the first and the last values are here
+    const mark = (i) => (place(i) === at ? " on" : "") + (place(i) === part ? " new" : "");
+    const gap = (i) => i && place(i) !== place(i - 1) + 1;
+    // dictionaries with the same names, or tuples of the same length: a small table
+    const parts = all.map((x) => x.dict || (x.tuple && !x.of ? x.tuple.map((y, n) => [String(n), y]) : [])), heads = parts[0].map(([key]) => key);
+    if (all.length > 1 && heads.length && parts.every((p) => p.map(([key]) => key).join() === heads.join())) {
+      const rows = all.map((_, i) => el("tr", mark(i).trim(), el("th", null, String(place(i))), ...parts[i].map(([, y]) => el("td", null, valueEl(y)))));
+      return el("span", "f-table", el("table", null, el("tr", null, el("th"), ...heads.map((k) => el("th", null, k.replace(/^"|"$/g, "")))), ...rows));
+    }
+    return el("span", "f-cells", ...all.flatMap((x, i) => [gap(i) ? el("span", "f-gap", "…") : null,
+      el("span", "f-cell" + mark(i), valueEl(x), el("small", null, String(place(i))))].filter(Boolean)));
   }
 
   // Everything that Python remembers after one step, and the terminal as it looks then
@@ -60,15 +69,28 @@
     const code = box.querySelector("pre code");
     const line = el("i", "f-line");
     const veils = code.textContent.split("\n").map((_, i) => { const v = el("i", "f-veil"); v.style.setProperty("--n", i); return v; });
-    const marks = [line, ...veils], states = steps.map(stateEl);
+    const marks = [line, ...veils];
+    // A long film makes its pictures only when they come. A short one makes all of them now, and the highest one gives the height, so nothing jumps
+    const lazy = steps.length > 40, states = lazy ? [] : steps.map(stateEl), place = el("div", "f-states", ...states);
+    let high = 0;
     marks.forEach((m) => m.setAttribute("aria-hidden", "true"));
     code.append(...marks);
     return {
-      el: el("div", "f-states", ...states),
+      el: place,
       name: (i) => "Line " + steps[i].line,
       show(i) {
+        if (lazy) {
+          const now = stateEl(steps[i]);
+          now.classList.add("on");
+          place.replaceChildren(now);
+          high = Math.max(high, Math.min(place.offsetHeight, 520));
+          place.style.minHeight = high + "px";
+        }
         states.forEach((s, n) => s.classList.toggle("on", n === i));
         line.style.setProperty("--n", steps[i].line - 1);
+        line.classList.toggle("f-bad", !!steps[i].error);
+        const pre = code.parentElement;             // a long script scrolls in its box: the running line stays in the middle
+        if (pre.scrollHeight > pre.clientHeight + 4) pre.scrollTop = ((steps[i].line - 0.5) * code.offsetHeight) / veils.length - pre.clientHeight / 2;
         veils.forEach((v, n) => v.classList.toggle("on", steps[i].skip.includes(n + 1)));
       },
       remove: () => marks.forEach((m) => m.remove()),
@@ -118,11 +140,12 @@
       if (shown >= 0) says[shown].classList.remove("on");
       shown = state.at;
       says[shown].classList.add("on");
+      root.classList.toggle("f-stopped", !!steps[shown].error);
       stage.show(shown);
       if (now) { now.textContent = code[steps[shown].line - 1].trim(); GUIDE.paint(now, "python"); }
       const name = stage.name(shown);
       slider.value = shown + 1;
-      slider.style.setProperty("--done", (100 * shown) / (steps.length - 1) + "%");
+      slider.style.setProperty("--done", (100 * shown) / Math.max(1, steps.length - 1) + "%");
       slider.setAttribute("aria-valuetext", "Step " + (shown + 1) + ": " + name);
       count.textContent = shown + 1 + " of " + steps.length;
       back.disabled = shown === 0;
@@ -130,6 +153,17 @@
       live.textContent = name + ". " + plain(steps[shown].say);
     }
     slider.addEventListener("input", () => { stop(); show(slider.value - 1); });
+    // A click on a line goes to the next time that this line runs. In a loop, every click is one round further
+    const place = sql ? null : box.querySelector("pre code");
+    const jump = (e) => {
+      if (String(getSelection())) return;       // they want to copy something
+      const top = place.getBoundingClientRect().top, n = 1 + Math.floor((e.clientY - top) / (place.offsetHeight / code.length));
+      const runs = steps.flatMap((s, i) => (s.line === n ? [i] : []));
+      if (!runs.length) return;
+      stop();
+      show(runs.find((i) => i > state.at) ?? runs[0]);
+    };
+    if (place) place.addEventListener("click", jump);
 
     const root = el("div", "film",
       stage.el, now,
@@ -146,8 +180,12 @@
     box.append(root);
     box.classList.add("filming");
     show(state.at);
-    box.classList.toggle("f-tall", box.offsetHeight > innerHeight - 90);        // then the line is said again, next to the buttons
-    return { next, close() { stop(); root.remove(); stage.remove(); box.classList.remove("filming", "f-tall"); } };
+    const refresh = () => {
+      box.classList.toggle("f-tall", box.offsetHeight > innerHeight - 90);        // then the line is said again, next to the buttons
+      if (!sql) stage.show(shown);
+    };
+    refresh();
+    return { next, refresh, close() { stop(); if (place) place.removeEventListener("click", jump); root.remove(); stage.remove(); box.classList.remove("filming", "f-tall"); } };
   }
 
   // ------------------------------------------------------------ the button on an example
@@ -188,7 +226,8 @@
   function open(root, film, state) {
     const box = root.querySelector(".code-box");
     box.classList.add("can-watch");
-    player(box, film, state || { at: 0 });
+    const { refresh } = player(box, film, state || { at: 0 });
+    requestAnimationFrame(refresh);         // only now is the box on the page, and has a height
     return root;
   }
 

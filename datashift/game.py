@@ -8,12 +8,13 @@ import re
 import threading
 import traceback
 
+from .checks import python_task
 from .checks.base import NotReady, Report
 from .content import COMPANY, LEVELS, MISSIONS, NPCS
 from .content.oncall import ONCALL
 from .content.portfolio import PORTFOLIO
 from .paths import BACKUP_DIR, ROOT, SAVE_DIR, SAVE_FILE
-from . import experiment, forget, invites, locks, memory, promo, reports, streaks, studios, teamwork, visits, watchsql
+from . import experiment, forget, invites, locks, memory, promo, reports, streaks, studios, teamwork, visits, watchown, watchsql
 from .watch import examples, film
 
 LOCK = threading.RLock()
@@ -560,6 +561,42 @@ def promo_tables(mid: str) -> dict:
     return promo.picture()
 
 
+def _own_file(name: str, what: str) -> str:
+    """The text of a file that the player has written, for its film."""
+    path = ROOT / name
+    if not path.is_file():
+        raise GameError(f"There's no file {name} yet. Save your {what} there first.")
+    if path.stat().st_size > 20_000:
+        raise GameError(f"That file is far too long for one {what}.")
+    try:
+        return path.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError:
+        raise GameError("The game can't read this file. Save it in VS Code with the encoding UTF-8.") from None
+
+
+def watch_script(mid: str) -> dict:
+    """The player's own Python script, line by line. It really runs, like in the checks. After an error, `why` explains it."""
+    m = _mission(mid)
+    if "script" not in m:
+        raise GameError("The game can't play the script of this task.")
+    with LOCK:
+        _require_open(load(), m)
+    name = m["script"]
+    code = _own_file(name, "script")
+    if not code.strip():
+        raise GameError(f"{name} is empty. Did you save it with Ctrl+S?")
+    out = {"python": code, **watchown.film(name)}
+    if "end" not in out:
+        raise GameError("Your script didn't come to an end, so the game stopped it. Is it waiting for something?")
+    if out["end"] == "error":
+        rep = Report()
+        run = python_task.run_script(name)
+        if run.code or run.stopped:         # if chance decides in the script, this run can be a better one
+            rep.fail("", python_task.why(run, name))
+            out["problem"] = {k: rep.items[0].get(k) for k in ("why", "detail")}
+    return out
+
+
 def watch_file(mid: str) -> dict:
     """The player's own query, from the file of the task, on the small example tables. It's read again every time."""
     m = _mission(mid)
@@ -567,15 +604,7 @@ def watch_file(mid: str) -> dict:
         raise GameError("The game can't play the query of this task.")
     with LOCK:
         _require_open(load(), m)
-    path = ROOT / m["sql"]["file"]
-    if not path.is_file():
-        raise GameError(f"There's no file {m['sql']['file']} yet. Save your query there first.")
-    if path.stat().st_size > 20_000:
-        raise GameError("That file is far too long for one query.")
-    try:
-        text = path.read_text(encoding="utf-8-sig")
-    except UnicodeDecodeError:
-        raise GameError("The game can't read this file. Save it in VS Code with the encoding UTF-8.") from None
+    text = _own_file(m["sql"]["file"], "query")
     sql = text.strip()
     out = {"sql": sql, **watchsql.watch(sql, "sample")}
     for line in out.get("why", {}).get("lines", []):       # the page shows the line numbers of the file
@@ -1293,6 +1322,8 @@ def _public_mission(s: dict, m: dict, speed: float | None = None) -> dict:
             out["debrief"] = [short["thanks"]]
     if "sql" in m:
         out["sql"] = m["sql"]
+    if "script" in m:
+        out["script"] = m["script"]
     if m.get("clarify"):
         out["clarify"] = _clarify_public(s, m)
     if m.get("questions"):

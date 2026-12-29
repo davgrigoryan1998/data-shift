@@ -17,7 +17,7 @@ from unittest import mock
 from tests import helpers
 from tests.helpers import blocks, failed
 from tests.test_server import request
-from datashift import game, watch
+from datashift import game, watch, watchown
 from datashift.checks import python_task as task
 from datashift.content import LEVELS, MISSIONS
 from datashift.content.oncall import ONCALL
@@ -387,6 +387,163 @@ class WatchTest(unittest.TestCase):
         s["completed"] = {m["id"]: {"stars": 3, "at": "x"} for m in LEVELS[0]["missions"] + LEVELS[1]["missions"] if not m.get("added_later")}
         game.save(s)
         self.assertEqual([status()[m] for m in ("1.P1", "2.1")], ["open", "open"])        # nobody has to go back
+
+
+def film(code: str) -> dict:
+    put("practice/own.py", code)
+    return watchown.film("practice/own.py")
+
+
+def says(code: str) -> list[str]:
+    return [s["say"] for s in film(code)["steps"]]
+
+
+class OwnScriptTest(unittest.TestCase):
+    """Watch my script run: the film of the player's own file."""
+
+    @classmethod
+    def setUpClass(cls):
+        helpers.fresh_root("practice")
+
+    def fine(self, code: str, f: dict) -> None:
+        for s in f["steps"]:
+            self.assertRegex(s["say"], r"[.!?]$")
+            self.assertEqual(s["say"].count("`") % 2, 0, s["say"])
+            self.assertTrue(code.splitlines()[s["line"] - 1].strip())
+        json.dumps(f)
+
+    def test_the_finished_scripts(self):
+        """The film ends with the same text in the terminal as the real script. Chance decides in players.py, so there only the ids are the same."""
+        for name, code, most in (("bet", bet_script(), 12), ("bets", bets_script(), 150), ("players", players_script(), 80)):
+            with self.subTest(name):
+                f = film(code)
+                self.assertEqual(f["end"], "done")
+                self.assertLess(len(f["steps"]), most)
+                self.fine(code, f)
+                shown, real = f["steps"][-1]["screen"].rstrip(), run("practice/own.py")
+                if name == "players":
+                    shown, real = ([line.split()[:2] for line in x.splitlines()] for x in (shown, real))
+                self.assertEqual(shown, real)
+                self.assertFalse([s["say"] for s in f["steps"] if "Python runs this line" in s["say"]])
+
+    def test_every_step_of_the_guides(self):
+        """The player can press the button at any moment, also with `...` in the code."""
+        for mid in ("1.P1", "1.P2", "1.P3"):
+            code = ""
+            for part in blocks(mid, "python"):
+                code += part + "\n"
+                for x in (part, code):
+                    f = film(x)
+                    self.assertIn(f.get("end"), ("done", "error"), x)
+                    self.fine(x, f)
+
+    def test_the_mistake_that_the_film_is_for(self):
+        """One word is wrong, and nothing stops: the film shows which value the line really uses."""
+        wrong = film(change(bets_script(), ("stakes.get(player, 0) + bet", 'stakes.get("player", 0) + bet')))
+        self.assertIn("In `stakes`, `\"anna\"` was `5.0`, and now it's `2.5`. Here, `stakes.get(\"player\", 0)` is `0` and `bet[\"stake\"]` is `2.5`.",
+                      [s["say"] for s in wrong["steps"]])
+        third = [s for s in wrong["steps"] if s["at"] == ["bets", 2]]
+        self.assertTrue(third)
+
+    def test_an_error_is_the_last_step(self):
+        f = film(change(bet_script(), ("{money:", "{mony:")))
+        self.assertEqual((f["end"], f["steps"][-1]["error"]), ("error", True))
+        self.assertEqual(f["steps"][-1]["say"], "Here, Python stops: `NameError: name 'mony' is not defined`.")
+        self.assertIn(["money", {"v": "8"}], f["steps"][-1]["values"][0]["names"])
+        self.assertEqual(sum(1 for s in f["steps"] if s.get("error")), 1)
+        inside = film("def pay(a):\n    return a / 0\n\n\nprint(pay(3))\n")
+        self.assertEqual([(s["line"], bool(s.get("error"))) for s in inside["steps"]], [(1, False), (5, False), (2, True)])
+        self.assertEqual([g["where"] for g in inside["steps"][-1]["values"]], ["", "pay"])
+        self.assertEqual(film("print('a'\n"), {"steps": [], "end": "error"})
+
+    def test_an_error_that_somebody_catches(self):
+        f = film("try:\n    x = int('a')\nexcept ValueError:\n    x = 0\nprint(x)\n")
+        self.assertEqual((f["end"], f["steps"][-1]["screen"]), ("done", "0\n"))
+        self.assertFalse([s for s in f["steps"] if s.get("error")])
+        self.assertIn("so the script goes on", " ".join(s["say"] for s in f["steps"]))
+
+    def test_a_loop_without_an_end(self):
+        for code in ("n = 0\nwhile n < 5:\n    n = n - 1\n", "while True:\n    pass\n", "while True:\n    try:\n        1 / 0\n    except BaseException:\n        pass\n"):
+            start = time.monotonic()
+            f = film(code)
+            self.assertLess(time.monotonic() - start, 5)
+            self.assertEqual((f["end"], len(f["steps"])), ("long", watchown.MOST_STEPS))
+            self.assertIn("The film ends here, after 300 steps.", f["steps"][-1]["say"])
+            self.fine(code, f)
+
+    def test_a_script_that_never_comes_back(self):
+        self.assertEqual(film("import time\ntime.sleep(60)\n"), {})
+
+    def test_a_question_in_the_terminal(self):
+        f = film("name = input('Who? ')\n")          # nobody is there to answer
+        self.assertEqual((f["end"], f["steps"][-1]["error"]), ("error", True))
+
+    def test_big_values(self):
+        f = film("big = list(range(1000))\nbig.append(7)\ntext = 'x' * 5000\nd = {i: i for i in range(500)}\nme = []\nme.append(me)\n")
+        self.assertEqual(f["end"], "done")
+        names = dict(f["steps"][-1]["values"][0]["names"])
+        self.assertEqual((names["big"]["of"], names["big"]["index"]), (1001, [*range(8), 999, 1000]))
+        self.assertEqual(names["big"]["list"][-1], {"v": "7"})
+        self.assertEqual((names["d"]["of"], len(names["d"]["dict"])), (500, 10))
+        self.assertLess(len(names["text"]["v"]), 210)
+        self.assertLess(len(json.dumps(f)), 60_000)
+
+    def test_sentences_for_the_usual_mistakes(self):
+        for code, words in (("x = 5\nx == 6\n", "write one `=`, not two"), ("x = 5\nx\n", "write `print(x)`"),
+                            ("def main():\n    pass\nmain\n", "write `main()`, with brackets"), ("money = ...\n", "the place for your own code"),
+                            ("def pay():\n    print(1)\nx = pay()\n", "ends without a `return`, so it gives back `None`"),
+                            ("for a in []:\n    print(a)\n", "the lines in the loop never run")):
+            with self.subTest(words):
+                self.assertIn(words, " ".join(says(code)))
+
+    def test_other_python(self):
+        code = ("import random\nfrom datetime import date\n\n\nclass Bet:\n    def __init__(self, stake):\n        self.stake = stake\n\n    def pay(self, odds=2):\n"
+                "        return self.stake * odds\n\n\nb = Bet(5)\nprint(b.pay(), end='')\na, c = 1, 2\nfor i, k in enumerate('ab'):\n    if k == 'a':\n        continue\n    break\n"
+                "s = {1, 2}\nday = date(2026, 1, 2)\nl = sorted([3, 1], key=lambda z: -z)\ng = [x * 2 for x in l]\ndel a\nassert g\n"
+                "def two():\n    yield 1\n    yield 2\n\n\nfor n in two():\n    print(n)\nwith open(__file__) as f:\n    f.readline()\nt = f'{c}'\nc += 1\nc: int = 4\n")
+        f = film(code)
+        self.assertEqual(f["end"], "done")
+        self.fine(code, f)
+        self.assertIn(["day", {"v": "2026-01-02"}], f["steps"][-1]["values"][0]["names"])
+
+    def test_the_page(self):
+        url = "/api/missions/1.P1/watch-script"
+        with mock.patch.object(game, "_require_open"):
+            path = ROOT / "practice" / "bet.py"
+            path.unlink(missing_ok=True)
+            status, res = request("POST", url)
+            self.assertEqual((status, "no file practice/bet.py yet" in res["detail"]), (400, True))
+            path.write_text("  \n", encoding="utf-8")
+            self.assertIn("Ctrl+S", request("POST", url)[1]["detail"])
+            path.write_bytes(("\ufeff" + bet_script()).replace("\n", "\r\n").encode())
+            before = path.read_bytes()
+            status, res = request("POST", url)
+            self.assertEqual((status, res["end"], res["python"], "problem" in res), (200, "done", bet_script(), False))
+            self.assertEqual(path.read_bytes(), before)
+            for old, new, words in (("{money:", "{mony:", "`mony`"), ('if status == "won":', 'if status == "won"', "`:` is missing")):
+                path.write_text(change(bet_script(), (old, new)), encoding="utf-8")
+                res = request("POST", url)[1]
+                self.assertEqual((res["end"], res["problem"]["why"]["who"]), ("error", "Python"))
+                self.assertIn(words, res["problem"]["why"]["what"])
+            path.write_text("import time\ntime.sleep(60)\n", encoding="utf-8")
+            status, res = request("POST", url)
+            self.assertEqual((status, "didn't come to an end" in res["detail"]), (400, True))
+            path.write_text("#" * 20_001, encoding="utf-8")
+            self.assertIn("too long", request("POST", url)[1]["detail"])
+            path.write_bytes("x = 'ü'".encode("latin-1"))
+            self.assertIn("UTF-8", request("POST", url)[1]["detail"])
+            self.assertEqual(request("POST", "/api/missions/1.S1/watch-script")[0], 400)
+
+    def test_only_an_open_task_and_only_this_website(self):
+        put("practice/players.py", players_script())
+        status, res = request("POST", "/api/missions/1.P3/watch-script")
+        self.assertEqual((status, "locked" in res["detail"]), (400, True))
+        self.assertEqual(request("POST", "/api/missions/1.P3/watch-script", sec_fetch_site="cross-site")[0], 403)
+        self.assertEqual(request("GET", "/api/missions/1.P3/watch-script")[0], 404)
+
+    def test_the_tasks_with_a_film(self):
+        self.assertEqual({i: m["script"] for i, m in MISSIONS.items() if "script" in m},
+                         {"1.P1": "practice/bet.py", "1.P2": "practice/bets.py", "1.P3": "practice/players.py"})
 
 
 if __name__ == "__main__":

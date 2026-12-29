@@ -1,6 +1,6 @@
 """Watch it run: runs a short example from a guide and writes down every step, so the page can show it like a film.
 
-Only the examples in the game's own guides run here, never the player's code. A step is one line that Python ran:
+Only the examples in the game's own guides run here. The player's own scripts have a process of their own, see watchown.py. A step is one line that Python ran:
   line    the number of the line
   say     what it did, in one sentence (markdown)
   values  what every name stands for afterwards: [{"where": "", "names": [[name, value], …]}, {"where": "payout", "names": …}]
@@ -10,18 +10,22 @@ Only the examples in the game's own guides run here, never the player's code. A 
   at      where a loop is in its list: ["stakes", 1]
   skip    the numbers of the lines that Python leaves out, because of an if
   screen  everything that was printed so far
+A long list only has its first and its last values: {"list": […], "index": [0, 1, …, 999], "of": 1000}, and a long dictionary too, without the index.
 A value is {"v": "12.5"}, {"list": [value, …]}, {"tuple": [value, …]}, {"dict": [['"won"', value], …]}, or for an object of a class
 {"obj": "Studio", "fields": [["name", value], …], "same": "kettle"}: `same` is another name for the very same object, which helps to understand `self`.
 """
 from __future__ import annotations
 
 import ast
+import datetime as dt
 import inspect
 import re
 import sys
 from functools import lru_cache
+from types import ModuleType
 
 FILE = "<example>"
+LONG = 60       # values in a list. More than this, and nobody can read it
 
 
 def examples(guide: str) -> list[tuple[str, str]]:
@@ -31,7 +35,14 @@ def examples(guide: str) -> list[tuple[str, str]]:
 
 def _text(v) -> str:
     """How the page writes a value. Text has double quotes, like in the guides."""
-    return f'"{v}"' if isinstance(v, str) and '"' not in v and "\n" not in v else repr(v)
+    if v is ...:
+        return "..."
+    if isinstance(v, dt.datetime):
+        return v.isoformat(" ", "seconds")
+    if isinstance(v, (dt.date, dt.timedelta)):
+        return str(v)
+    text = f'"{v}"' if isinstance(v, str) and '"' not in v and "\n" not in v else repr(v)
+    return text if len(text) <= 200 else text[:200] + "…"
 
 
 def _is_object(v) -> bool:
@@ -48,31 +59,41 @@ def _a(word: str) -> str:
     return f"{'an' if word[0] in 'AEIOU' else 'a'} `{word}`"
 
 
-def _value(v) -> dict:
-    if _is_object(v):
-        return {"obj": type(v).__name__, "fields": [[k, _value(x)] for k, x in vars(v).items()]}
+def _value(v, deep: int = 0) -> dict:
+    if deep > 5:                # also a list that has itself as a value
+        return {"v": "…"}
+    if _is_object(v) and hasattr(v, "__dict__"):
+        return {"obj": type(v).__name__, "fields": [[k, _value(x, deep + 1)] for k, x in vars(v).items()]}
     if isinstance(v, (list, tuple)):
-        return {"tuple" if isinstance(v, tuple) else "list": [_value(x) for x in v]}
+        places = range(len(v)) if len(v) <= LONG else [*range(8), len(v) - 2, len(v) - 1]
+        return {"tuple" if isinstance(v, tuple) else "list": [_value(v[i], deep + 1) for i in places], **({} if len(v) <= LONG else {"index": places, "of": len(v)})}
     if isinstance(v, dict):
-        return {"dict": [[_text(k), _value(x)] for k, x in v.items()]}
+        items = list(v.items())
+        few = items if len(v) <= LONG else items[:8] + items[-2:]
+        return {"dict": [[_text(k), _value(x, deep + 1)] for k, x in few], **({} if len(v) <= LONG else {"of": len(v)})}
     return {"v": _text(v)}
 
 
 def _names(space: dict) -> dict:
     """The names that hold data. Functions and Python's own names aren't shown."""
-    return {k: _value(v) for k, v in space.items() if not k.startswith("__") and not callable(v)}
+    return {k: _value(v) for k, v in space.items() if not k.startswith("__") and not callable(v) and not isinstance(v, ModuleType)}
 
 
 def _short(v: dict) -> str:
     """A value in a sentence."""
+    text = _whole(v)
+    return text if len(text) <= 100 or not text.startswith("`") else text[:98].rstrip() + "…`"
+
+
+def _whole(v: dict) -> str:
     if "v" in v:
-        return f"`{v['v']}`"
+        return "`" + v["v"].replace("`", "'") + "`"
     if "obj" in v:
         return _a(v["obj"])
     if "dict" in v:
-        return "`{" + ", ".join(f"{k}: {_short(x).strip('`')}" for k, x in v["dict"]) + "}`"
+        return "`{" + ", ".join(f"{k}: {_whole(x).strip('`')}" for k, x in v["dict"]) + "}`"
     kind = "list" if "list" in v else "tuple"
-    inside = ", ".join(_short(x).strip("`") for x in v[kind])
+    inside = ", ".join(("…, " if "of" in v and i == len(v[kind]) - 2 else "") + _whole(x).strip("`") for i, x in enumerate(v[kind]))
     return f"`[{inside}]`" if kind == "list" else f"`({inside})`"
 
 
@@ -118,7 +139,7 @@ class _Film:
             self.finish(self.method(function, me, frame), called=frame)
         elif event == "call" and function:
             given = ", ".join(f"`{k}` = {_short(v)}" for k, v in _names(frame.f_locals).items())
-            self.finish(f"This line calls `{function}`. Python jumps into the function, with {given}.", called=frame)
+            self.finish(f"This line calls `{function}`. Python jumps into the function{f', with {given}' if given else ''}.", called=frame)
         elif event == "line":
             self.finish(then=frame.f_lineno)
             self.running = (frame, frame.f_lineno, _names(frame.f_locals), False)
@@ -155,7 +176,7 @@ class _Film:
         after = _names(frame.f_locals)
         node = self.nodes[line]
         say = say or self.sentence(node, line, before, after, then, back)
-        new = [k for k, v in after.items() if before.get(k) != v or (self.at and isinstance(node, ast.For) and k == node.target.id)]
+        new = [k for k, v in after.items() if before.get(k) != v or (self.at and isinstance(node, ast.For) and k == getattr(node.target, "id", None))]
         if called:
             frame, new = called, list(_names(called.f_locals))
         values, frames = [], []
@@ -234,7 +255,7 @@ class _Film:
         call = node.value if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call) else None
         if call and isinstance(call.func, ast.Attribute) and call.func.attr == "append":
             name = call.func.value.id
-            self.part = len(after[name]["list"]) - 1
+            self.part = after[name].get("of", len(after[name]["list"])) - 1
             return f"`{name}` gets one more value at the end: {_short(after[name]['list'][-1])}."
         if call and isinstance(call.func, ast.Name) and call.func.id == "print":
             return "`print` shows it in the terminal."

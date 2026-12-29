@@ -20,6 +20,8 @@
     s = s.replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>");
     // [paste it here](#error) opens the window for error messages (app.js)
     s = s.replace(/\[([^\]]+)\]\(#error\)/g, '<button type="button" class="to-error">$1</button>');
+    // [Watch your own script run](#my-film) starts the film of the player's file, next to the checks
+    s = s.replace(/\[([^\]]+)\]\(#my-film\)/g, '<button type="button" class="to-error to-film">$1</button>');
     // [`sql/a.sql`](sql/a.sql) in PORTFOLIO.md: a link on GitHub, but from this page it leads nowhere
     s = s.replace(/\[(\u0000\d+\u0000)\]\([\w.\/-]+\)/g, "$1");
     // [text](address), or an address on its own, without the full stop or comma after it

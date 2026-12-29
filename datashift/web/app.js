@@ -814,24 +814,39 @@
   const runButton = (cls, text, onclick) => h("button", { class: "btn big " + cls + (ui.busy ? " busy" : ""), type: "button", disabled: ui.busy || null, onclick },
     ICON(ui.busy ? "refresh" : "play"), ui.busy ? "Checking…" : text);
 
-  // The film of the query in the player's own file. It stays open, at the same step, when the page is drawn again.
+  // The film of the query or the script in the player's own file. It stays open, at the same step, when the page is drawn again.
   function watchFileEl(m) {
     const place = h("div", { class: "lc-out" });
     const label = h("span"), btn = h("button", { class: "btn small-btn", type: "button", onclick: () => press() }, ICON("eye"), label);
     const draw = () => {
       const f = ui.films[m.id];
-      label.textContent = f ? "Close the film" : "Watch my query run";
+      label.textContent = f ? "Close the film" : m.script ? "Watch my script run" : "Watch my query run";
       btn.setAttribute("aria-expanded", String(!!f));
-      place.replaceChildren(...(f ? live.filmEl(f.film.sql, f.film, f.state) : []));
+      place.replaceChildren(...(!f ? [] : m.script ? scriptEl(f.film, f.state) : live.filmEl(f.film.sql, f.film, f.state)));
     };
-    async function press() {
+    async function press(again) {
+      if (btn.disabled) return;
+      if (again) { delete ui.films[m.id]; draw(); }        // the old film is gone, also if there's no new one
       if (ui.films[m.id]) { delete ui.films[m.id]; draw(); return; }
       btn.disabled = true;
-      try { ui.films[m.id] = { film: await api("/api/missions/" + m.id + "/watch-file"), state: { at: 0 } }; draw(); } catch (e) { toast(e.message, "bad"); }
+      try {
+        const film = m.script ? await api("/api/missions/" + m.id + "/watch-script", {}) : await api("/api/missions/" + m.id + "/watch-file");
+        ui.films[m.id] = { film, state: { at: film.end === "error" ? film.steps.length - 1 : 0 } };       // after an error, you want to see the place first
+        draw();
+      } catch (e) { toast(e.message, "bad"); }
       btn.disabled = false;
     }
     draw();
-    return h("div", { class: "sf-own" }, h("p", { class: "muted" }, "Is the result not what you want? The game can play your file step by step, on a few small example tables."), btn, place);
+    const own = h("div", { class: "sf-own" }, h("p", { class: "muted" }, m.script ? ["Is the result not what you want? The game can play ", h("code", null, m.script), " line by line, and show what Python remembers."] :
+      "Is the result not what you want? The game can play your file step by step, on a few small example tables."), btn, place);
+    own.film = () => press(true);
+    return own;
+  }
+  function scriptEl(film, state) {
+    const said = film.problem ? h("div", { class: "why-own" }, film.problem.why ? whyEl(film.problem.why, film.problem.detail) : h("p", null, mdInline(film.problem.detail))) : null;
+    if (!film.steps.length) return [h("p", null, "There's no film yet: Python can't read this file, so not even the first line runs."), ...(said ? [said] : [])];
+    const root = md("``````````python\n" + film.python.replace(/\s+$/, "") + "\n``````````");
+    return [h("p", { class: "muted small" }, film.end === "error" ? "This is the step where Python stops. Go back to see how it came to this." : "Tip: click a line of your code, and the film goes to the next time that it runs."), FILM.open(root, film, state), ...(said ? [said] : [])];
   }
 
   function checkPanel(m) {
@@ -850,7 +865,7 @@
         return res;
       })),
       m.fails ? h("span", { class: "muted small" }, plural(m.fails, "failed run") + ". That's normal, it's how you learn.") : null));
-    if (m.sql && m.sql.watch) p.append(watchFileEl(m));
+    if (m.script || m.sql && m.sql.watch) p.append(watchFileEl(m));
     p.append(reportEl(ui.reports[m.id]));
     const rep = ui.reports[m.id];
     if (rep && !rep.passed && rep.checks.some((c) => !c.ok && /database|docker|\.env|postgres|connect/i.test(c.label))) {
@@ -1439,7 +1454,12 @@
     filterFaq();
     errors.focus();
   }
-  document.addEventListener("click", (e) => { if (e.target.closest(".to-error")) openErrors(); });
+  document.addEventListener("click", (e) => {
+    if (e.target.closest(".to-film")) {          // a new film every time, because the file is probably a new one, too
+      const own = document.querySelector(".sf-own");
+      if (own) own.film().then(() => own.scrollIntoView({ block: "start" }));
+    } else if (e.target.closest(".to-error")) openErrors();
+  });
 
   let filterFaq = null;
   // Does this entry answer the text? 2: it knows the pasted error. 1: it has all the typed words. 0: no.

@@ -250,6 +250,11 @@ def watch_file(mid: str):
     return _call(game.watch_file, mid)
 
 
+@app.post("/api/missions/{mid}/watch-script")        # a POST, because it runs the player's code: no other website can ask for that
+def watch_script(mid: str):
+    return _call(game.watch_script, mid)
+
+
 @app.get("/api/doctor")
 def doctor():
     from .checks.doctor import diagnose

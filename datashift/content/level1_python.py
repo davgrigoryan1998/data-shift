@@ -196,6 +196,8 @@ PYTHON_TASKS = [
 
             Python doesn't know what the `...` should be. You do. *You should see:* `ben gets 8.00 euros`
 
+            Is it something else? [Watch your own script run](#my-film): the game plays your file like the film in step 6, with your values.
+
             ## Step 8. Questions and checks
 
             Answer the **Questions** below, then press **Run checks**. The game runs your script, the same way you do. Then it tries three other bets: it puts other values at the top, and looks at what your script says. Your file stays as it is.
@@ -206,6 +208,7 @@ PYTHON_TASKS = [
             "**Step 7:** the script knows what a player gets when a bet is won, lost or cancelled.",
             "**Step 8:** you've answered the questions.",
         ],
+        "script": "practice/bet.py",
         "check": checks.first_script,
         "questions": [
             {"id": "carla", "kind": "number", "q": "Another player bets **17.35** euros on odds of **3.4** and **wins**. How much does your script say?", "unit": "euros",
@@ -431,6 +434,8 @@ PYTHON_TASKS = [
 
             *You should see* four lines, one for each player. The first one is `anna: 12.50`.
 
+            If a number is wrong, don't guess. [Watch your own script run](#my-film), and click the line that adds the stake: with every click, you're one round further, and you see what's in `stakes` at that moment.
+
             ## Step 8. Questions and checks
 
             Answer the **Questions** below, then press **Run checks**. The game runs your script and reads the four lines. Then it does what happens to every script at work: it comes back with tomorrow's bets, and runs it again.
@@ -441,6 +446,7 @@ PYTHON_TASKS = [
             "**Step 7:** the script shows the total stake of every player, and it still works when the bets change.",
             "**Step 8:** you've answered the questions.",
         ],
+        "script": "practice/bets.py",
         "check": checks.bets_in_a_loop,
         "questions": [
             {"id": "tenplus", "kind": "number", "q": "How many of the ten bets have a stake of **10 or more**?", "unit": "bets",
@@ -666,6 +672,8 @@ PYTHON_TASKS = [
             5 player5 Malta 2026-06-25
             ```
 
+            Your file has two functions now, and one calls the other. To see how Python jumps between them: [Watch your own script run](#my-film).
+
             **What are the last two lines for?** They mean: "run `main()`, but only when somebody starts *this* file". Another script can import your file to use `make_player`, and then the five lines don't appear. Almost every script at work ends like this.
 
             ## Step 7. Questions and checks
@@ -680,6 +688,7 @@ PYTHON_TASKS = [
             "**Step 6:** the file shows five players when you start it, and nothing when another program imports it.",
             "**Step 7:** you've answered the questions.",
         ],
+        "script": "practice/players.py",
         "check": checks.make_players,
         "questions": [
             {"id": "range", "kind": "number", "q": "In the next task, you'll write `range(1, 1001)`. How many numbers does it give?", "unit": "numbers",

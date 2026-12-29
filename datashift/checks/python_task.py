@@ -1,6 +1,6 @@
 """Tasks 1.P1 to 1.P3: the player's first Python scripts.
 
-Only these checks, the one of task 2.P and the ones of Levels 9 to 12 run the player's own code. It runs like in the terminal: in a process of its own,
+Only these checks, the one of task 2.P, the ones of Levels 9 to 12 and the film in watchown.py run the player's own code. It runs like in the terminal: in a process of its own,
 with the project's Python. The game stops it after a few seconds, so a loop that never ends can't block it.
 """
 from __future__ import annotations
