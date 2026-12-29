@@ -10,7 +10,7 @@ import subprocess
 from pathlib import Path
 
 from ..paths import ROOT
-from .base import Report, find_program
+from .base import Report, find_program, other_letters
 
 REPORT = "sql/1.G_bets_by_country.sql"
 GENERATOR = "generator/generate.py"
@@ -31,9 +31,20 @@ def git(*args: str, at: Path = ROOT) -> tuple[bool, str]:
 
 
 def _files(ref: str) -> set[str]:
-    """Every file in a commit or branch (empty when it doesn't exist)."""
+    """Every file in a commit or branch, in small letters (empty when it doesn't exist)."""
     ok, out = git("ls-tree", "-r", "--name-only", ref)
-    return set(out.splitlines()) if ok else set()
+    return set(out.lower().splitlines()) if ok else set()
+
+
+def _any(*names: str) -> list[str]:
+    """For Git: these files or folders, however their capital letters are written."""
+    return [f":(icase){n}" for n in names]
+
+
+def _add(names: list[str], then: str) -> str:
+    """What to do with work that isn't in a commit yet. A folder with another capital letter comes first: `git add` would skip it."""
+    rename = next(filter(None, map(other_letters, names)), "")
+    return f"{rename}. Then {then[0].lower()}{then[1:]}" if rename else then
 
 
 def _reflog() -> list[tuple[str, str]]:
@@ -46,7 +57,7 @@ def _merged_branch(log: list[tuple[str, str]]) -> str | None:
     """The branch whose merge brought in the report (or a change to it)."""
     for (new, what), (old, _) in zip(log, log[1:]):
         m = re.match(r"(?:merge (\S+)|pull\b[^:]*):", what)
-        if m and git("diff", "--name-only", old, new, "--", REPORT)[1]:
+        if m and git("diff", "--name-only", old, new, "--", *_any(REPORT))[1]:
             return m.group(1) or "a pull request"
     return None
 
@@ -57,7 +68,7 @@ def _came_from(log: list[tuple[str, str]], branch: str) -> str | None:
         m = re.match(r"checkout: moving from (\S+) to (\S+)$", what)
         if m:
             files = _files(m.group(1))
-            return m.group(1) if m.group(2) == branch and GENERATOR in files and REPORT not in files else None
+            return m.group(1) if m.group(2) == branch and GENERATOR in files and REPORT.lower() not in files else None
     return None
 
 
@@ -73,10 +84,10 @@ def saved_with_git(ctx) -> Report:
     saved = _files("HEAD")
     compose = next((n for n in COMPOSE if (ROOT / n).exists()), None)
     mine = [f for f in (compose, GENERATOR, "sql/1.S2_bets_by_status.sql") if f and (f == GENERATOR or (ROOT / f).exists())]
-    missing = [f for f in mine if f not in saved]
+    missing = [f for f in mine if f.lower() not in saved]
     rep.check("Your database setup, your generator and your reports are in a commit", not missing,
               ", ".join(mine) if not missing else
-              f"Not in a commit yet: {', '.join(missing)}. Run `git add {' '.join(missing)}`, then `git commit -m \"…\"` (step 3).")
+              f"Not in a commit yet: {', '.join(missing)}. " + _add(missing, f"Run `git add {' '.join(missing)}`, then `git commit -m \"…\"` (step 3)."))
 
     tracked = ".env" in saved or bool(git("ls-files", "--", ".env")[1])
     leaked = not tracked and bool(git("log", "--all", "--format=%h", "-n", "1", "--", ".env")[1])
@@ -85,10 +96,10 @@ def saved_with_git(ctx) -> Report:
               "Then change the password." if tracked else
               "An older commit still has it, so change that password before you push to GitHub." if leaked else "")
 
-    ok, made = git("log", "--all", "--format=%H", "-n", "1", "--", REPORT)
+    ok, made = git("log", "--all", "--format=%H", "-n", "1", "--", *_any(REPORT))
     if not rep.check(f"Maya's report `{REPORT}` is in a commit", bool(ok and made),
                      "" if ok and made else
-                     f"The file is in your folder, but not in a commit. Run `git add {REPORT}`, then `git commit -m \"…\"` (step 5)."
+                     "The file is in your folder, but not in a commit. " + _add([REPORT], f"Run `git add {REPORT}`, then `git commit -m \"…\"` (step 5).")
                      if (ROOT / REPORT).exists() else "Make a branch, create the file there and commit it (step 5)."):
         return rep
 
@@ -96,14 +107,14 @@ def saved_with_git(ctx) -> Report:
     log = _reflog()
     merged = _merged_branch(log)
     home = None if merged else _came_from(log, branch)
-    done = bool(merged) and REPORT in saved and branch != merged
+    done = bool(merged) and REPORT.lower() in saved and branch != merged
     if done:
         detail = f"{merged} → {branch or 'your main line'}"
     elif home:
         detail = f"You're still on the branch `{branch}`. Go back with `git switch {home}`, then run `git merge {branch}` (steps 6 and 7)."
     elif merged and branch == merged:
         detail = f"You're on the branch `{branch}` again. Go back to your main line with `git switch -`."
-    elif REPORT not in saved:
+    elif REPORT.lower() not in saved:
         names = [b for b in git("branch", "--contains", made, "--format=%(refname:short)")[1].splitlines() if b != branch]
         detail = (f"The report is only on the branch `{names[0]}`. Run `git merge {names[0]}` (step 7)." if names else
                   "Your main line doesn't have the report. Do steps 5 to 7 again.")
@@ -113,10 +124,10 @@ def saved_with_git(ctx) -> Report:
                   "`git switch -` and `git merge try/second-go`.")
     rep.check("The report was made on a branch and merged into your main line", done, detail)
 
-    ok, waiting = git("status", "--porcelain", "--", *([compose] if compose else []), "generator", "practice", "sql")
+    ok, waiting = git("status", "--porcelain", "--", *_any(*([compose] if compose else []), "generator", "practice", "sql"))
     names = [line.split(None, 1)[1].strip('"') for line in waiting.splitlines()] if ok else []
     rep.check("Nothing of yours is waiting to be saved", ok and not names,
               "" if ok and not names else
               f"Changed since your last commit: {', '.join(names[:4])}{'…' if len(names) > 4 else ''}. "
-              "Look with `git status` and `git diff`, then add and commit.")
+              + _add(["generator", "practice", "sql"], "Look with `git status` and `git diff`, then add and commit."))
     return rep

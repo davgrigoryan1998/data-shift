@@ -16,7 +16,7 @@ from typing import Callable, NamedTuple
 
 from . import pyerrors
 from .checks import git_task, python_task as scripts
-from .checks.base import DatabaseError, Report, answers, conn_params, connect, read_env, rows, scalar
+from .checks.base import DatabaseError, Report, answers, conn_params, connect, other_letters, read_env, rows, scalar
 from .checks.git_task import COMPOSE, GENERATOR, git
 from .paths import ROOT
 
@@ -437,7 +437,7 @@ def _saved_with_git() -> dict[int, See]:
         out[3] = wait(f"{len(chosen)} file{' is' if len(chosen) == 1 else 's are'} chosen. Look at them with `git status`, and then save them with `git commit`." if chosen else "Your generator isn't in a commit yet.")
 
     report, path = "sql/1.S2_bets_by_status.sql", ROOT / "sql/1.S2_bets_by_status.sql"
-    if report in saved:
+    if report.lower() in saved:
         empty = not path.is_file() or not _read(path).strip()
         if empty:
             BEFORE["report"] = True
@@ -447,9 +447,9 @@ def _saved_with_git() -> dict[int, See]:
         else:
             out[4] = once(wait("Your report is still complete. Delete everything in it, and save the file."))
 
-    branch, home = git("branch", "--show-current")[1], git_task.REPORT in saved
+    branch, home = git("branch", "--show-current")[1], git_task.REPORT.lower() in saved
     merged = git_task._merged_branch(git_task._reflog()) if home else None
-    made = bool(git("log", "--all", "--format=%h", "-n", "1", "--", git_task.REPORT)[1])
+    made = bool(git("log", "--all", "--format=%h", "-n", "1", "--", *git_task._any(git_task.REPORT))[1])
     if merged and branch != merged:
         left = bool(git("branch", "--list", merged)[1])
         out[5] = out[6] = See(True, "Maya's report was made on a branch.")
@@ -470,24 +470,27 @@ def _saved_with_git() -> dict[int, See]:
     return out
 
 
-# {task: (how to look, how many seconds until the page asks again)}
-TASKS: dict[str, tuple[Callable[[], dict[int, See]], int]] = {
+# {task: (how to look, how many seconds until the page asks again, the files and folders whose names must be exactly right)}
+TASKS: dict[str, tuple] = {
     "1.2": (_database, 8),
-    "1.P1": (lambda: _script(scripts.BET, _bet, range(2, 8)), 3),
-    "1.P2": (lambda: _script(scripts.BETS, _bets, range(1, 8)), 3),
-    "1.P3": (lambda: _script(scripts.PLAYERS, _players, range(1, 7)), 3),
-    "1.3": (_first_players, 5),
-    "1.5": (_bets_and_payments, 5),
-    "1.S2": (lambda: _query("sql/1.S2_bets_by_status.sql", 6), 4),
-    "1.S3": (lambda: _query("sql/1.S3_deposits_per_player.sql", 6), 4),
-    "1.G": (_saved_with_git, 5),
-    "1.8": (lambda: _query("sql/1.8_top_players.sql", 5), 4),
+    "1.P1": (lambda: _script(scripts.BET, _bet, range(2, 8)), 3, scripts.BET),
+    "1.P2": (lambda: _script(scripts.BETS, _bets, range(1, 8)), 3, scripts.BETS),
+    "1.P3": (lambda: _script(scripts.PLAYERS, _players, range(1, 7)), 3, scripts.PLAYERS),
+    "1.3": (_first_players, 5, GENERATOR),
+    "1.5": (_bets_and_payments, 5, GENERATOR),
+    "1.S2": (lambda: _query("sql/1.S2_bets_by_status.sql", 6), 4, "sql/1.S2_bets_by_status.sql"),
+    "1.S3": (lambda: _query("sql/1.S3_deposits_per_player.sql", 6), 4, "sql/1.S3_deposits_per_player.sql"),
+    "1.G": (_saved_with_git, 5, GENERATOR, "practice", "sql"),
+    "1.8": (lambda: _query("sql/1.8_top_players.sql", 5), 4, "sql/1.8_top_players.sql"),
 }
 
 
 def look(mid: str) -> dict:
     """{"steps": {number: {"done", "text", "odd", "gone"}}, "every": seconds}"""
-    see, every = TASKS[mid]
+    see, every, *names = TASKS[mid]
     with LOCK:
         found = see()
+    # The work itself is fine, so the ticks stay. But whatever the game says about the next step, the name comes first
+    if rename := next(filter(None, map(other_letters, names)), ""):
+        found = {n: s if s.done else odd(rename)._replace(gone=s.gone) for n, s in found.items()}
     return {"steps": {n: s._asdict() for n, s in sorted(found.items())}, "every": every}

@@ -140,6 +140,30 @@ class GitTaskTest(unittest.TestCase):
         (ROOT / "practice/new.py").write_text("")
         self.only_failure("practice/new.py")
 
+    @unittest.skipUnless(os.path.exists(__file__.upper()), "this computer sees a difference between small and capital letters")
+    def test_a_folder_with_a_capital_letter(self):
+        """`git add practice` skips a folder `Practice`, and says nothing."""
+        for name in ("practice", "generator"):
+            (ROOT / name).rename(ROOT / name.capitalize())
+        self.first_commit()
+        self.assertNotIn("bet.py", git("ls-files"))
+        bad = dict(failed(self.check()))
+        self.assertIn("The folder `Generator` must be called `generator`", bad["Your database setup, your generator and your reports are in a commit"])
+        self.assertIn("Then run `git add generator/generate.py`", bad["Your database setup, your generator and your reports are in a commit"])
+        (ROOT / "Generator").rename(ROOT / "generator")
+        git("add", "generator")
+        git("commit", "-q", "-m", "Add the generator")
+        git("switch", "-q", "-c", "try/idea")
+        self.save_report()
+        git("switch", "-q", "-")
+        git("merge", "-q", "try/idea")
+        self.only_failure("The folder `Practice` must be called `practice`")
+        self.only_failure("Practice/")
+        # Whoever added it with its capital letter has saved everything, and that's fine too
+        git("add", "Practice")
+        git("commit", "-q", "-m", "Add my practice scripts")
+        self.assertEqual(failed(self.check()), [])
+
     def test_saved_on_the_main_line_can_still_be_repaired(self):
         self.first_commit()
         self.save_report()

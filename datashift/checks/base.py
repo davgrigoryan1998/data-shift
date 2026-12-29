@@ -183,6 +183,28 @@ def connect():
     return conn
 
 
+def other_letters(name: str) -> str:
+    """How to rename a folder or a file that's called `Practice` in the place of `practice`. Nothing if the name is right, or if it isn't there.
+
+    Windows and macOS open it anyway, so every script runs. But `git add practice` leaves `Practice` out, without a word."""
+    here = ROOT
+    for part in Path(name).parts:
+        try:
+            there = os.listdir(here)
+        except OSError:
+            return ""
+        if part not in there:
+            wrong = next((n for n in there if n.casefold() == part.casefold()), None)
+            if not wrong:
+                return ""
+            old = (here / wrong).relative_to(ROOT)
+            command = f"cmd /c ren {old} {part}" if os.name == "nt" else f"mv {old.as_posix()} {(here / part).relative_to(ROOT).as_posix()}"
+            return (f"The {'folder' if (here / wrong).is_dir() else 'file'} `{old.as_posix()}` must be called `{part}`, with the same small and capital letters. Your computer doesn't mind, "
+                    f"but Git does, and would leave it out without a word. Rename it in the VS Code terminal: `{command}`")
+        here = here / part
+    return ""
+
+
 def port_open(host: str, port: int, timeout: float = 1.5) -> bool:
     """True if something accepts TCP connections on host:port."""
     import socket

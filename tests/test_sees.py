@@ -82,6 +82,23 @@ class SmallAccidentsTest(Looks):
         put("practice/bet", 'print("x")\n')
         self.assertIn("without an ending", self.text("1.P1", 2, odd=True))
 
+    @unittest.skipUnless(os.path.exists(__file__.upper()), "this computer sees a difference between small and capital letters")
+    def test_a_folder_with_a_capital_letter(self):
+        put("Practice/bet.py", 'print("Hello, Playline!")\n')
+        got = self.look("1.P1")
+        self.assertTrue(got[2]["done"])                 # the script is right, so the step is done
+        said = self.text("1.P1", 3, odd=True)
+        self.assertIn("The folder `Practice` must be called `practice`", said)
+        command = re.search(r"terminal: `([^`]+)`", said).group(1)
+        subprocess.run(command, cwd=ROOT, check=True, shell=True)
+        self.assertEqual(os.listdir(ROOT / "practice"), ["bet.py"])
+        self.assertIn("The goal is `anna 30.0`", self.text("1.P1", 3, odd=False))
+        (ROOT / "practice/bet.py").rename(ROOT / "practice/Bet.py")
+        said = self.text("1.P1", 3, odd=True)
+        self.assertIn("The file `practice/Bet.py` must be called `bet.py`", said)
+        subprocess.run(re.search(r"terminal: `([^`]+)`", said).group(1), cwd=ROOT, check=True, shell=True)
+        self.assertEqual(os.listdir(ROOT / "practice"), ["bet.py"])
+
     def test_not_saved(self):
         put("practice/bet.py", "")
         self.assertIn("Press **Ctrl+S**", self.text("1.P1", 2, odd=True))
