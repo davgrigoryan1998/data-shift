@@ -409,13 +409,14 @@ class Film:
         flat(node)
         if len(queries) != len(halves) or len(set(kinds)) != 1:
             raise NoSteps("mixed")
-        got = []
         for i, ((x, y), q) in enumerate(zip(halves, queries), 1):
             self.parts.append(f"{name}, part {i}" if name else f"Part {i}")
             self.select(x, y, q)
-            got.append(self.rows(self.write(q))[1])
         kind, everything = kinds[0]
-        cols, final = self.rows(self.write({**node, "modifiers": []}))
+        whole = self.write({**node, "modifiers": []})
+        cols, final = self.rows(whole)
+        # Every column gets one type for all parts: a 0 over 5.00 is shown as 0.00
+        got = [self.rows(f"SELECT * FROM ({self.write(q)}) UNION ALL SELECT * FROM (SELECT * FROM ({whole}) LIMIT 0)")[1] for q in queries]
         self.parts.append(name)
         counts = " + ".join(str(len(r)) for r in got)
         at = self.text.clauses(a, b)[kind][0]
@@ -999,7 +1000,7 @@ def skip_to(skip: int | None) -> int:
 def watch(sql: str, company: str) -> dict:
     """The film for the page, or {"error": what's wrong with the query}."""
     try:
-        return {**film(sql, company), "note": NOTE if company in ("sample", "reports", "taps", "streaks", "invites", "abtest") else ""}
+        return {**film(sql, company), "note": NOTE if company in ("sample", "reports", "taps", "streaks", "invites", "abtest", "revenue") else ""}
     except NoAnswer as exc:
         return exc.to_dict()
 

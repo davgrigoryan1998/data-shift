@@ -85,9 +85,17 @@ class EveryQueryTest(FilmCase):
                 f = self.ends_well(p["solution"], p["company"])
                 self.assertLessEqual(len(f["steps"]), 14)
 
+    def test_the_parts_of_a_union_get_one_type(self):
+        """A 0 over 5.00 is 0.00 in the result, so it has to be 0.00 in the film, too."""
+        for sql in ("SELECT 0 AS n UNION ALL SELECT 5.25", "SELECT 0 AS n UNION SELECT 0.00 UNION SELECT 1.50", "SELECT 1 AS n EXCEPT SELECT 1.00",
+                    "WITH a AS (SELECT 0 AS n, 'x' AS t UNION ALL SELECT 2.5, NULL) SELECT t, sum(n) AS n FROM a GROUP BY t"):
+            with self.subTest(sql):
+                self.ends_well(sql, "sample")
+        self.assertEqual(stays(one("SELECT 0 AS n UNION ALL SELECT 5.25", "UNION ALL")), [["0.00"], ["5.25"]])
+
     def test_the_examples_in_the_guides(self):
         found = [(mid, code) for mid, m in MISSIONS.items() for lang, code in watch.examples(m.get("body", "")) if lang == "sql"]
-        self.assertEqual(Counter(mid for mid, _ in found), {"1.S1": 3, "1.S2": 2, "1.S3": 4, "1.7": 1, "1.8": 1, "4.D": 4, "4.F": 4, "4.S": 4, "4.R": 3, "4.A": 2})
+        self.assertEqual(Counter(mid for mid, _ in found), {"1.S1": 3, "1.S2": 2, "1.S3": 4, "1.7": 1, "1.8": 1, "4.D": 4, "4.F": 4, "4.S": 4, "4.R": 3, "4.A": 2, "4.N": 4})
         for mid, code in found:
             with self.subTest(mid, code=code.splitlines()[0]):
                 self.ends_well(code, MISSIONS[mid].get("sample", "sample"))

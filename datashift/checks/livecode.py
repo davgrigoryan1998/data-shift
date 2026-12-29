@@ -29,7 +29,7 @@ from .python_task import DIED, Run, _code, _error, run_python
 from .sqlgrade import _close
 
 PROBLEM = {**interview.PROBLEM, **shortcuts.PROBLEM}
-COMPANY_BY_ID = {**interview.COMPANY_BY_ID, **shortcuts.COMPANY_BY_ID, "sample": sample.SAMPLE, "reports": sample.REPORTS, "taps": sample.TAPS, "streaks": sample.STREAKS, "invites": sample.INVITES, "abtest": sample.ABTEST}
+COMPANY_BY_ID = {**interview.COMPANY_BY_ID, **shortcuts.COMPANY_BY_ID, "sample": sample.SAMPLE, "reports": sample.REPORTS, "taps": sample.TAPS, "streaks": sample.STREAKS, "invites": sample.INVITES, "abtest": sample.ABTEST, "revenue": sample.REVENUE}
 SECONDS = 5            # for one run of SQL, and for one run of a Python file with all its calls
 ROWS = 100             # lines of a result that the page shows
 MOST_ROWS = 5000       # more lines than this are never the right answer

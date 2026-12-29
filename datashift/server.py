@@ -235,6 +235,11 @@ def page_experiment(mid: str):
     return _call(game.page_experiment, mid)
 
 
+@app.get("/api/missions/{mid}/revenue")
+def money_flow(mid: str):
+    return _call(game.money_flow, mid)
+
+
 @app.get("/api/missions/{mid}/players")
 def report_players(mid: str):
     return _call(game.report_players, mid)

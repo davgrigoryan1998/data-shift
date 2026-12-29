@@ -90,8 +90,8 @@ TAUGHT = [
      "say": "I don't guess why a query is slow. I read its plan, change one thing, and measure again. In Postgres, one index took a query from 1,056 pages to 8."},
     {"id": "docs", "name": "Documentation", "find": r"documentation|document(?:ing)?(?= (?:\w+ ){0,3}(?:pipelines?|data|process\w*|solutions?|work|models?))", "tasks": ["9.5"], "share": None,
      "say": "My project has a page that explains where the data comes from, why I built it like that, which checks there are, and what's still missing."},
-    {"id": "igaming", "name": "Betting and casino data", "find": r"i-?gaming(?: (?:industry|experience|domain))?|(?:online )?(?:gambling|betting|casinos?)|sports?books?", "tasks": ["1.5", "1.7", "2.4"], "share": None,
-     "say": "I know the words of this business: stakes, payouts, gross gaming revenue, margin, and why an open bet isn't revenue yet. My projects use data like that."},
+    {"id": "igaming", "name": "Betting and casino data", "find": r"i-?gaming(?: (?:industry|experience|domain))?|(?-i:GGR|NGR|RTP)|(?:online )?(?:gambling|betting|casinos?)|sports?books?", "tasks": ["1.5", "1.7", "2.4", "4.N"], "share": None,
+     "say": "I know the words of this business: stakes, payouts, GGR and NGR, RTP, margin, and why an open bet isn't revenue yet. In one project, I compared what every slot game had paid back with its promise, and found one that paid some wins twice."},
 ]
 
 # ------------------------------------------------------------------ the course teaches the same idea with another tool

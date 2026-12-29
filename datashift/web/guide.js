@@ -1075,6 +1075,121 @@
   }
   const AB = { balance: abBalance, shuffle: abShuffle, peek: abPeek };
 
+  // ------------------------------------------------------------ ```revenue: "waterfall": what's taken away from the GGR, for one country and month, out of the
+  // player's files. "games": how far every game is from its promise, and how far a healthy one can be
+  const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const euros = (x) => (Math.round(x) < 0 ? "−" : "") + "€" + NUMBER.format(Math.abs(Math.round(x)));
+
+  function revenueWaterfall() {
+    const wait = el("p", "muted small", "The game reads your files …"), box = el("div", "tl rv rv-waterfall", wait);
+    const STEPS = ["GGR", "Bonuses", "Fees", "Tax", "NGR"], W = 640, H = 230, WIDE = W / 5;
+    let last = "", got = null, at = null;               // at: [country, number of the month], or null for everything
+    const add = (rows) => rows.reduce((sum, r) => sum.map((n, i) => n == null || r[i] == null ? null : n + r[i]));
+    function plot(v) {
+      const known = v.filter((n) => n != null), bars = [];
+      let level = v[0] || 0;
+      bars.push([0, level]);
+      for (let i = 1; i < 4; i++) { if (v[i] == null) { bars.push(null); continue; } bars.push([level, level - v[i]]); level -= v[i]; }
+      bars.push(v[4] == null ? null : [0, v[4]]);
+      const ends = bars.flatMap((b) => b || []), high = Math.max(0, ...ends), low = Math.min(0, ...ends), scale = (H - (low < 0 ? 62 : 38)) / (high - low || 1), y = (n) => 34 + (high - n) * scale;
+      const parts = bars.map((b, i) => {
+        const x = i * WIDE + 16, w = WIDE - 32, name = '<text class="rv-step" x="' + (x + w / 2) + '" y="' + (H + 18) + '">' + STEPS[i] + "</text>";
+        if (!b) return '<rect class="rv-open" x="' + x + '" y="' + (y(0) - 44) + '" width="' + w + '" height="44" rx="6"/><text class="rv-num" x="' + (x + w / 2) + '" y="' + (y(0) - 15) + '">?</text>' + name;
+        const top = y(Math.max(...b)), tall = Math.max(3, Math.abs(b[0] - b[1]) * scale), kind = i === 0 ? "gross" : i === 4 ? (b[1] < 0 ? "loss" : "net") : "cost";
+        const next = bars[i + 1] && i < 4 ? '<path class="rv-link" d="M' + (x + w) + " " + y(b[1]) + "H" + (x + WIDE) + '"/>' : "";
+        const text = i > 0 && i < 4 ? euros(-v[i]) : euros(v[i]), under = b[1] < 0 && i !== 4 || b[1] < 0 && b[0] <= 0;
+        return next + '<rect class="rv-' + kind + '" x="' + x + '" y="' + top + '" width="' + w + '" height="' + tall + '" rx="4"/><text class="rv-num" x="' + (x + w / 2) + '" y="' + (under ? top + tall + 19 : top - 8) + '">' + text + "</text>" + name;
+      });
+      const p = svg(W, H + 26, '<path class="rv-zero" d="M0 ' + y(0) + "H" + W + '"/>' + parts.join(""), "rv-plot");
+      p.setAttribute("role", "img");
+      p.setAttribute("aria-label", STEPS.map((s, i) => s + " " + (v[i] == null ? "not known yet" : euros(i > 0 && i < 4 ? -v[i] : v[i]))).join(", "));
+      return known.length ? p : el("p", "rv-none", "Your view has no row for this country and month.");
+    }
+    function draw() {
+      const m = got.money, names = Object.keys(m.cells), months = got.months.map((d) => MONTH_NAMES[+d.split("-")[1] - 1]), last_ = m.stage === 2 ? 4 : 0;
+      const every = names.flatMap((c) => m.cells[c]).filter(Boolean), empty = [null, null, null, null, null];
+      const v = at ? m.cells[at[0]][at[1]] || empty : every.length ? add(every) : empty;
+      const pick = (to, text, cls, label) => {
+        const b = el("button", "rv-cell" + cls + (JSON.stringify(to) === JSON.stringify(at) ? " on" : ""), text);
+        b.type = "button"; b.setAttribute("aria-label", label); b.setAttribute("aria-pressed", JSON.stringify(to) === JSON.stringify(at));
+        b.addEventListener("click", () => { at = to; draw(); const again = box.querySelector(".rv-cell.on"); if (again) again.focus(); });
+        return b;
+      };
+      const grid = el("div", "rv-grid", pick(null, "All", "", "All countries, all three months"), ...months.map((n) => el("span", "rv-head", el("b", null, n.slice(0, 3)), n.slice(3))));
+      names.forEach((c) => grid.append(el("span", "rv-land", c), ...months.map((n, i) => {
+        const r = m.cells[c][i], x = r && r[last_];
+        return pick([c, i], x == null ? "–" : euros(x), x == null ? " rv-gone" : x < 0 ? " rv-minus" : "", c + ", " + n + ": " + (x == null ? "no row" : euros(x)));
+      })));
+      const sum = el("strong", "pg-sum"), note = el("p", "tl-note"), words = el("div", "pg-say", sum, note);
+      words.setAttribute("aria-live", "polite");
+      const soon = (file, what) => { note.className = "muted small"; note.append("As soon as ", el("code", null, file), " runs, " + what); };
+      if (m.error) { sum.textContent = "Your file doesn't run yet"; verdict(note, { bad: true, note: m.bad }); }
+      else if (m.bad) { sum.textContent = m.stage === 2 ? "The net revenue isn't right yet" : "The costs aren't right yet"; verdict(note, { bad: true, note: m.bad }); }
+      else if (!m.stage) { sum.textContent = "This is only the GGR"; soon("sql/4.N_money.sql", "you see here what the bonuses and the fees cost."); }
+      else if (m.stage === 1) { sum.textContent = "The bonuses and the fees are right"; soon("sql/4.N_ngr.sql", "the tax and the NGR come, too."); }
+      else {
+        const all = add(every);
+        sum.textContent = "NGR: " + euros(all[4]) + " of " + euros(all[0]);
+        verdict(note, { bad: false, note: "From every euro of GGR, " + Math.round(100 * all[4] / all[0]) + " cents are left. Choose Malta in November: without that month, it would be a lot more." });
+      }
+      box.replaceChildren(el("p", "tl-name", at ? at[0] + ", " + months[at[1]] : "All countries, all three months"), plot(v), el("p", "rv-what", (m.stage === 2 ? "NGR" : "GGR") + " of each month. Choose one:"), grid, words);
+    }
+    box.follow = (load) => live(box, async () => {
+      let now;
+      try { now = await load(); } catch (e) { if (!last) wait.textContent = e.message; return; }
+      const mark = JSON.stringify(now.money);
+      if (mark === last) return;
+      last = mark; got = now;
+      draw();
+    });
+    return box;
+  }
+
+  function revenueGames() {
+    const wait = el("p", "muted small", "The game reads your files …"), box = el("div", "tl rv rv-games", wait);
+    const W = 640, H = 270, TOP = 26, MOST = 24500, x = (n) => Math.sqrt(Math.min(n, MOST) / MOST) * W, y = (d) => H / 2 - Math.max(-TOP, Math.min(TOP, d)) / TOP * (H / 2 - 10);
+    let last = "";
+    box.follow = (load) => live(box, async () => {
+      let got;
+      try { got = await load(); } catch (e) { if (!last) wait.textContent = e.message; return; }
+      const mark = JSON.stringify(got.rtp);
+      if (mark === last) return;
+      last = mark;
+      const r = got.rtp, wide = (n) => got.band / Math.sqrt(n), edge = [];
+      for (let i = 0; i <= 80; i++) edge.push(Math.max(1, MOST * (i / 80) ** 2));
+      const line = (sign) => edge.map((n) => x(n).toFixed(1) + " " + y(sign * wide(n)).toFixed(1));
+      const all = (r.games || []).map(([name, rounds, rtp, promised]) => ({ name, rounds, rtp, promised, off: rtp - promised, out: Math.abs(rtp - promised) > wide(rounds) })).sort((a, b) => a.rounds - b.rounds);
+      const far = [...all].sort((a, b) => Math.abs(b.off) - Math.abs(a.off)).slice(0, 2);
+      const near = all.filter((g) => g.off <= 2);         // their names stand under and over them, by turns
+      const dots = all.map((g) => {
+        const cx = x(g.rounds), cy = y(g.off), up = near.indexOf(g) % 2 !== 0, side = cx > W - 60 ? "end" : cx < 50 ? "start" : "middle";
+        return '<g class="rv-dot' + (g.out ? " rv-out" : "") + (far.includes(g) ? " rv-far" : "") + '"><title>' + g.name + ": " + g.rtp + "%, promised " + g.promised + "%</title><circle cx=\"" + cx + '" cy="' + cy + '" r="' + (g.out ? 8 : 6) + '"/><text x="' + (side === "end" ? W : cx) + '" y="' + (up ? cy - 13 : cy + 23) + '" text-anchor="' + side + '">' + g.name + "</text></g>";
+      }).join("");
+      const ticks = [500, 2500, 5000, 10000, 20000].map((n) => '<text class="rv-tick" x="' + x(n) + '" y="' + (H + 20) + '">' + NUMBER.format(n) + "</text>").join("");
+      const heights = [20, 10, -10, -20].map((d) => '<path class="rv-line" d="M0 ' + y(d) + "H" + W + '"/><text class="rv-tick rv-right" x="' + W + '" y="' + (y(d) - 5) + '">' + (d < 0 ? "−" : "+") + Math.abs(d) + "<tspan> points</tspan></text>").join("");
+      const plot = svg(W, H + 26, '<path class="rv-band" d="M' + line(1).join("L") + "L" + line(-1).reverse().join("L") + 'Z"/>' + heights + '<path class="rv-zero" d="M0 ' + y(0) + "H" + W + '"/>' + ticks + dots, "rv-plot");
+      const list = el("div", "rv-list", ...all.sort((a, b) => b.rtp - a.rtp).map((g) => {
+        const row = el("div", "rv-game" + (g.out ? " rv-out" : ""), el("strong", null, g.name), el("span", null, NUMBER.format(g.rounds) + " rounds"), el("b", null, g.rtp.toFixed(1) + "%"), el("small", null, "promised " + g.promised.toFixed(1) + "%"));
+        row.setAttribute("role", "listitem");
+        return row;
+      }));
+      list.setAttribute("role", "list");
+      const sum = el("strong", "pg-sum"), note = el("p", "tl-note"), words = el("div", "pg-say", sum, note), out = all.filter((g) => g.out);
+      words.setAttribute("aria-live", "polite");
+      if (r.error) { sum.textContent = "Your file doesn't run yet"; verdict(note, { bad: true, note: r.bad }); }
+      else if (r.bad) { sum.textContent = "The RTP isn't right yet"; verdict(note, { bad: true, note: r.bad }); }
+      else if (!r.games) { sum.textContent = "Here come your games"; note.className = "muted small"; note.append("As soon as ", el("code", null, "sql/4.N_rtp.sql"), " runs, every game is a dot in this picture."); }
+      else {
+        sum.textContent = out.length === 1 ? "Only " + out[0].name + " is outside" : out.length + " games are outside";
+        verdict(note, { bad: false, note: far[0].name + " is " + Math.abs(far[0].off).toFixed(1) + " points from its promise, but with " + NUMBER.format(far[0].rounds) + " rounds, chance can do that. For " + out.map((g) => g.name).join(" and ") + ", it can't." });
+      }
+      const keys = el("div", "vi-keys", el("span", null, el("i", "rv-key"), "where a healthy game can be"), all.length ? el("span", null, el("i", "rv-key-dot"), "one of your games") : null);
+      box.replaceChildren(...[el("p", "tl-name", "How far is each game from its promise?"), plot, el("p", "rv-axis", "rounds →"), keys, all.length ? list : null, words].filter(Boolean));
+    });
+    return box;
+  }
+  const RV = { waterfall: revenueWaterfall, games: revenueGames };
+
   // ------------------------------------------------------------ ```funnel: how many visits reach each step of a deposit, in both versions of the app
   const DOORS = ["Opened the page", "Chose a way to pay", "Pressed the button", "The money is here"];
   function funnel() {
@@ -1513,6 +1628,7 @@
     root.querySelectorAll('pre.code[data-lang="frames"]').forEach((pre) => pre.replaceWith(scriptTables(pre.textContent.trim())));
     root.querySelectorAll('pre.code[data-lang="funnel"]').forEach((pre) => pre.replaceWith(funnel()));
     root.querySelectorAll('pre.code[data-lang="abtest"]').forEach((pre) => pre.replaceWith(AB[pre.textContent.trim()]()));
+    root.querySelectorAll('pre.code[data-lang="revenue"]').forEach((pre) => pre.replaceWith(RV[pre.textContent.trim()]()));
     root.querySelectorAll("pre.code").forEach((pre) => {
       const code = pre.querySelector("code");
       const before = pre.previousElementSibling ? pre.previousElementSibling.textContent : "";

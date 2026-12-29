@@ -681,6 +681,26 @@ ONCALL = [
                  "The new page loads so many pictures that the filter takes real players for bots"],
      "answer": 3,
      "explain": "The coin is fine: in `assigned`, both groups have the same size. But the filter works differently for the two pages. Every picture is a file, so somebody with a fast connection opens 40 of them in a moment. A filter mustn't depend on the version. Change it, and then count again."},
+    {"id": "oc-two-rates", "after": "4.N", "difficulty": 2, "npc": "maya", "title": "Finland has doubled in one night",
+     "text": md("""
+        On 1 January, Finland's GGR was suddenly twice as high as on every day before. The players didn't do anything special. All other countries are normal.
+
+        My report joins the daily GGR with the tax rates. This is what's in `tax_rates` for Finland:
+
+        ```
+        country | rate | valid_from | valid_to
+        Finland | 0.22 | 2026-01-01 | NULL
+        Finland | 0.24 | 2027-01-01 | NULL
+        ```
+
+        What has happened?
+     """),
+     "options": ["The new rate is higher, so more money is left for us, and the GGR goes up",
+                 "Nobody has closed the old rate, so every day in January finds two of them",
+                 "The report still takes the old rate, because it was there first",
+                 "The night of New Year counts for two days, because of the time zone"],
+     "answer": 1,
+     "explain": "The old rate still has `NULL` in `valid_to`, so it's valid for ever, and since 1 January there are two. Every day is there twice after the join, and so is its GGR. Set `valid_to` of the old rate to 2027-01-01. Then add a test: no country may have two rates on the same day."},
     {"id": "oc-stale-mart", "after": "4.B", "difficulty": 2, "npc": "priya", "title": "The dashboard stopped on Tuesday",
      "text": md("""
         It's Friday. The revenue dashboard's last day is Tuesday, but the warehouse has bets up to this morning. The dashboard reads `marts.daily_ggr`.

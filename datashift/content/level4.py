@@ -5,6 +5,7 @@ from .level4_events import EVENTS_TASK
 from .level4_experiment import EXPERIMENT_TASK
 from .level4_streaks import STREAK_TASK
 from .level4_invites import INVITE_TASK
+from .level4_revenue import REVENUE_TASK
 
 MART_STEP = md("""
     Write `pipelines/build_marts.py`. It needs only the warehouse, not Postgres, so it's a short script:
@@ -505,6 +506,7 @@ LEVEL = {
         STREAK_TASK,
         INVITE_TASK,
         EXPERIMENT_TASK,
+        REVENUE_TASK,
         # ------------------------------------------------------------------ 4.5
         {
             "id": "4.5",

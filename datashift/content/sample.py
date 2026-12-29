@@ -127,3 +127,23 @@ ABTEST = {
           (5, '2026-11-01'), (5, '2026-11-06'), (6, '2026-11-07'), (6, '2026-11-08'), (6, '2026-11-14');
     """,
 }
+
+# For task 4.N: from GGR to NGR. Player 7 has three rounds and two bonuses, Germany has two tax rates, and `two_rounds` shows why a ratio needs the sums.
+REVENUE = {
+    "id": "revenue",
+    "tables": {
+        "rounds": ["player_id INTEGER", "stake DECIMAL(10,2)", "payout DECIMAL(10,2)"],
+        "bonuses": ["player_id INTEGER", "amount DECIMAL(10,2)"],
+        "money": ["country TEXT", "month DATE", "ggr DECIMAL(10,2)"],
+        "tax_rates": ["country TEXT", "rate DECIMAL(4,2)", "valid_from DATE", "valid_to DATE"],
+        "two_rounds": ["game TEXT", "stake DECIMAL(10,2)", "payout DECIMAL(10,2)"],
+    },
+    "notes": {},
+    "data": """
+        INSERT INTO rounds VALUES (7, 10, 0), (7, 5, 10), (7, 20, 0);
+        INSERT INTO bonuses VALUES (7, 5), (7, 10);
+        INSERT INTO money VALUES ('Germany', '2026-09-01', 759), ('Germany', '2026-10-01', 1596), ('Malta', '2026-10-01', 658);
+        INSERT INTO tax_rates VALUES ('Germany', 0.20, '2026-01-01', '2026-10-01'), ('Germany', 0.25, '2026-10-01', NULL), ('Malta', 0.05, '2026-01-01', NULL);
+        INSERT INTO two_rounds VALUES ('Moon Mail', 1, 2), ('Moon Mail', 10, 0);
+    """,
+}

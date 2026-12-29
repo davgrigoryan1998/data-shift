@@ -684,6 +684,7 @@
     [".fg-4217", ".fg-2086"].forEach((cls) => livePicture(el, m, cls, "copies"));
     [".iv-tree", ".iv-groups"].forEach((cls) => livePicture(el, m, cls, "invites"));
     [".ab-balance", ".ab-shuffle"].forEach((cls) => livePicture(el, m, cls, "experiment"));
+    [".rv-waterfall", ".rv-games"].forEach((cls) => livePicture(el, m, cls, "revenue"));
     el.querySelectorAll(".lk").forEach((_, n) => livePicture(el, m, ".lk-" + n, "locks"));
     livePicture(el, m, ".fa", "family");
     livePicture(el, m, ".gt", "team");
