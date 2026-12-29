@@ -285,7 +285,7 @@ HISTORY_TASK = {
 
         *You should see* exactly the numbers from step 1. 150 players have moved, and not one old bet has changed its country. Type `.quit`.
 
-        ## Step 7. Answer the questions, then run the checks
+        ## Step 7. One question, then the checks
 
         From now on, every `dbt build` keeps the history up to date.
 

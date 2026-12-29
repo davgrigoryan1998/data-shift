@@ -569,6 +569,8 @@
 
   // ------------------------------------------------------------ on this page: where you are in a long task
   // toc is a list of { n or icon, title, node, done }. The list marks the part you're reading, and jumps to the others.
+  // A finished step keeps its number, so that you can still find "step 4". The tick sits in the corner.
+  const numbered = (n, done) => [String(n), done ? h("span", { class: "num-ok", "aria-hidden": "true" }, ICON("check")) : null].filter(Boolean);
   let spy = null;   // called on every scroll while a task is open
   function outlineEl(toc, tools) {
     const rows = toc.map((t) => {
@@ -578,7 +580,7 @@
       t.paint = () => {
         const on = t.done && t.done();
         li.classList.toggle("done", !!on);
-        dot.replaceChildren(on ? ICON("check") : t.n != null ? String(t.n) : ICON(t.icon));
+        dot.replaceChildren(...(t.n != null ? numbered(t.n, on) : [ICON(on ? "check" : t.icon)]));
       };
       t.paint();
       return li;
@@ -709,7 +711,7 @@
       const paint = () => {
         const on = entry.done();
         p.node.classList.toggle("done", on);
-        badge.replaceChildren(on ? ICON("check") : String(p.n));
+        badge.replaceChildren(...numbered(p.n, on));
         tick.setAttribute("aria-pressed", String(on));
         label.textContent = on ? "Step " + p.n + " is done" : "I've done step " + p.n;
         if (entry.paint) entry.paint();
@@ -724,6 +726,8 @@
       p.node.id = "step-" + p.n;
       if (m.short && !m.short.shown && m.short.steps.some((x) => x.n === p.n)) $("h3", p.node).append(h("span", { class: "badge b-active" }, "Missing in your last try"));
       p.node.prepend(badge);
+      const asked = (m.questions || []).filter((q) => q.step === p.n);
+      if (asked.length) p.node.append(stepQuestions(m, asked));
       if (m.status !== "done") p.node.append(tick);
       p.node.classList.toggle("last", p === steps[steps.length - 1]);
       seen.push({ n: p.n, node: p.node, tick, on: entry.done, set: () => { ticked = [...ticked, p.n]; paint(); } });
@@ -783,7 +787,8 @@
           h("ul", { class: "criteria" + (followed(m) ? " done" : "") }, m.objectives.map((o) => h("li", null, h("span", { class: "box", "aria-hidden": "true" }, ICON("check")), mdInline(o))))),
         "target", "Acceptance criteria", () => followed(m));
       }
-      if (m.questions) add(questionsPanel(m), "help", "Questions", () => m.questions.every((q) => q.given !== undefined));
+      const loose = (m.questions || []).filter((q) => q.step == null);       // the others stand in their steps
+      if (loose.length) add(questionsPanel(m, loose), "help", "Questions", () => loose.every((q) => q.given !== undefined));
       if (m.type === "field" || m.type === "sql") add(checkPanel(m), "play", "Checks", () => done);
       if (m.type === "lore") add(h("section", { class: "card" }, h("h2", { class: "card-title" }, "Knowledge check"), quizEl(m)), "play", "Knowledge check", () => done);
       if (m.type === "puzzle") add(puzzlePanel(m), "puzzle", "The puzzle", () => done);
@@ -914,6 +919,8 @@
     } else {
       p.append(h("p", { class: "muted" }, "The checks look at your real files, tools and database. They never change anything."));
     }
+    const waiting = openQuestions(m);
+    if (waiting) p.append(waiting);
     p.append(h("div", { class: "row-actions" },
       runButton("primary", m.status === "done" ? "Run checks again" : "Run checks", () => act(async () => {
         const res = await api("/api/missions/" + m.id + "/verify", {});
@@ -986,9 +993,21 @@
 
   // ------------------------------------------------------------ questions about your own work
   // Some tasks ask questions in the game instead of a notes file: pick one, tick every right one, or type a number
-  // that the game reads from your own files. Wrong answers cost nothing.
-  function questionsPanel(m) {
-    const qs = m.questions;
+  // that the game reads from your own files. Wrong answers cost nothing. Each one stands in the step that it's about (content/places.py).
+  function stepQuestions(m, qs) {
+    const optional = m.status === "done" && qs.some((q) => q.given === undefined);
+    return h("section", { class: "questions step-questions", "aria-label": qs.length > 1 ? "Questions" : "Question" },
+      optional ? h("p", { class: "muted small" }, m.short ? "Optional: you took the short way." : "Optional: this task is finished already.") : null,
+      qs.map((q, i) => questionEl(m, q, i, qs.length)));
+  }
+  // Above the checks: which steps still wait for an answer
+  function openQuestions(m) {
+    const at = [...new Set((m.questions || []).filter((q) => q.step != null && q.given === undefined).map((q) => q.step))].sort((a, b) => a - b);
+    if (!at.length || m.status === "done") return null;
+    return h("p", { class: "still-open" }, ICON("help"), h("span", null, "Open questions: ", at.map((n, i) => [i ? (i === at.length - 1 ? " and " : ", ") : "",
+      h("button", { type: "button", onclick: () => $("#step-" + n + " .question:not(.answered)").scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "center" }) }, "step " + n)])));
+  }
+  function questionsPanel(m, qs) {
     const left = qs.filter((q) => q.given === undefined).length;
     const p = h("section", { class: "card questions" },
       h("div", null, h("div", { class: "q-head" },
@@ -1006,14 +1025,14 @@
     const answered = q.given !== undefined;
     const msg = ui.qMsg[key];
     const card = h("div", { class: "question" + (answered ? " answered" : "") },
-      h("p", { class: "q-num" }, "Question " + (i + 1) + " of " + total + (q.kind === "multi" ? " · tick every right answer" : "")),
+      h("p", { class: "q-num" }, (total > 1 ? "Question " + (i + 1) + " of " + total : "Question") + (q.kind === "multi" ? " · tick every right answer" : "")),
       h("p", { class: "q-text" }, mdInline(q.q)),
       q.shows ? h("dl", { class: "q-shows" }, q.shows.map(([what, text]) => h("div", null, h("dt", null, what), h("dd", null, h("code", null, text))))) : null);
     const send = (value) => act(async () => {
       const res = await api("/api/missions/" + m.id + "/question", { qid: q.id, value });
       if (res.correct) {
         delete ui.qMsg[key];
-        if (res.left === 0 && m.status !== "done") toast("All questions answered. Now run the checks!", "good");
+        if (res.left === 0 && m.status !== "done") toast("That was the last question of this task.", "good");
       } else {
         ui.qMsg[key] = { why: res.why, nudge: res.nudge };
         if (q.kind === "choice") (ui.qTried[key] = ui.qTried[key] || []).push(value);
@@ -1151,7 +1170,7 @@
     const list = h("ol", { class: "steps" });
     b.phases.forEach((p, i) => {
       const state = i < b.phase ? "done" : i === b.phase ? "current" : "future";
-      const no = h("span", { class: "step-num" }, state === "done" ? ICON("check") : String(i + 1));
+      const no = h("span", { class: "step-num" }, numbered(i + 1, state === "done"));
       let li;
       if (state === "done") {   // a finished step stays readable: the next one often builds on it
         const key = m.id + ":" + i;

@@ -249,7 +249,7 @@ SERVER_TASK = {
         grep " ERROR " $log | cut -d' ' -f4 | sort | uniq -c | sort -rn
         ```
 
-        *You should see* five lines with a number and a name. The first one is the answer for Sam, and for the first question below. (`grep` works without `cat`: it can read the file itself. And `$log` only lives in this terminal. If you go out and in again, set it again.)
+        *You should see* five lines with a number and a name. The first one is the answer for Sam, and for the question below. (`grep` works without `cat`: it can read the file itself. And `$log` only lives in this terminal. If you go out and in again, set it again.)
 
         ## Step 5. Make the export run again
 
@@ -395,7 +395,7 @@ SERVER_TASK = {
 
         You know the five fields at the beginning from the puzzle in 6.5. After them stand the user and the command. The end is new: `>> export.log` adds everything that the script says to a file, and `2>&1` means "and its error messages, too". Without that, you'd never have seen `No space left on device`. (Your little server has no cron that's running, so you don't add a line for your script here.)
 
-        Answer the questions, and run the checks while the server is still running. After that, type `exit` to come back to your own computer. `docker stop reports-01` throws the server away.
+        Answer the question, and run the checks while the server is still running. After that, type `exit` to come back to your own computer. `docker stop reports-01` throws the server away.
 
         **Did you restart your computer in between?** Then the server is gone, too, with everything on it. Start again with step 1. You have all the commands now, so the second time takes five minutes.
 
@@ -410,11 +410,11 @@ SERVER_TASK = {
     ],
     "check": checks.server,
     "questions": [
-        {"id": "errors", "q": "Step 4: which part of the app had the most `ERROR` lines yesterday?",
+        {"id": "errors", "q": "Which part of the app had the most `ERROR` lines yesterday?",
          "options": ["games", "login", "wallet", "chat"],
          "answer": 2,
          "explain": "`games` has the most lines, and `login` has the most warnings. But the errors are timeouts of the wallet, and that's what Sam was looking for.",
-         "nudge": "Run the whole line from step 4 again. Is `grep \" ERROR \"` at its beginning, with both spaces?"},
+         "nudge": "Run the whole line again. Is `grep \" ERROR \"` at its beginning, with both spaces?"},
         {"id": "deleted", "q": "You've removed a log of 30 GB. `du` doesn't find it anymore, but `df` still says that the disk is 100% full. Why?",
          "options": ["`df` only counts again at midnight, so until then it shows the old number",
                      "The file is in the recycle bin, and that's on the same disk",
@@ -422,7 +422,7 @@ SERVER_TASK = {
                      "`rm` removes only the beginning of a file, and a cron job does the rest at night"],
          "answer": 2,
          "explain": "`rm` removes the name. The space comes back when nobody uses the file anymore. So stop or restart the program that writes to it.",
-         "nudge": "Read \"Why in this order?\" in step 3 again."},
+         "nudge": "Read \"Why in this order?\" again."},
         {"id": "cron", "q": "Your script should run every Sunday at 04:00, and its errors should be in the log, too. What comes after the time `0 4 * * 0` and the user `data`?",
          "options": ["`logs/clean_logs.sh >> /var/log/reports/clean.log 2>&1`",
                      "`/srv/reports/clean_logs.sh >> /var/log/reports/clean.log 2>&1`",

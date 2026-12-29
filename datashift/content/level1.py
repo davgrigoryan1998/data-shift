@@ -255,7 +255,7 @@ LEVEL = {
 
                 ## Step 7. Answer three questions
 
-                Scroll down to the **Questions** card, just above **Run checks**. Three short questions about what you just built: why a container, why a volume, and why `.env` stays out of Git. A wrong answer costs nothing. Read the tip and try again.
+                Three short questions about what you just built: why a container, why a volume, and why `.env` stays out of Git. A wrong answer costs nothing. Read the tip and try again.
 
                 ## Step 8. Run the checks
 
@@ -1131,12 +1131,12 @@ LEVEL = {
 
                 ## Step 5. Save it and run the checks
 
-                Save your query in VS Code as `sql/1.8_top_players.sql`. Answer the questions below, then press **Run checks**.
+                Save your query in VS Code as `sql/1.8_top_players.sql`. Then press **Run checks**.
             """),
             "objectives": [
                 "**Step 1:** you've run the example, and you can say what `place` and `category_bets` mean.",
                 "**Steps 2–4:** `sql/1.8_top_players.sql` returns the top three players of every country, with their turnover, share and rank.",
-                "**Step 5:** you've answered the questions in the game.",
+                "**Step 4:** you've answered the two questions.",
             ],
             "sql": {"file": "sql/1.8_top_players.sql", "watch": True, "columns": ["country", "player_id", "username", "turnover", "share_pct", "rank_in_country"]},
             "check": checks.top_players,

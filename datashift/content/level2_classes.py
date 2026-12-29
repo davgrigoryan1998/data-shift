@@ -289,7 +289,7 @@ CLASSES_TASK = {
         | values that belong together, and nobody should forget one | a `@dataclass` |
         | several things that do the same, and one step is different | a parent and its children |
 
-        Answer the questions, and run the checks. They use your classes for another month, and they add a fifth studio that you've never seen.
+        Answer the question, and run the checks. They use your classes for another month, and they add a fifth studio that you've never seen.
     """).replace("STRIPES", json.dumps(stripes(), ensure_ascii=False)),
     "objectives": [
         "**Step 1:** the files of the four studios are there.",
@@ -325,7 +325,7 @@ CLASSES_TASK = {
                      "Very good: in real projects, all of the code belongs into classes"],
          "answer": 2,
          "explain": "A class is worth it when there's more than one object, or more than one kind of them. If there's only one job, a function is enough. That's a good answer in an interview, too: many people only say why classes are great.",
-         "nudge": "Look at the table in step 7. How many jobs does this class have?"},
+         "nudge": "Look at the table above. How many jobs does this class have?"},
     ],
     "hints": [
         {"cost": 1, "text": "All children look the same. Only the way to read the file and the names on the right side are different:\n\n```python\nclass PaperLantern(Studio):\n    name = \"Paper Lantern\"\n    share = Decimal(\"0.10\")\n\n    def rounds(self):\n        with open(f\"data/studios/paper_lantern_{self.month}.jsonl\", encoding=\"utf-8\") as file:\n            for line in file:\n                row = json.loads(line)\n                yield Round(\n                    round_id=row[\"id\"],\n                    stake=…,\n                    win=…,\n                    cancelled=row[\"cancelled\"],\n                )\n```\n\nThe amounts of Owl & Oak are whole numbers in cents. `Decimal(row[\"paid_in\"]) / 100` turns them into euros."},

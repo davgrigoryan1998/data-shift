@@ -283,13 +283,13 @@ LEVEL = {
 
                 ## Step 8. Answer and check
 
-                Answer the questions in the **Questions** card, then press **Run checks**. The game compares your warehouse with the app.
+                Answer the question, then press **Run checks**. The game compares your warehouse with the app.
             """),
             "objectives": [
                 "**Steps 1–5:** `pipelines/ingest_bets.py --full` copies all bets into `raw.bets`, with `_loaded_at` and `_batch_id`, and logs the run in `raw._loads`.",
                 "**Step 6:** running it twice gives the same `raw.bets`, and two rows in the log.",
                 "**Step 7:** you've looked at the warehouse, and closed it with `.quit`.",
-                "**Step 8:** you've answered the questions.",
+                "**Step 8:** you've answered the questions in the steps, and all checks are green.",
             ],
             "check": checks.full_load,
             "questions": [

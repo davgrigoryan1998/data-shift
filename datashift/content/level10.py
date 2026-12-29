@@ -250,9 +250,9 @@ LEVEL = {
 
                 Reload the page on GitHub. Your README is there, and the diagram is a real picture now.
 
-                ## Step 7. Questions and checks
+                ## Step 7. Run the checks
 
-                Answer the questions, then run the checks. The game takes only what's in your last commit, puts it into an empty folder, and tries to run it. That's what Sam does with your project, too.
+                Now run the checks. The game takes only what's in your last commit, puts it into an empty folder, and tries to run it. That's what Sam does with your project, too.
             """),
             "objectives": [
                 "**Steps 1–3:** `fan-shop-pipeline` has its own `.venv` and a `requirements.txt`.",
@@ -768,7 +768,7 @@ LEVEL = {
 
                 Many teams have this rule. The game doesn't check it.
 
-                ## Step 8. Questions and checks
+                ## Step 8. One question, then the checks
 
                 The game takes a clean copy of `main` and runs the commands from your workflow. Then it opens the public list of runs of your repository on GitHub and looks for the green check of your newest commit. It needs no password for that. If your repository is private, you look yourself.
             """),

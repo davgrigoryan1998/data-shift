@@ -198,15 +198,15 @@ PYTHON_TASKS = [
 
             Is it something else? [Watch your own script run](#my-film): the game plays your file like the film in step 6, with your values.
 
-            ## Step 8. Questions and checks
+            ## Step 8. Run the checks
 
-            Answer the **Questions** below, then press **Run checks**. The game runs your script, the same way you do. Then it tries three other bets: it puts other values at the top, and looks at what your script says. Your file stays as it is.
+            Press **Run checks**. The game runs your script, the same way you do. Then it tries three other bets: it puts other values at the top, and looks at what your script says. Your file stays as it is.
         """),
         "objectives": [
             "**Steps 1–2:** `(.venv)` is on, and `practice/bet.py` runs without an error.",
             "**Step 5:** you broke your script on purpose, and you can read what Python says about it.",
             "**Step 7:** the script knows what a player gets when a bet is won, lost or cancelled.",
-            "**Step 8:** you've answered the questions.",
+            "**Step 8:** you've answered the questions in the steps, and all checks are green.",
         ],
         "script": "practice/bet.py",
         "check": checks.first_script,
@@ -226,7 +226,7 @@ PYTHON_TASKS = [
                          "The curly brackets should be round ones", "`print` can't show variables"],
              "answer": 1,
              "explain": "Without the `f`, it's an ordinary text, and Python shows it exactly as you wrote it. No error, no warning. Only your eyes can find this one.",
-             "nudge": "What makes a text with holes different from an ordinary text? Look at step 4."},
+             "nudge": "What makes a text with holes different from an ordinary text? Look at the line above, letter by letter."},
             {"id": "comma", "q": "In many countries, people write 12,50 with a comma. What does Python do with the line `stake = 12,50`?",
              "options": ["It reads it as 12.50, because it knows both ways to write a number",
                          "It stops with an error in this line, and says that the comma is wrong",
@@ -439,15 +439,15 @@ PYTHON_TASKS = [
 
             If a number is wrong, don't guess. [Watch your own script run](#my-film), and click the line that adds the stake: with every click, you're one round further, and you see what's in `stakes` at that moment.
 
-            ## Step 8. Questions and checks
+            ## Step 8. Run the checks
 
-            Answer the **Questions** below, then press **Run checks**. The game runs your script and reads the four lines. Then it does what happens to every script at work: it comes back with tomorrow's bets, and runs it again.
+            Press **Run checks**. The game runs your script and reads the four lines. Then it does what happens to every script at work: it comes back with tomorrow's bets, and runs it again.
         """).replace("THE_BETS", BETS),
         "objectives": [
             "**Step 1:** `practice/bets.py` has the ten bets in the list `bets`, and it runs without an error.",
             "**Steps 4–6:** you've added up all stakes, only some of them, and one number per status.",
             "**Step 7:** the script shows the total stake of every player, and it still works when the bets change.",
-            "**Step 8:** you've answered the questions.",
+            "**Step 8:** you've answered the questions in the steps, and all checks are green.",
         ],
         "script": "practice/bets.py",
         "check": checks.bets_in_a_loop,
@@ -455,12 +455,12 @@ PYTHON_TASKS = [
             {"id": "tenplus", "kind": "number", "q": "How many of the ten bets have a stake of **10 or more**?", "unit": "bets",
              "answer": sum(b["stake"] >= 10 for b in checks.TODAY),
              "explain": "Start a counter at 0, and in the loop: `if bet[\"stake\"] >= 10:` and then `big += 1`. The bet of exactly 10.00 counts too, so it's `>=` and not `>`.",
-             "nudge": "Take the loop from step 5. Change the question behind the `if`, and add 1 instead of the money. \"10 or more\" includes exactly 10."},
+             "nudge": "Take the loop from above. Change the question behind the `if`, and add 1 instead of the money. \"10 or more\" includes exactly 10."},
             {"id": "lost", "kind": "number", "q": "How much money did the players bet on the bets that they **lost**?", "unit": "euros",
              "answer": round(sum(b["stake"] for b in checks.TODAY if b["status"] == "lost"), 2),
-             "explain": "The loop from step 5 with only one status: `if bet[\"status\"] == \"lost\":` and then `lost += bet[\"stake\"]`.",
+             "explain": "The same loop with only one status: `if bet[\"status\"] == \"lost\":` and then `lost += bet[\"stake\"]`.",
              "nudge": "It's the sum of the stakes, but only of the bets with the status `lost`. The payout doesn't matter here."},
-            {"id": "tab", "q": "In step 4, you press **Tab** before the last `print`, so it starts with four spaces, like the line above it. What do you see now?",
+            {"id": "tab", "q": "Imagine you press **Tab** before the last `print`, so it starts with four spaces, like the line above it. What do you see now?",
              "options": ["The same as before: one line with 109.00",
                          "Ten lines, and the total grows from line to line",
                          "An error, because `print` can't stand there",
@@ -468,14 +468,14 @@ PYTHON_TASKS = [
              "answer": 1,
              "explain": "Now the `print` belongs to the loop, so it runs once for every bet. That's also a good trick when a result looks wrong: put a `print` in the loop, and watch where it goes wrong.",
              "nudge": "Try it. What do four spaces tell Python?"},
-            {"id": "get", "q": "Why does step 6 use `counts.get(status, 0)`, and not just `counts[status]`?",
+            {"id": "get", "q": "Why does this loop use `counts.get(status, 0)`, and not just `counts[status]`?",
              "options": ["It's faster, because Python doesn't have to look through the whole dictionary",
                          "The first time, the status isn't in there yet, and that would be a `KeyError`",
                          "`counts[status]` only works if the keys of the dictionary are numbers",
                          "`counts[status]` would give the status back, and not its number"],
              "answer": 1,
              "explain": "At the start, `counts` is empty. `.get(status, 0)` says \"or 0, if you don't have it\", so the first bet of every status works like all the others.",
-             "nudge": "Watch step 6 again. What's in `counts` when the first `lost` comes?"},
+             "nudge": "Watch the film again. What's in `counts` when the first `lost` comes?"},
         ],
         "hints": [],
         "codex": {"title": "Python: lists, dictionaries and loops", "text": md("""
@@ -684,9 +684,9 @@ PYTHON_TASKS = [
 
             **What are the last two lines for?** They mean: "run `main()`, but only when somebody starts *this* file". Another script can import your file to use `make_player`, and then the five lines don't appear. Almost every script at work ends like this.
 
-            ## Step 7. Questions and checks
+            ## Step 7. Run the checks
 
-            Answer the **Questions** below, then press **Run checks**. The game imports your file, calls `make_player` 500 times with its own numbers, and looks at the players: the right ids, no name twice, enough people from Malta, and nobody from the future.
+            Press **Run checks**. The game imports your file, calls `make_player` 500 times with its own numbers, and looks at the players: the right ids, no name twice, enough people from Malta, and nobody from the future.
 
             Code that tries out other code like this is called a **test**. In a company, hundreds of tests run every time somebody changes something.
         """),
@@ -694,7 +694,7 @@ PYTHON_TASKS = [
             "**Step 2:** you've seen what happens when a function prints, and doesn't return.",
             "**Step 5:** `make_player(player_id)` in `practice/players.py` gives back id, username, country and sign-up.",
             "**Step 6:** the file shows five players when you start it, and nothing when another program imports it.",
-            "**Step 7:** you've answered the questions.",
+            "**Step 7:** you've answered the questions in the steps, and all checks are green.",
         ],
         "script": "practice/players.py",
         "check": checks.make_players,
@@ -710,12 +710,12 @@ PYTHON_TASKS = [
                          "The function has a `return`, but no `print`, so it can't show its result"],
              "answer": 1,
              "explain": "A machine that nobody switches on does nothing. The function needs a call, like `print(make_player(1))`, or a `main()` at the end of the file.",
-             "nudge": "Watch step 1 again. When do the lines inside the function run for the first time?"},
+             "nudge": "Watch the film again. When do the lines inside the function run for the first time?"},
             {"id": "none", "q": "A function ends with `print(total)`, and it has no `return`. What does `x` stand for after `x = my_function()`?",
              "options": ["The total", "`None`", "`0`", "It doesn't exist, and Python stops with an error"],
              "answer": 1,
              "explain": "The total was on the screen, but it never came back to your program. A function without `return` always gives back `None`, and often you only notice it much later.",
-             "nudge": "What did you see in the third line of step 2?"},
+             "nudge": "What did you see in the third line above?"},
             {"id": "index", "q": "After `player = make_player(7)`, how do you get the country?",
              "options": ["`player[3]`", "`player[\"country\"]`", "`player[2]`", "`country(player)`"],
              "answer": 2,

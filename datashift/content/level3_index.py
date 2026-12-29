@@ -214,7 +214,7 @@ INDEX_TASK = {
 
         **At work:** a normal `CREATE INDEX` stops all writing to the table until it's ready. Here, that's a moment. With 100 million bets, nobody can bet for minutes. So for a database with real customers, people write `CREATE INDEX CONCURRENTLY`. It takes longer, but the app goes on.
 
-        Answer the questions, and run the checks. Did DBeaver show you an error? [Paste it here](#error), together with your query.
+        Answer the question, and run the checks. Did DBeaver show you an error? [Paste it here](#error), together with your query.
     """),
     "objectives": [
         "**Step 2:** an index gives the start page its five newest bets, without a sort.",
@@ -240,7 +240,7 @@ INDEX_TASK = {
                      "Write `updated_at::date = '2026-11-29'`, because that's faster than a function"],
          "answer": 1,
          "explain": "The index is sorted by `updated_at`, and not by the result of `date(…)`. With a start and an end, Postgres can jump straight to the first row.",
-         "nudge": "Think of `player_id % 100 = 42` in step 3. What did the index not know?"},
+         "nudge": "Think of `player_id % 100 = 42`. What did the index not know?"},
         {"id": "every", "q": "Sam wants an index on each of the nine columns of `bets`, to be safe. What's the problem?",
          "options": ["Postgres allows only three indexes for each table, so six of them would be ignored",
                      "Every new bet has to be written into nine indexes, too",

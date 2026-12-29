@@ -319,7 +319,7 @@ LEVEL = {
 
                 ## Step 5. Close it and run the checks
 
-                Type `.quit`, answer the question below, then press **Run checks**.
+                Type `.quit`, then press **Run checks**.
             """),
             "objectives": [
                 "**Step 2:** you've seen the GGR of your newest days.",

@@ -280,7 +280,7 @@ BIGFILE_TASK = {
 
         *You should see* your `ERROR` as the last message of the script, `exit code 1` from the server (this time, that's right), and no new file in `data/lake`. Then change the limit back to `0.01`, and run it one last time.
 
-        Answer the questions, and run the checks. They run a copy of your script on other logs: on a longer one, on one with a new version, and on one with too many broken lines.
+        Now run the checks. They run a copy of your script on other logs: on a longer one, on one with a new version, and on one with too many broken lines.
     """),
     "objectives": [
         "**Step 1:** the log is there.",
@@ -307,7 +307,7 @@ BIGFILE_TASK = {
                      "Only those that come after the last start in the file"],
          "answer": 0,
          "explain": "A generator goes through its values once. If you need them again, call the function again: `read_events(LOG, count)`. It then reads the file a second time.",
-         "nudge": "In the film, what happened to the function after its last `yield`?"},
+         "nudge": "In the second film of step 3, what happened to the function after its last `yield`?"},
         {"id": "rate", "q": "Your result says: 4.1.0 had 604 crashes, and 4.2.0 had 535. What do you tell Sam?",
          "options": ["4.1.0 is the problem, because it has the most crashes of all the versions",
                      "Both are about the same: 604 and 535 aren't far enough apart to say anything",

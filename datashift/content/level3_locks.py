@@ -316,7 +316,7 @@ LOCK_TASK = {
 
         Did a wrong version already pay? Run `python -m datashift.tools.wallets` again. It puts everything back to the beginning.
 
-        Leave A with `\\q`, too, answer the questions, and run the checks. They make a small empty database, run your job there with a crash and with two jobs at once, and delete it again.
+        Leave A with `\\q`, too, answer the question, and run the checks. They make a small empty database, run your job there with a crash and with two jobs at once, and delete it again.
     """),
     "objectives": [
         "**Step 1:** the wallets are there, and two terminals are open next to each other.",
@@ -326,7 +326,7 @@ LOCK_TASK = {
     ],
     "check": checks.wallets_check,
     "questions": [
-        {"id": "lost", "q": "In step 3, Mia's 50 euros were lost, although both programs worked without an error. What was the mistake?",
+        {"id": "lost", "q": "Mia's 50 euros were lost, although both programs worked without an error. What was the mistake?",
          "options": ["B should have written its `COMMIT` before A, because the last one wins",
                      "Both wrote a number that came from an old balance",
                      "There was no `BEGIN` in B",
@@ -334,7 +334,7 @@ LOCK_TASK = {
          "answer": 1,
          "explain": "B had read 70 before A was ready, so its 50 was wrong from the start. `balance = balance - 20` always uses the newest balance. If you have to read first, `SELECT … FOR UPDATE` keeps the row for you.",
          "nudge": "Which balance did B see when it calculated? And which one was in the table when it wrote?"},
-        {"id": "guilty", "q": "In step 5, the players waited for a simple `SELECT`. Which window had to go, so that this can't come back a minute later?",
+        {"id": "guilty", "q": "The players waited for a simple `SELECT`. Which window had to go, so that this can't come back a minute later?",
          "options": ["B, because `ALTER TABLE` takes so long on a big table", "DBeaver, because it reads without a `LIMIT`", "All three, because it was a deadlock", "A: it did nothing, but its transaction was still open"],
          "answer": 3,
          "explain": "After Ctrl+C in B, the players were free again. But with A still open, the next `ALTER TABLE` would have brought the same line back. In the picture, the guilty one is at the top: it's the only one that waits for nobody.",

@@ -381,7 +381,7 @@ EVENTS_TASK = {
 
         *You should see* somebody who opens the page, taps the same button again and again, and then leaves. That's what a broken button looks like in the data.
 
-        Leave DuckDB with `.quit`, answer the questions, and run the checks. They run your three files on other events, too.
+        Leave DuckDB with `.quit`, answer the question, and run the checks. They run your three files on other events, too.
     """),
     "objectives": [
         "**Step 1:** the events of the app are there.",
@@ -399,7 +399,7 @@ EVENTS_TASK = {
                      "The payment provider only tells us about deposits from the old app"],
          "answer": 1,
          "explain": "The money arrived all the time. Only the word for it had changed. So when a number falls to 0 from one day to the next, look at the data first, and at the people after that.",
-         "nudge": "Which name did you find in step 6, and in which version?"},
+         "nudge": "Which name did you find, and in which version?"},
         {"id": "where", "q": "Sam wants to repair the app. What do you tell him?",
          "options": ["In version 5.0, players press the button to pay, but then their money doesn't arrive",
                      "On Android, players don't find the page for deposits in version 5.0",
@@ -407,7 +407,7 @@ EVENTS_TASK = {
                      "In version 5.0, choosing the bank doesn't work, on both systems"],
          "answer": 2,
          "explain": "160 visits, and only 17 of them got through. \"Fewer deposits\" would send Sam on a long search. \"5.0, Android, card, after choosing\" sends him to one page and one button.",
-         "nudge": "Look for the row in step 7 where `chosen` is big and `confirmed` is very small."},
+         "nudge": "Look for the row where `chosen` is big and `confirmed` is very small."},
         {"id": "rule", "q": "Marketing's tool says that there were 3,909 visits in this week. You say 3,689. Who's wrong?",
          "options": ["Maybe nobody: their tool may end a visit after 20 minutes, and not after 30",
                      "Their tool: it must have counted some events twice",

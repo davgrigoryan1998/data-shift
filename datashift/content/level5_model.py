@@ -275,7 +275,7 @@ MODEL_TASK = {
 
         Then they ask: "And when don't you do it?" In a warehouse. Nobody types into those tables, a pipeline builds them. Reports read them all day, and every join costs time. So the star schema in the next task puts some things together again, on purpose.
 
-        Answer the questions, and run the checks. Did DBeaver show you an error? [Paste it here](#error), together with your query.
+        Now run the checks. Did DBeaver show you an error? [Paste it here](#error), together with your query.
     """),
     "objectives": [
         "**Steps 4 and 6:** four tables with keys and rules. None of the eight accidents can happen anymore.",
@@ -293,7 +293,7 @@ MODEL_TASK = {
                      "Into a new table `phones`, because every new column gets its own table"],
          "answer": 2,
          "explain": "If you know the manager, you know the number. In `campaigns`, Omar's number would stand in two rows, and one day they would be different.",
-         "nudge": "Ask the question from step 3: what do you have to know, so that you know this value?"},
+         "nudge": "Ask the question from above: what do you have to know, so that you know this value?"},
         {"id": "spins", "q": "First Week gives 20 free spins in one game and 5 in another one. Goal Rush gives 50 in the first game. Where does the column `free_spins` go?",
          "options": ["Into `campaign_games`",
                      "Into `games`, because the spins are played there",

@@ -294,7 +294,7 @@ TERRAFORM_TASK = {
 
         One last look, at something that many teams learn too late. Terraform remembers what it has built in the file `infra/terraform.tfstate`: its **state**. Open it, and search for your admin password with **Ctrl+F**. There it is, in plain text. `sensitive` hides it on the screen, and nowhere else. That's why this file is in your `.gitignore`. In a company, it lies in a protected place that the whole team shares, for example in an S3 bucket.
 
-        Then answer the questions, and run the checks.
+        Then answer the question, and run the checks.
 
         **Do you want to get rid of the server later?** After the checks, take the guard out of the file, and run `terraform -chdir=infra destroy`. It deletes everything that Terraform has built here, and nothing else.
     """),
@@ -323,7 +323,7 @@ TERRAFORM_TASK = {
          "options": ["Nowhere: that's what `sensitive` is for", "In the output of `terraform plan`", "In `.terraform.lock.hcl`, together with the versions", "In `terraform.tfstate`, as plain text"],
          "answer": 3,
          "explain": "The state knows every detail of what's there, also the secret ones. So it never goes to Git, and only few people may read it. The lock file is harmless: it belongs into Git, so that everybody uses the same providers.",
-         "nudge": "Which file did you open at the end of step 7?"},
+         "nudge": "Which file have you just opened?"},
     ],
     "hints": [
         {"cost": 1, "text": "These are the two resources of step 4:\n\n```hcl\nresource \"postgresql_role\" \"priya\" {\n  name     = \"priya\"\n  login    = true\n  password = var.priya_password\n}\n\nresource \"postgresql_grant\" \"priya_reads\" {\n  database    = postgresql_database.reports.name\n  role        = postgresql_role.priya.name\n  schema      = \"public\"\n  object_type = \"table\"\n  privileges  = [\"SELECT\"]\n}\n```"},

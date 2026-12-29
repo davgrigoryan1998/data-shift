@@ -113,7 +113,7 @@ WARMUP = [
 
             ## Step 7. Your turn
 
-            Scroll down to the **Questions** card. For each question, write a query in DBeaver, run it, and type the number you get. The game knows the right answer because it asks your database the same thing. Then press **Run checks**.
+            For each question below, write a query in DBeaver, run it, and type the number you get. The game knows the right answer because it asks your database the same thing. Then press **Run checks**.
         """),
         "objectives": [
             "**Steps 1–6:** you've run the examples in DBeaver.",
@@ -261,14 +261,14 @@ WARMUP = [
 
             Only this one query goes into the file, without the examples.
 
-            ## Step 7. Questions and checks
+            ## Step 7. Run the checks
 
-            Answer the **Questions** below, then press **Run checks**. The game runs your file on your database and compares the result with the right answer.
+            Press **Run checks**. The game runs your file on your database and compares the result with the right answer.
         """),
         "objectives": [
             "**Steps 1–4:** you've run the examples in DBeaver, including the one that fails.",
             "**Steps 5–6:** Maya's query is saved in `sql/1.S2_bets_by_status.sql`.",
-            "**Step 7:** you've answered the questions.",
+            "**Step 7:** you've answered the questions in the steps, and all checks are green.",
         ],
         "sql": {"file": "sql/1.S2_bets_by_status.sql", "watch": True, "columns": ["status", "bets", "total_stake"]},
         "check": checks.bets_by_status,
@@ -296,7 +296,7 @@ WARMUP = [
                          "`ORDER BY` is missing, and every `GROUP BY` needs one"],
              "answer": 1,
              "explain": "One row per country, but many channels per country. Either add `signup_channel` to `GROUP BY` (one row per country *and* channel), or remove it.",
-             "nudge": "It's the rule from step 3. How many different channels are in the pile for Malta?"},
+             "nudge": "It's the rule that you've just read. How many different channels are in the pile for Malta?"},
         ],
         "hints": [],
         "codex": {"title": "GROUP BY and HAVING", "text": md("""
@@ -459,14 +459,14 @@ WARMUP = [
 
             Then save it in VS Code as `sql/1.S3_deposits_per_player.sql`, the same way as in the last task.
 
-            ## Step 7. Questions and checks
+            ## Step 7. Run the checks
 
-            Answer the **Questions** below, then press **Run checks**. If the row count is too low, you've lost some players on the way.
+            Press **Run checks**. If the row count is too low, you've lost some players on the way.
         """),
         "objectives": [
             "**Steps 1–5:** you've run the examples in DBeaver.",
             "**Step 6:** Daniel's list, with every player in it, is saved in `sql/1.S3_deposits_per_player.sql`.",
-            "**Step 7:** you've answered the questions.",
+            "**Step 7:** you've answered the questions in the steps, and all checks are green.",
         ],
         "sql": {"file": "sql/1.S3_deposits_per_player.sql", "watch": True, "columns": ["player_id", "username", "deposits", "total_deposited"]},
         "check": checks.deposits_per_player,
@@ -478,7 +478,7 @@ WARMUP = [
             {"id": "never", "kind": "number", "q": "How many of your players have **never made a deposit**?", "unit": "players",
              "answer_fn": checks.players_without_deposits,
              "explain": "These are the players the last list left out. Daniel would have missed every one of them.",
-             "nudge": "Your list from step 6 knows it: count the rows where `deposits` is 0. One way: put your `SELECT` in a second `WITH` block, for example `list`, and then `SELECT count(*) FROM list WHERE deposits = 0`."},
+             "nudge": "Your list knows it: count the rows where `deposits` is 0. One way: put your `SELECT` in a second `WITH` block, for example `list`, and then `SELECT count(*) FROM list WHERE deposits = 0`."},
             {"id": "countstar", "q": "In Daniel's list, a player without deposits shows `deposits = 1`. What's wrong with the query?",
              "options": ["It uses `JOIN` instead of `LEFT JOIN`, so the players without deposits are wrong",
                          "It uses `count(*)`, which also counts the one empty row that the left join keeps for this player",

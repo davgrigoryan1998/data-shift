@@ -446,7 +446,7 @@ LEVEL = {
                 333 changes since 2027-03-13T11:58:40Z. The file has 1,255 matches now.
                 ```
 
-                Two problems, and you still have everything. Run it once more. *You should see* only one or two changes now. Why not zero? That's one of the questions below.
+                Two problems, and you still have everything. Run it once more. *You should see* only one or two changes now. Why not zero? That's the question below.
 
                 Then run the checks. The game tries your script on a very bad evening: with a long `Retry-After`, with a server that never comes back, and with a wrong key.
             """),
@@ -1090,7 +1090,7 @@ LEVEL = {
 
                 **Did you make a mistake in the job, and nothing changes when you run it again?** That's the checkpoint: Spark thinks that it has read everything. To start over, open the website of your lake, http://127.0.0.1:9001/rustfs/console/, and then your bucket. Click `checkpoints`, then the three dots next to `live_windows`, and then **Delete**. Do the same with `live_windows` in `marts`. You need to delete **both**. Then run the job again.
 
-                Answer the questions, and run the checks.
+                Answer the question, and run the checks.
             """),
             "objectives": [
                 "`cloud/jobs/live_windows.py` counts bets and money for every five minutes, by the time when they were placed.",

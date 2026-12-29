@@ -403,7 +403,7 @@ INVITE_TASK = {
 
         A query can show you where to look. It can't prove anything. A person should check these accounts before somebody loses their money.
 
-        Leave DuckDB with `.quit`, answer the questions, and run the checks. They run your three files on other players, too.
+        Leave DuckDB with `.quit`, answer the question, and run the checks. They run your three files on other players, too.
     """),
     "objectives": [
         "**Step 1:** the invitations are there.",
@@ -417,7 +417,7 @@ INVITE_TASK = {
          "options": ["€90", "€138", "€228", "€276"],
          "answer": 1,
          "explain": "114 players are in the tree, and the report paid for 45. The other 69 are on level 4 or deeper, so it's 69 × 2 = 138 euros.",
-         "nudge": "Take the row of Spin Doctor in step 2. How many players are in the tree, and for how many of them did the report pay?"},
+         "nudge": "Take the row of Spin Doctor. How many players are in the tree, and for how many of them did the report pay?"},
         {"id": "outside", "q": "27 players aren't in any tree, but only 16 of them are in a circle. What about the other 11?",
          "options": ["They joined without a code, so nobody invited them, and they start their own tree",
                      "They've used a device with more than 10 players",
@@ -425,7 +425,7 @@ INVITE_TASK = {
                      "They were invited by a player who has left, so the way up ends there"],
          "answer": 2,
          "explain": "They hang below a circle, like 2304 and 2305 in the picture. They have done nothing wrong. But a query that starts at the top never reaches them, because above them, there is no top.",
-         "nudge": "Look at 2304 in the picture of step 3. Who invited them?"},
+         "nudge": "Look at 2304 in the picture. Who invited them?"},
         {"id": "union", "q": "Sam writes `UNION ALL` in `sql/4.R_groups.sql`, \"because it's faster\". What happens?",
          "options": ["The query never ends: every pair leads back to itself, again and again",
                      "Nothing changes, because `min` ignores the rows that are there twice",

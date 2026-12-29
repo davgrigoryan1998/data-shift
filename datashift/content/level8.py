@@ -203,7 +203,7 @@ LEVEL = {
 
                 ## Step 5. Answer the questions, then run the checks
 
-                The **Questions** card is just above **Run checks**. The game asks Postgres which rights the role has.
+                The game asks Postgres which rights the role has.
             """),
             "objectives": [
                 "**Steps 1–3:** the role `analyst` exists, and `sql/8.2_analyst_role.sql` has the code for it.",
@@ -538,7 +538,7 @@ LEVEL = {
 
                 **Does it make sense?** Over a long time, the margin is near 5%. Over only 14 days, luck moves it a lot: anything between 0% and 15% is normal. The first market in the table should have the highest GGR.
 
-                Then answer the questions, and run the checks. The game compares the page with your mart.
+                Then answer the question, and run the checks. The game compares the page with your mart.
             """),
             "objectives": [
                 "**Steps 1–3:** `pipelines/launch_page.py` reads `mart_daily_market` and writes `data/reports/launch.html`.",

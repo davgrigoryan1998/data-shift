@@ -196,15 +196,15 @@ LEVEL = {
 
                 Now change it back to 2 hours and run the check once more, so it's green again. Then go back to the project folder with `cd ..`.
 
-                ## Step 5. Answer the questions, then run the checks
+                ## Step 5. One question, then the checks
 
-                The **Questions** card is just above **Run checks**. Did dbt show you an error? [Paste the text here](#error), and the game tells you what it means.
+                Did dbt show you an error? [Paste the text here](#error), and the game tells you what it means.
             """),
             "objectives": [
                 "`raw._loads` is a source in `_sources.yml`, with `loaded_at_field: loaded_at`.",
                 "It has `warn_after` and `error_after` limits.",
                 "`dbt source freshness` says PASS (or WARN) for `raw._loads`.",
-                "You answered the questions in the game.",
+                "You answered the questions in the steps.",
             ],
             "check": checks.freshness,
             "questions": [
@@ -314,16 +314,16 @@ LEVEL = {
                 1. Compare: `bets < 0.5 * …`. On a day without an average, this gives NULL, not `false`. `coalesce(…, false)` replaces a NULL with `false`.
                 2. Round the average, turn the day into text with `strftime`, and keep only the last 30 days, like in task 4.3.
 
-                *You should see* 30 rows, and `false` in nearly all of them. Now look at the **newest** day. Is it a drop? Think about why, before you answer the questions.
+                *You should see* 30 rows, and `false` in nearly all of them. Now look at the **newest** day. Is it a drop? Think about why, before you answer the question.
 
                 ## Step 5. Close it and run the checks
 
-                Type `.quit`, answer the questions below, then press **Run checks**. The game compares your result with the same numbers from the app's database. If they're different, load first: `python pipelines/ingest_bets.py --incremental`.
+                Type `.quit`, then press **Run checks**. The game compares your result with the same numbers from the app's database. If they're different, load first: `python pipelines/ingest_bets.py --incremental`.
             """),
             "objectives": [
                 "**Steps 2–4:** `sql/7.3_volume.sql` reads `raw.bets` in your warehouse, and returns the last 30 days, sorted by day.",
                 "The columns are exactly `day`, `bets`, `avg_prev_7` and `is_drop`.",
-                "**Step 5:** you've answered the questions.",
+                "**Step 5:** you've answered the questions in the steps, and all checks are green.",
             ],
             "sql": {"file": "sql/7.3_volume.sql", "columns": ["day", "bets", "avg_prev_7", "is_drop"]},
             "check": checks.volume,
@@ -457,7 +457,7 @@ LEVEL = {
 
                 *You should see:* the jackpot bets, with their stakes and payouts. That's the list Daniel gets. Close the terminal's DuckDB with `.quit`.
 
-                ## Step 6. Answer the questions, then run the checks
+                ## Step 6. Run the checks
 
                 Did dbt show you an error? [Paste the text here](#error), and the game tells you what it means.
             """),
@@ -466,7 +466,7 @@ LEVEL = {
                 "A singular test `suspicious_payouts` with severity **warn**.",
                 "After the jackpots and a load, `dbt build` shows WARN for it, and no errors.",
                 "Its rows are saved in the warehouse.",
-                "You answered the questions in the game.",
+                "You answered the questions in the steps.",
             ],
             "check": checks.severity,
             "questions": [
@@ -493,7 +493,7 @@ LEVEL = {
                              "An email with the name of the test and the number of rows"],
                  "answer": 1,
                  "explain": "\"The test failed\" starts an investigation. A table of the exact bad rows finishes it much faster, and you can share it.",
-                 "nudge": "Where did you find the jackpot bets in step 5?"},
+                 "nudge": "Where did you find the jackpot bets?"},
             ],
             "codex": {"title": "Severity and stored failures", "text": md("""
                 **severity: error** (default): a failing test makes `dbt build` **skip** everything downstream, so the last good version stays: a circuit breaker. **severity: warn**: report and go on. `warn_if` / `error_if` (like `'>10'`) set limits on how many rows are acceptable.

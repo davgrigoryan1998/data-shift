@@ -219,7 +219,7 @@ LEVEL = {
 
                 ## Step 5. Your turn
 
-                Scroll down to the **Questions** card, and answer the questions with your own queries. They're about the things that make this data difficult. Type `.quit` when you're done, then press **Run checks**.
+                Answer the questions below with your own queries. They're about the things that make this data difficult. Type `.quit` when you're done, then press **Run checks**.
             """),
             "objectives": [
                 "**Step 1:** the shop's files are in `project/input/`.",

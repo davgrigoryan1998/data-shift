@@ -12,6 +12,7 @@ from .checks import python_task
 from .checks.base import NotReady, Report
 from .content import COMPANY, LEVELS, MISSIONS, NPCS
 from .content.oncall import ONCALL
+from .content.places import ASKED
 from .content.portfolio import PORTFOLIO
 from .paths import BACKUP_DIR, ROOT, SAVE_DIR, SAVE_FILE
 from . import blueprint, experiment, forget, frames, invites, locks, memory, promo, reports, revenue, streaks, studios, teamwork, visits, watchown, watchsql
@@ -424,10 +425,12 @@ def verify(mid: str) -> dict:
         if m.get("questions"):
             answered = s["questions"].get(mid, {}).get("answered", {})
             n = len(m["questions"])
-            left = sum(1 for q in m["questions"] if q["id"] not in answered)
-            rep.check("You answered the questions about your work", left == 0,
-                      f"All {n}" if left == 0 else
-                      f"{left} of {n} still open. They're in the **Questions** card, just above **Run checks**.")
+            left = [q["id"] for q in m["questions"] if q["id"] not in answered]
+            where = sorted({ASKED[mid][q] for q in left}) if mid in ASKED else []
+            rep.check("You answered the questions about your work", not left,
+                      f"All {n}" if not left else
+                      f"{len(left)} of {n} still open. " + (f"Look at the end of step {' and step '.join(map(str, where))}." if where else
+                      "They're in the **Questions** card, just above **Run checks**."))
         reward = None
         if rep.passed and mid not in s["completed"]:
             reward = _complete(s, m)
@@ -1371,7 +1374,7 @@ def _public_mission(s: dict, m: dict, speed: float | None = None) -> dict:
         out["clarify"] = _clarify_public(s, m)
     if m.get("questions"):
         given = s["questions"].get(mid, {}).get("answered", {})
-        out["questions"] = [_public_question(q, given.get(q["id"])) for q in m["questions"]]
+        out["questions"] = [_public_question(q, given.get(q["id"])) | {"step": ASKED.get(mid, {}).get(q["id"])} for q in m["questions"]]
     if "quiz" in m:
         if m["type"] == "boss":
             answered = s["boss"].get(mid, {}).get("quiz", {}).get("answered", [])

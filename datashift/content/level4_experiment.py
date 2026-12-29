@@ -308,7 +308,7 @@ EXPERIMENT_TASK = {
 
         **How to read it:** at the end, about 1 of 20 tests is outside of the grey band. That's the 5% from step 5. But a line goes up and down, and if you may stop on any day, many more of them "win" at some moment. So decide **before** the test how long it runs, and look at the result once. You may look at the size of the groups every day, and you should: that's how you find a white page on the first morning, and not after two weeks.
 
-        Answer the questions, and run the checks. They run your files on other players, and your script on two tests where the answer is known.
+        Answer the question, and run the checks. They run your files on other players, and your script on two tests where the answer is known.
     """),
     "objectives": [
         "**Step 1:** the two weeks of the test are there.",

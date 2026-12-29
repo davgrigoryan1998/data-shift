@@ -247,7 +247,7 @@ STREAK_TASK = {
 
         **How to read it:** `difference` is above 0 when somebody should have got more than they did. `FILTER` only lets these rows into the sum.
 
-        *You should see* how many bonuses are missing, and how many players wait for them. Remember the first number for the questions.
+        *You should see* how many bonuses are missing, and how many players wait for them. You need the first number for the question below.
 
         **Your turn.** Change the two conditions, and find out how many bonuses were paid **by mistake**. How can that happen? With UTC days, a streak can also get longer than it was. Somebody plays on Monday, but not on Tuesday, and then on Wednesday at 00:30. In UTC, this last bet still belongs to Tuesday, and the hole is gone.
 
@@ -322,7 +322,7 @@ STREAK_TASK = {
 
         *You should see* 39 days, and an average of 2.92. If it's 3.0, there's still a `count(*)` in `per_day`.
 
-        Leave DuckDB with `.quit`, answer the questions, and run the checks. They run your three files on other players, too.
+        Leave DuckDB with `.quit`, answer the question, and run the checks. They run your three files on other players, too.
     """),
     "objectives": [
         "**Step 1:** the bets of the six weeks are there.",
@@ -337,7 +337,7 @@ STREAK_TASK = {
          "options": ["42, the difference between the two totals", "51", "60", "561, because the old ones were all wrong"],
          "answer": 1,
          "explain": "51 are missing, and 9 were paid by mistake. 51 − 9 = 42, so the totals alone would have cost 9 players their bonus. When two totals are compared, mistakes in both directions hide each other.",
-         "nudge": "Run the query with the `FULL JOIN` in step 4 again, with `difference > 0`."},
+         "nudge": "Run the query with the `FULL JOIN` again, with `difference > 0`."},
         {"id": "hours", "q": "Sam says: \"Why so complicated? For Finland, I just add three hours to UTC.\" When does his report show wrong days?",
          "options": ["Never, Finland is always three hours ahead", "Only on 25 October, when the clocks change", "From the end of October to the end of March", "Only for bets between midnight and 03:00 in summer"],
          "answer": 2,

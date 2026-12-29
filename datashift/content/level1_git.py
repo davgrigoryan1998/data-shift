@@ -170,9 +170,9 @@ GIT_TASK = {
 
         **In a team,** the merge usually happens on GitHub, with a **pull request**: you ask to merge your branch, and a colleague reads the change first. The branch and the merge are the same as here. The difference is a second pair of eyes.
 
-        ## Step 8. Questions and checks
+        ## Step 8. Run the checks
 
-        Answer the **Questions** below, then press **Run checks**. The game only reads your Git history. It never changes it.
+        Press **Run checks**. The game only reads your Git history. It never changes it.
 
         **Make it a habit:** each time a task passes its checks, `git add` its files and commit them. For now, your commits are only on this computer. If the project has a copy on *your* GitHub, `git push` sends them there.
     """),
@@ -180,7 +180,7 @@ GIT_TASK = {
         "**Step 3:** your database setup, your generator and your reports are in a commit, and `.env` isn't.",
         "**Step 4:** you broke a file on purpose and got it back.",
         "**Steps 5–7:** you made `sql/1.G_bets_by_country.sql` on its own branch and merged it into your main line.",
-        "**Step 8:** you've answered the questions.",
+        "**Step 8:** you've answered the questions in the steps, and all checks are green.",
     ],
     "check": checks.saved_with_git,
     "questions": [

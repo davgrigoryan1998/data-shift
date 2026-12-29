@@ -294,7 +294,7 @@ PANDAS_TASK = {
 
         **When do you take which?** pandas loads the whole table into the memory. That's great for a file with some thousand rows, for a chart, or for a quick look at new data. But remember the night server with 512 MB. For millions of rows, or when the data is already in a database, SQL is faster, and it doesn't move anything.
 
-        You can leave the SQL part in your file or delete it. Then answer the questions, and run the checks. They run your script on another month, and once with a total that's wrong on purpose.
+        You can leave the SQL part in your file or delete it. Then answer the question, and run the checks. They run your script on another month, and once with a total that's wrong on purpose.
     """),
     "objectives": [
         "**Step 1:** pandas is installed, and Support's files are there.",
@@ -319,7 +319,7 @@ PANDAS_TASK = {
                      "Nothing: both make a group for the players without a city", "In pandas, these players are missing, without a warning"],
          "answer": 3,
          "explain": "Give the empty places a name with `fillna` first, or write `groupby(\"city\", dropna=False)`. There's one more surprise like this: `merge` also puts two empty keys together, and a `JOIN` never does that.",
-         "nudge": "What happened to the €585 in step 6?"},
+         "nudge": "What happened to the €585?"},
         {"id": "when", "q": "Priya wants the same report over all bets of the last three years. That's 40 GB in the warehouse. What do you suggest?",
          "options": ["Let the warehouse do it in SQL, and use pandas only for the small result", "Read the 40 GB with `dtype=str`, because text needs less memory than numbers",
                      "Load every month with `read_csv`, and put all of them into one DataFrame", "Use the same script, but on a day when nobody else works"],

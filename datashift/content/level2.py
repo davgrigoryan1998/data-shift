@@ -257,7 +257,7 @@ LEVEL = {
                 Get-ChildItem data\\lake\\raw
                 ```
 
-                The `Length` column is the size of each file in bytes. Divide the bigger number by the smaller one, then answer the three questions in the **Questions** card, just above **Run checks**.
+                The `Length` column is the size of each file in bytes. Divide the bigger number by the smaller one, and you have the answer to the first question.
 
                 ## Step 6. Run the checks
 
@@ -292,7 +292,7 @@ LEVEL = {
                              "The order of the bets: Excel sorts the rows by the first column when it opens the file"],
                  "answer": 2,
                  "explain": "Parquet stores the schema with the data: decimal(10,2), timestamp with time zone. A CSV is only text, and every tool that reads it guesses the types again, sometimes wrongly (think of dates like 03/04).",
-                 "nudge": "You printed the Parquet schema in step 4. Does a CSV have anything like that?"},
+                 "nudge": "You've just printed the Parquet schema. Does a CSV have anything like that?"},
             ],
             "codex": {"title": "Exporting data safely", "text": md("""
                 Read from the source **once** and give people files, so their questions never slow down the app.
@@ -426,9 +426,9 @@ LEVEL = {
 
                 Look at the same line again. This is **partition pruning**: DuckDB read the folder names, saw that only one can match, and never opened the others.
 
-                ## Step 6. Answer and check
+                ## Step 6. Run the checks
 
-                Answer the two questions in the **Questions** card, then press **Run checks**. The game compares every month in your lake with the database.
+                Press **Run checks**. The game compares every month in your lake with the database.
             """),
             "objectives": [
                 "**Steps 2–4:** `pipelines/partition_bets.py` writes all bets to `data/lake/bets/`, with one `placed_month=YYYY-MM` folder per month (in UTC).",
@@ -438,10 +438,10 @@ LEVEL = {
             "check": checks.partitioned,
             "questions": [
                 {"id": "pruned", "kind": "number", "unit": "files",
-                 "q": "In step 5, how many files did DuckDB read for **one month** (the query with the `WHERE`)?",
+                 "q": "How many files did DuckDB read for **one month** (the query with the `WHERE`)?",
                  "answer": 1, "placeholder": "a whole number",
                  "explain": "Only the file of that month. The folder name already says which month is inside, so DuckDB can skip the rest without opening them. With ten years of bets it would still read just one.",
-                 "nudge": "Run the second query of step 5, and look for `Total Files Read` in the last box."},
+                 "nudge": "Run the second query again, and look for `Total Files Read` in the last box."},
                 {"id": "edge", "q": "A player in Tallinn (UTC+2) places a bet at **00:30 on 1 November 2026**, local time. In which folder does it belong?",
                  "options": ["`placed_month=2026-11`, because it was November for the player",
                              "`placed_month=2026-10`, because it was still October in UTC",
@@ -709,7 +709,7 @@ LEVEL = {
 
                 *You should see* two rows, one for each version. Now write two more queries yourself. How many `round_id`s appear more than once? How many lines have `"test": true`? (In SQL: `WHERE test`.)
 
-                Then answer the questions in the **Questions** card, just above **Run checks**. They ask exactly what you just counted, so do it before you write any cleaning code.
+                Then answer the questions below. They ask exactly what you just counted, so do it before you write any cleaning code.
 
                 ## Step 3. Map both versions to one shape
 
@@ -731,7 +731,7 @@ LEVEL = {
                 SELECT count(*) FROM read_parquet('data/lake/provider_rounds.parquet');
                 ```
 
-                Is it the number you answered in the last question? If not, look for the reason before you press **Run checks**.
+                Is it the number from the last question in step 2? If not, look for the reason before you press **Run checks**.
             """),
             "objectives": [
                 "Explore first: open the file in VS Code (or DuckDB). How many formats are there? What changes between them, and when? Answer the questions in the game.",

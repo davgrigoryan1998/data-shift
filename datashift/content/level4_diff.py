@@ -307,7 +307,7 @@ DIFF_TASK = {
          "options": ["`UNION ALL`", "`EXCEPT`", "`UNION`", "`FULL JOIN`"],
          "answer": 2,
          "explain": "Here, throwing away repeated rows is exactly what you want. For bets, it was a mistake: two bets in the same second are two bets. So always ask if a repeated row means something.",
-         "nudge": "Think of the film in step 2. What happened to Malta and Finland?"},
+         "nudge": "Think of the film above. What happened to Malta and Finland?"},
         {"id": "three", "q": "Three players are still different. What do you tell Maya?",
          "options": ["The new report is still wrong for three players, so for now we have to keep the old system",
                      "I've added the three bets by hand, so now both reports are the same",
