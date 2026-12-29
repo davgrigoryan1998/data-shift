@@ -623,6 +623,55 @@
     pictures[m.id + cls] = box;
     box.follow(() => runs ? api("/api/missions/" + m.id + "/" + path, {}) : api("/api/missions/" + m.id + "/" + path));
   }
+  /* The game sees your work (sees.py): one line that moves with the player. It stands under the first step whose result is missing, and says what the game sees.
+     When the result is there, the step gets its tick by itself. The page often stands next to VS Code, so it doesn't wait for a click: it looks again every few seconds while it's visible. */
+  const eyes = {};
+  function watchWork(m, el, steps, save) {
+    const my = eyes[m.id] = eyes[m.id] || { no: new Set(), good: {}, got: null };       // no: steps where the player took the tick away. The game doesn't put it back
+    const ticks = (text) => text.split(/(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)/).map((x) => x[0] === "`" && x.length > 1 ? h("code", null, x.slice(1, -1)) : /^\*\*./.test(x) ? h("strong", null, x.slice(2, -2)) : /^\*./.test(x) ? h("em", null, x.slice(1, -1)) : x);
+    const line = h("p", { class: "saw", role: "status" });
+    const good = (s) => { if (!s.saw) s.tick.before(s.saw = h("p", { class: "saw saw-good" }, ICON("eye"), h("span", null, ticks(my.good[s.n])))); };
+    const show = (got) => {
+      const fresh = steps.filter((s) => got.steps[s.n] && got.steps[s.n].done && !s.on() && !my.no.has(s.n));
+      fresh.forEach((s) => { my.good[s.n] = got.steps[s.n].text; s.set(); s.node.classList.add("just-seen"); });
+      if (fresh.length) save();
+      steps.forEach((s) => { if (my.good[s.n] && s.on()) good(s); else if (s.saw) { s.saw.remove(); s.saw = null; } });
+      const past = Math.max(0, ...steps.filter((s) => s.on()).map((s) => s.n));
+      const open = (s) => { const g = got.steps[s.n]; return g && !g.done && !s.on() && (s.n > past || !g.gone); };
+      const now = steps.find(open), it = now && got.steps[now.n];
+      if (!it) { line.remove(); line.dataset.is = ""; return; }
+      if (line.dataset.is !== now.n + it.text) {
+        line.dataset.is = now.n + it.text;
+        line.className = "saw" + (it.odd ? " saw-odd" : "");
+        line.replaceChildren(ICON("eye"), h("span", null, h("strong", { class: "saw-who" }, "The game sees: "), ticks(it.text)));
+      }
+      if (line.nextSibling !== now.tick) now.tick.before(line);
+    };
+    let timer = 0, busy = false, quiet = 0;
+    const look = async () => {
+      clearTimeout(timer);
+      if (!el.isConnected) { removeEventListener("focus", back); return; }
+      let every = 15;
+      if (!busy && document.visibilityState === "visible") {
+        busy = true;
+        try {
+          const got = await api("/api/missions/" + m.id + "/sees", {}), same = JSON.stringify(got) === JSON.stringify(my.got);
+          quiet = same ? quiet + 1 : 0;
+          my.got = got;
+          every = got.every * (quiet > 80 ? 8 : 1);       // nobody has saved anything for minutes: look less often
+          if (el.isConnected) show(got);
+        } catch (e) { /* the game is off, or the task is done: the lights and the checks speak about that */ }
+        busy = false;
+      } else every = 3;
+      clearTimeout(timer);
+      timer = setTimeout(look, every * 1000);
+    };
+    const back = () => { quiet = 0; look(); };
+    addEventListener("focus", back);
+    timer = setTimeout(() => { if (my.got) show(my.got); look(); }, 0);       // the guide isn't on the page yet
+    return { off: (n) => { my.no.add(n); delete my.good[n]; }, again: () => { if (my.got) show(my.got); } };
+  }
+
   function guideEl(m, toc) {
     const el = md(m.body);
     el.querySelectorAll(".can-watch").forEach((box, n) => FILM.attach(box, m.id + "/" + n, () => api("/api/missions/" + m.id + "/watch/" + n)));
@@ -646,7 +695,8 @@
       if (ticked.length && m.status === "open") saveSteps(m, ticked);
     }
     const parts = GUIDE.sections(el);
-    const steps = parts.filter((p) => p.n != null);
+    const steps = parts.filter((p) => p.n != null), seen = [];
+    let work = null;
     parts.forEach((p) => {
       const entry = { n: p.n, icon: "lesson", title: p.title, node: p.node };
       toc.push(entry);
@@ -664,8 +714,10 @@
         if (entry.paint) entry.paint();
       };
       tick.addEventListener("click", () => {
-        ticked = ticked.includes(p.n) ? ticked.filter((n) => n !== p.n) : [...ticked, p.n];
+        const off = ticked.includes(p.n);
+        ticked = off ? ticked.filter((n) => n !== p.n) : [...ticked, p.n];
         paint();
+        if (work) { if (off) work.off(p.n); work.again(); }
         saveSteps(m, ticked);
       });
       p.node.id = "step-" + p.n;
@@ -673,8 +725,10 @@
       p.node.prepend(badge);
       if (m.status !== "done") p.node.append(tick);
       p.node.classList.toggle("last", p === steps[steps.length - 1]);
+      seen.push({ n: p.n, node: p.node, tick, on: entry.done, set: () => { ticked = [...ticked, p.n]; paint(); } });
       paint();
     });
+    if (m.sees && m.status === "open") work = watchWork(m, el, seen, () => saveSteps(m, ticked));
     return el;
   }
 

@@ -541,6 +541,18 @@ def script_tables(mid: str) -> dict:
     return frames.picture()
 
 
+def sees(mid: str) -> dict:
+    """What the game sees of the player's work, for the steps of an open task (sees.py)."""
+    from . import sees as eyes
+    m = _mission(mid)
+    if mid not in eyes.TASKS:
+        raise GameError("The game doesn't look at the steps of this task.")
+    with LOCK:
+        s = load()
+        _require_open(s, m)
+    return eyes.look(mid)
+
+
 def server_plan(mid: str) -> dict:
     """What Terraform would do with the player's own server, for the drawing in the guide of 11.T. It only asks for a plan, on copies of the files."""
     m = _mission(mid)
@@ -1316,7 +1328,7 @@ def _line(l) -> dict:
 
 
 def _public_mission(s: dict, m: dict, speed: float | None = None) -> dict:
-    from . import plan, ready, shortcut
+    from . import plan, ready, sees as eyes, shortcut
     mid = m["id"]
     done = mid in s["completed"]
     owned = s["hints"].get(mid, [])
@@ -1334,6 +1346,7 @@ def _public_mission(s: dict, m: dict, speed: float | None = None) -> dict:
         "fails": s["fails"].get(mid, 0),
         "time": plan.of_task(s, m, speed),
         "needs": ready.OF[mid],
+        "sees": mid in eyes.TASKS,
     }
     short = shortcut.public(s, m)
     if short:

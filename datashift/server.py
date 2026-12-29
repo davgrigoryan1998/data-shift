@@ -255,6 +255,11 @@ def watch_script(mid: str):
     return _call(game.watch_script, mid)
 
 
+@app.post("/api/missions/{mid}/sees")                # it runs the player's practice script, when the file is new
+def sees(mid: str):
+    return _call(game.sees, mid)
+
+
 @app.post("/api/missions/{mid}/blueprint")           # it starts Terraform with the player's files
 def server_plan(mid: str):
     return _call(game.server_plan, mid)

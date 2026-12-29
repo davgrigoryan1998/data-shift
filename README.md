@@ -105,6 +105,14 @@ Every finished task unlocks a few **review cards**: short new questions about it
 - Cards marked **🎤** are typical junior data engineer interview questions. The Career page shows how many you know well.
 - **🧊 Streak freezes** cost 3 coffee each (you can hold 2). Each one saves your streak for one missed day.
 
+## The game sees your work
+
+In ten tasks of Level 1, a line under your next step says what the game sees while you work: "There's a file `bet.py`. Move it into the folder `practice`", "on your disk it's still empty", "4 games so far, so 16 more to go".
+
+- When the result of a step is there, the step gets its tick by itself. You can take a tick away, or set one yourself.
+- What the game can't see (your terminal, a query in DBeaver) gets no tick from it.
+- It looks every few seconds while the page is on your screen, so put it next to VS Code.
+
 ## When you're stuck
 
 Open **Help** in the sidebar and press **Check my setup**. The setup doctor checks Python, Git, Docker, your container, `.env`, the database port and login, and DBeaver, and explains each problem with its fix. Below it are answers to the most frequent problems.
@@ -180,6 +188,7 @@ data-shift/
 - The lights on the page of a task ("Is everything running?") only look: they ask a port on your own computer, log in to your database, or open the warehouse file for a moment. They never start anything.
 - Checks never change your files or your data: database queries run in read-only sessions, the warehouse is opened read-only, and file checks only read.
 - Three tasks in Level 1 (1.P1 to 1.P3) run a script of yours: `practice/bet.py`, `practice/bets.py` and `practice/players.py`. They run the same way as in your terminal, and the game stops them after a few seconds. "Watch my script run" does the same when you press the button.
+- While the page of one of these three tasks is open, the game also runs that script each time you save it, to say which steps are done. It never starts `generator/generate.py` for this: it only reads the text of the file. Git and your database are only asked, and Git's own files stay as they are.
 - Task 2.P runs copies of your `pipelines/app_crashes.py` on small logs of the game's own, in a temporary folder. Its "night server" (`python -m datashift.tools.run_512mb`) is only a normal program on your computer that ends your script when it wants more than 512 MB of memory.
 - Task 2.C runs a copy of your `pipelines/studio_fees.py` on files for other months, in a temporary folder. The picture of your classes only reads the text of the file. All its game studios are made up.
 - Task 2.D runs copies of your `pipelines/goodwill.py` in a temporary folder: the check on files of another month, and the picture in the guide on a copy of yours, again after every change. The picture stops after each line to look at the tables. All its players are made up.

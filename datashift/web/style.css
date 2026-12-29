@@ -535,6 +535,23 @@ a.task-row:hover { border-color: var(--line-2); transform: translateX(3px); }
 .step-tick .ico { width: 13px; height: 13px; }
 .gstep.done .step-tick { color: var(--brand-ink); border-color: transparent; background: var(--brand-soft); }
 .gstep.done .tickbox { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+/* The game sees your work: the line under the step that you're on, and a tick that sets itself */
+.gstep > p.saw { max-width: none; }
+.saw { display: flex; align-self: stretch; gap: 10px; margin: 0; padding: 10px 14px; border: 1.5px dashed var(--line-2); border-radius: 12px; color: var(--muted); font-size: 0.93rem; line-height: 1.5; }
+.saw > span { min-width: 0; overflow-wrap: anywhere; }
+.saw .ico { flex: none; width: 19px; height: 19px; margin-top: 2px; color: var(--brand-ink); }
+.saw-who { color: var(--text); }
+.saw-odd { border-style: solid; border-color: color-mix(in srgb, var(--gold) 60%, transparent); background: color-mix(in srgb, var(--gold) 9%, transparent); color: var(--text); }
+.saw-odd .ico { color: var(--gold-ink, var(--gold)); }
+.saw-good { padding: 0; border: 0; color: var(--brand-ink); font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) {
+  .saw:not(.saw-good) .ico { animation: saw-look 3s ease-in-out infinite; }
+  .just-seen .gstep-n { animation: saw-pop 0.55s cubic-bezier(0.3, 1.7, 0.5, 1); }
+  .just-seen .saw-good { animation: saw-in 0.4s ease-out; }
+}
+@keyframes saw-look { 0%, 80%, 100% { transform: scaleY(1); } 86% { transform: scaleY(0.12); } 92% { transform: scaleY(1); } }
+@keyframes saw-pop { 0% { transform: scale(0.6); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+@keyframes saw-in { from { opacity: 0; transform: translateY(-6px); } }
 
 .callout { display: flex; gap: 12px; padding: 13px 17px; border-radius: 14px; }
 .callout > .ico { width: 20px; height: 20px; margin-top: 3px; }
