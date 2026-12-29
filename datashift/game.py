@@ -876,7 +876,7 @@ def answer_question(mid: str, qid: str, value) -> dict:
 def _public_question(q: dict, given) -> dict:
     kind = q.get("kind", "choice")
     out = {"id": q["id"], "q": q["q"], "kind": kind}
-    for k in ("options", "unit", "placeholder"):
+    for k in ("shows", "options", "unit", "placeholder"):
         if k in q:
             out[k] = q[k]
     if given is not None:

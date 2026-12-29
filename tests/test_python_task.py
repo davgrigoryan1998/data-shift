@@ -121,6 +121,9 @@ class GuideTest(unittest.TestCase):
         self.assertEqual(run(task.BET, won), f"ben gets {answer('1.P1', 'carla')} euros")
         self.assertEqual(run("x.py", 'print("5" * 3)'), answer("1.P1", "text").strip("`"))
         self.assertEqual(run("x.py", bet_script().replace('(f"', '("')), "{player} gets {money:.2f} euros")
+        expected, shown = next(q for q in MISSIONS["1.P1"]["questions"] if q["id"] == "braces")["shows"]
+        self.assertEqual(shown[1], run("x.py", change(blocks("1.P1", "python")[3], ('(f"', '("'))))
+        self.assertEqual(expected[1], run("x.py", blocks("1.P1", "python")[3]))
         said = run("x.py", change(won, ("17.35", "12,50")))             # the line with the comma is fine, a later one fails
         self.assertIn("line 7", said)
         self.assertTrue(said.splitlines()[-1].startswith("TypeError"))

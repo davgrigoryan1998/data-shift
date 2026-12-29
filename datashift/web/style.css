@@ -1449,6 +1449,12 @@ pre.code code { display: block; width: max-content; min-width: 100%; background:
 .q-head .card-title { margin: 0; }
 .q-num { font-size: 0.86rem; font-weight: 500; color: var(--faint); }
 .q-text { font: 600 1.18rem/1.4 var(--display); max-width: 62ch; }
+/* What a terminal shows, next to what it should show */
+.q-shows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 12px; margin: 0; }
+.q-shows > div { border-radius: 12px; overflow: hidden; background: #0a0e1c; border: 1px solid var(--line); }
+.q-shows dt { padding: 7px 14px; font-size: 0.82rem; font-weight: 600; color: #a9b1cc; border-bottom: 1px solid #ffffff1a; }
+.q-shows dd { margin: 0; padding: 12px 14px; }
+.q-shows code { padding: 0; border: 0; background: none; color: #eef1fb; font-size: 0.95rem; overflow-wrap: anywhere; }
 .options { display: flex; flex-direction: column; gap: 9px; }
 .option { --edge: light-dark(#d5dbea, #0d1222); display: flex; gap: 14px; align-items: flex-start; text-align: left; color: var(--text); background: light-dark(#ffffff, #1a2136); border: 1.5px solid light-dark(#d5dbea, #2f3a5c); border-radius: 14px; padding: 12px 17px; cursor: pointer; box-shadow: 0 3px 0 var(--edge); transition: transform 0.07s, box-shadow 0.07s, border-color 0.15s, background 0.15s; }
 .option:hover:not(:disabled) { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 9%, var(--surface)); }

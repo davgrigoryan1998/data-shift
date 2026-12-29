@@ -1006,7 +1006,8 @@
     const msg = ui.qMsg[key];
     const card = h("div", { class: "question" + (answered ? " answered" : "") },
       h("p", { class: "q-num" }, "Question " + (i + 1) + " of " + total + (q.kind === "multi" ? " · tick every right answer" : "")),
-      h("p", { class: "q-text" }, mdInline(q.q)));
+      h("p", { class: "q-text" }, mdInline(q.q)),
+      q.shows ? h("dl", { class: "q-shows" }, q.shows.map(([what, text]) => h("div", null, h("dt", null, what), h("dd", null, h("code", null, text))))) : null);
     const send = (value) => act(async () => {
       const res = await api("/api/missions/" + m.id + "/question", { qid: q.id, value });
       if (res.correct) {
