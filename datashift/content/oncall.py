@@ -581,6 +581,22 @@ ONCALL = [
                  "If *Slots* has lost its games, because its number has changed", "If *New games* is itself somewhere inside *Slots*: then the query goes round in a circle"],
      "answer": 3,
      "explain": "12 is in 31, and 31 is in 12. Every round finds the next category, and `UNION ALL` never says that it's done. Repair the data first. Then give the query a path or `UNION`, and the table a test that nobody is their own parent, so that one click can't stop a night again."},
+    {"id": "oc-robots-like-a", "after": "4.A", "difficulty": 2, "npc": "priya", "title": "The new page has lost 1,400 players",
+     "text": md("""
+        I'm counting first now, as you showed me. A new test started yesterday: a page with more pictures (B) against the old one (A).
+
+        ```
+        list       |      A |      B | surprise
+        assigned   | 21,040 | 20,911 | 0.6
+        in report  | 20,815 | 19,402 | 7.0
+        ```
+
+        Between these two lists, there's only one step: our filter for bots. It throws out everybody who opens more than 40 files in ten seconds. What has happened?
+     """),
+     "options": ["The coin isn't fair, so the test needs a new one", "More bots than usual have found the new page", "It's chance: with 40,000 players, 1,400 aren't many",
+                 "The new page loads so many pictures that the filter takes real players for bots"],
+     "answer": 3,
+     "explain": "The coin is fine: in `assigned`, both groups have the same size. But the filter works differently for the two pages. Every picture is a file, so somebody with a fast connection opens 40 of them in a moment. A filter mustn't depend on the version. Change it, and then count again."},
     {"id": "oc-stale-mart", "after": "4.B", "difficulty": 2, "npc": "priya", "title": "The dashboard stopped on Tuesday",
      "text": md("""
         It's Friday. The revenue dashboard's last day is Tuesday, but the warehouse has bets up to this morning. The dashboard reads `marts.daily_ggr`.

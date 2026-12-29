@@ -56,6 +56,8 @@ PORTFOLIO = {
             "files": ["sql/4.S_days.sql", "sql/4.S_streaks.sql", "sql/4.S_calendar.sql"]},
     "4.R": {"title": "Trees, circles and connected accounts in SQL", "text": "Replaced a report with three self-joins by a recursive query. It had paid partners for 109 of 245 invited players. Found 16 players who had invited each other in circles, and groups of accounts that share devices, without the false group of 82 players that one public tablet had connected.",
             "files": ["sql/4.R_tree.sql", "sql/4.R_circles.sql", "sql/4.R_groups.sql"]},
+    "4.A": {"title": "An A/B test that had lost its losers", "text": "A report said that a new page brought 4.4 points more. Found a sample ratio mismatch: the page crashed on old phones, and those players weren't in the report. Rebuilt the test from the server's assignment log, and the page was 2.7 points worse. A permutation test in Python showed what's real and what's chance.",
+            "files": ["sql/4.A_groups.sql", "sql/4.A_results.sql", "pipelines/shuffle_test.py"]},
     "4.B": {"title": "Cut a dashboard's warehouse cost by 99%", "text": "Replaced a dashboard that re-aggregated all raw bets every minute with a daily mart rebuilt after each load, verified from the query plan.",
             "files": ["pipelines/build_marts.py", "sql/4.B_dashboard.sql"]},
     "5.2": {"title": "A dbt project on DuckDB", "text": "Set up dbt with declared sources and staging models, built in dependency order with `dbt build`.",

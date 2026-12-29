@@ -76,6 +76,8 @@ TAUGHT = [
      "say": "I've written a client for a partner's API: page after page, only what's new, slower when they ask for it, and with a clear end when they're down."},
     {"id": "events", "name": "App events and JSON", "find": r"JSONB?|semi[- ]structured(?: data)?|event tracking|tracking (?:plans?|data)|(?:product|app|user|behaviou?ral|web) events?(?: data)?|event data|clickstreams?(?: data)?|sessioni[sz]ation|(?:conversion |product )?funnels?|product analytics", "tasks": ["4.F", "2.6"], "share": None,
      "say": "I've turned raw JSON events of an app into sessions and a funnel, with window functions. The new version had other names for the same things. After I had repaired that, the funnel showed a button that didn't work on one system."},
+    {"id": "abtests", "name": "A/B tests", "find": r"A ?/ ?B[- ]test\w*|experimentation(?: platforms?)?|(?:controlled|online|product) experiments?|hypothesis test\w*|statistical significance|split test\w*", "tasks": ["4.A"], "share": None,
+     "say": "I checked an A/B test that looked like a success. The new page had lost its players with old phones, because it crashed there, and nobody had counted them. With the server's own list, it was worse than the old page. I also wrote the test that shows if a difference is only chance."},
     {"id": "contracts", "name": "Data contracts", "find": r"data contracts?|contracts(?=, (?:tests|lineage|monitoring))|schema (?:evolution|registry|changes|management)", "tasks": ["5.B"], "share": None,
      "say": "After a new sign-up form had changed our country codes, I wrote a data contract: which columns, which values, and who to call before something changes."},
     {"id": "reports", "name": "Reports and dashboards", "family": "bi", "find": r"dashboards?|data[- ]visuali[sz]ations?|reporting(?! (?:to|line|directly))|semantic layers?", "wide": r"BI(?: tools?)?|business intelligence(?: tools?)?|(?:data )?visuali[sz]ation tools?", "tasks": ["8.3", "8.4"], "share": 34,
@@ -196,9 +198,9 @@ NEW = [
     {"id": "ai", "name": "AI and language models", "find": r"LLMs?|large language models?|gen(?:erative)?[- ]?AI|(?-i:RAG)|vector (?:databases?|stores?|search)|AI (?:agents?|tools?|workflows?|assistants?)|LangChain", "share": 9,
      "what": "Either you use AI while you write code, or you bring a company's texts to a language model.",
      "start": "Be ready for one question: \"How do you use AI at work, and how do you check what it writes?\""},
-    {"id": "stats", "name": "Statistics", "find": r"statistics|statistical (?:analysis|methods?|models?)|A/B test\w*", "share": 7,
+    {"id": "stats", "name": "Statistics", "find": r"statistics|statistical (?:analysis|methods?|models?)", "share": 7,
      "what": "Averages, spread, and if a difference is real or only chance.",
-     "start": "The seven-day average in task 4.3 and the warning limits in task 7.3 are a beginning."},
+     "start": "The A/B test in task 4.A, the seven-day average in 4.3 and the warning limits in 7.3 are a beginning."},
 ]
 
 # ------------------------------------------------------------------ about you: only your own stories can show it

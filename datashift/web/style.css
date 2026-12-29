@@ -859,6 +859,70 @@ a.task-row:hover { border-color: var(--line-2); transform: translateX(3px); }
 .iv-key.iv-in { border-color: var(--g3); }
 .iv-key.iv-phone { width: 11px; border: 0; border-radius: 3px; background: var(--muted); }
 
+/* an A/B test (4.A): the two halves on a pair of scales, the shuffled cards, and 20 tests without a winner */
+.ab { --a: light-dark(#5a6788, #a9b6d8); --b: light-dark(#0b7d8a, #48cbd8); --chance: light-dark(#8c98b8, #64719a); --far: light-dark(#a86400, #ffc24d); }
+.ab .tl-name { margin: 0; }
+.ab-scales svg { display: block; width: 100%; max-width: 440px; margin: 0 auto; overflow: visible; }
+.ab-scales path { fill: none; stroke: var(--line-2); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.ab-scales .ab-beam path { stroke: var(--text); stroke-width: 6; }
+.ab-scales .ab-rope { stroke-width: 1.5; stroke: var(--muted); }
+.ab-scales .ab-dish { stroke: none; }
+.ab-dish.ab-A { fill: var(--a); } .ab-dish.ab-B { fill: var(--b); }
+.ab-hub { fill: var(--gold); stroke: var(--text); stroke-width: 3; }
+.ab-odd .ab-hub { fill: var(--bad); }
+.ab-scales text { fill: var(--text); text-anchor: middle; }
+.ab-big { font: 700 21px var(--display); font-variant-numeric: tabular-nums; }
+.ab-scales .ab-small { fill: var(--muted); font: 600 13px var(--sans); }
+.ab-rows { display: flex; flex-direction: column; gap: 8px; }
+.ab-row { display: grid; grid-template-columns: 46px minmax(0, 1fr) 112px minmax(0, 1fr) 46px; gap: 10px; align-items: center; font-size: 0.88rem; }
+.ab-row b { font-variant-numeric: tabular-nums; }
+.ab-row b:last-child { text-align: right; }
+.ab-system { text-align: center; font-weight: 600; }
+.ab-half { display: flex; height: 22px; }
+.ab-to-A { flex-direction: row-reverse; }
+.ab-bar { display: flex; border-radius: 6px; background: var(--a); transition: width 0.7s cubic-bezier(0.2, 0.8, 0.3, 1); }
+.ab-to-A .ab-bar { flex-direction: row-reverse; }
+.ab-bar.ab-B { background: var(--b); }
+.ab-bar:has(i) { background: color-mix(in oklab, var(--a) 28%, var(--surface-2)); }
+.ab-bar.ab-B:has(i) { background: color-mix(in oklab, var(--b) 28%, var(--surface-2)); }
+.ab-bar i { border-radius: 6px; background: var(--a); }
+.ab-bar.ab-B i { background: var(--b); }
+.ab-hole { border: 2px dashed var(--bad); border-radius: 6px; background: repeating-linear-gradient(135deg, var(--bad-soft) 0 4px, transparent 4px 9px); }
+.ab .vi-keys .ab-hole { width: 26px; height: 16px; }
+.ab .vi-keys .ab-key { width: 26px; height: 14px; border-radius: 5px; background: linear-gradient(90deg, var(--a) 50%, var(--b) 50%); }
+.ab-rates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ab-rates > div { padding: 10px 14px; border-radius: 12px; border-top: 4px solid var(--line-2); background: var(--surface); }
+.ab-rates .ab-A { border-color: var(--a); } .ab-rates .ab-B { border-color: var(--b); }
+.ab-rates .ab-gap { border-color: var(--brand); }
+.ab-rates .ab-gap.bad { border-color: var(--bad); }
+.ab-wait .ab-gap { border-color: var(--line-2); }
+.ab-rates small { display: block; color: var(--muted); font-size: 0.8rem; font-weight: 600; }
+.ab-rates strong { font: 700 1.35rem var(--display); font-variant-numeric: tabular-nums; }
+.ab-table { display: flex; flex-direction: column; gap: 16px; }
+.ab-plot { position: relative; }
+.ab-plot svg { display: block; width: 100%; overflow: visible; }
+.ab-plot text { fill: var(--muted); font: 600 13px var(--sans); text-anchor: middle; }
+.ab-lines text[text-anchor="start"] { text-anchor: start; } .ab-lines text[text-anchor="end"] { text-anchor: end; }
+.ab-bars rect { fill: var(--chance); }
+.ab-bars .ab-far { fill: var(--far); }
+.ab-floor { stroke: var(--line-2); stroke-width: 2; }
+.ab-real { stroke: var(--text); stroke-width: 3; }
+.ab-mirror { stroke: var(--muted); stroke-width: 2; stroke-dasharray: 4 5; }
+.ab-tag { display: block; width: max-content; position: relative; translate: -50% 0; margin-bottom: 2px; font-size: 0.84rem; font-weight: 700; }
+.ab-deal { display: flex; flex-wrap: wrap; gap: 10px; }
+.ab-shuffle .pg-say { min-height: 86px; }
+.ab-band { fill: var(--surface-3); }
+.ab-line { fill: none; stroke: var(--chance); stroke-width: 1.6; stroke-linejoin: round; opacity: 0.75; }
+.ab-line.ab-after { stroke: var(--far); opacity: 0.3; }
+.ab-line.ab-won { stroke: var(--far); stroke-width: 3; opacity: 1; }
+.ab-stop { fill: var(--far); stroke: var(--surface-2); stroke-width: 2; }
+@media (max-width: 640px) {
+  .ab-row { grid-template-columns: 38px minmax(0, 1fr) 68px minmax(0, 1fr) 38px; gap: 6px; font-size: 0.78rem; }
+  .ab-rates > div { padding: 8px 10px; }
+  .ab-rates strong { font-size: 1.05rem; }
+  .ab-plot text { font-size: 20px; }
+}
+
 /* the funnel of a deposit (4.F), for two versions of the app */
 .fu { --step: light-dark(#0b7d8a, #48cbd8); }
 .fu-both { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 34px; }

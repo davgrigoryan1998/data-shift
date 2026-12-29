@@ -109,3 +109,21 @@ INVITES = {
         INSERT INTO pairs VALUES (1, 2), (2, 1), (2, 3), (3, 2), (5, 6), (6, 5);
     """,
 }
+
+# For task 4.A: an A/B test. Player 3 got both pages, 2 and 5 never came back (5 was only there before the test), and 4 came back too late.
+ABTEST = {
+    "id": "abtest",
+    "tables": {
+        "assigned": ["player_id INTEGER", "variant TEXT", "opened_at TIMESTAMP"],
+        "test_groups": ["player_id INTEGER", "variant TEXT", "started_on DATE"],
+        "visits": ["player_id INTEGER", "day DATE"],
+    },
+    "notes": {},
+    "data": """
+        INSERT INTO assigned VALUES (1, 'A', '2026-11-02 09:10'), (2, 'B', '2026-11-02 12:30'), (3, 'A', '2026-11-03 18:00'), (1, 'A', '2026-11-04 20:15'),
+          (4, 'A', '2026-11-04 21:40'), (3, 'B', '2026-11-06 08:05'), (5, 'B', '2026-11-06 19:20'), (6, 'B', '2026-11-07 10:00'), (6, 'B', '2026-11-08 22:45');
+        INSERT INTO test_groups VALUES (1, 'A', '2026-11-02'), (2, 'B', '2026-11-02'), (4, 'A', '2026-11-04'), (5, 'B', '2026-11-06'), (6, 'B', '2026-11-07');
+        INSERT INTO visits VALUES (1, '2026-11-02'), (1, '2026-11-04'), (2, '2026-11-02'), (4, '2026-11-04'), (4, '2026-11-13'),
+          (5, '2026-11-01'), (5, '2026-11-06'), (6, '2026-11-07'), (6, '2026-11-08'), (6, '2026-11-14');
+    """,
+}

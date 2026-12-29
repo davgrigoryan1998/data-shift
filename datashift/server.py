@@ -230,6 +230,11 @@ def friend_invites(mid: str):
     return _call(game.friend_invites, mid)
 
 
+@app.get("/api/missions/{mid}/experiment")
+def page_experiment(mid: str):
+    return _call(game.page_experiment, mid)
+
+
 @app.get("/api/missions/{mid}/players")
 def report_players(mid: str):
     return _call(game.report_players, mid)

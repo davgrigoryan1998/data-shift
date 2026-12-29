@@ -2,6 +2,7 @@ from ..checks import level4 as checks
 from ._md import md
 from .level4_diff import DIFF_TASK
 from .level4_events import EVENTS_TASK
+from .level4_experiment import EXPERIMENT_TASK
 from .level4_streaks import STREAK_TASK
 from .level4_invites import INVITE_TASK
 
@@ -489,6 +490,7 @@ LEVEL = {
         EVENTS_TASK,
         STREAK_TASK,
         INVITE_TASK,
+        EXPERIMENT_TASK,
         # ------------------------------------------------------------------ 4.5
         {
             "id": "4.5",

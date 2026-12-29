@@ -893,6 +893,188 @@
     return box;
   }
 
+  // ------------------------------------------------------------ ```abtest: "balance": the two halves of a test on a pair of scales, in the first report and in the
+  // player's files. "shuffle": the player's results, dealt again 1,000 times. "peek": 20 tests in which both halves got the same page
+  const PAGE = { A: "the old page", B: "the new page" };
+  const total = (cells) => Object.values(cells).reduce((a, b) => a + b, 0);
+  const points = (x) => (x < 0 ? "−" : "+") + Math.abs(x).toFixed(1);
+  const still = () => document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const svg = (w, h, inside, cls) => { const p = el("div", cls); p.innerHTML = '<svg viewBox="0 0 ' + w + " " + h + '" aria-hidden="true">' + inside + "</svg>"; return p; };
+
+  function abBalance() {
+    const wait = el("p", "muted small", "The game reads your files …"), box = el("div", "tl ab ab-balance", wait);
+    let last = "", tilt = 0;
+    function scales(a, b, odd) {
+      const to = Math.max(-13, Math.min(13, (b - a) / Math.sqrt(a + b || 1) * 1.5)), from = tilt, x = 128;
+      tilt = to;
+      const pan = (at, v, n) => '<g class="ab-pan" data-at="' + at + '"><path class="ab-rope" d="M0 0L-38 62M0 0L38 62"/><path class="ab-dish ab-' + v + '" d="M-46 62H46A46 24 0 0 1 -46 62Z"/><text class="ab-big" y="53">' + NUMBER.format(n) + '</text><text class="ab-small" y="108">' + v + " · " + PAGE[v] + "</text></g>";
+      const pic = svg(420, 172, '<path class="ab-post" d="M210 34V158M172 160H248"/><g class="ab-beam"><path d="M' + (210 - x) + " 34H" + (210 + x) + '"/></g>' + pan(-x, "A", a) + pan(x, "B", b) + '<circle class="ab-hub" cx="210" cy="34" r="7"/>', "ab-scales" + (odd ? " ab-odd" : ""));
+      const set = (deg) => {
+        const r = deg * Math.PI / 180;
+        pic.querySelector(".ab-beam").setAttribute("transform", "rotate(" + deg + " 210 34)");
+        pic.querySelectorAll(".ab-pan").forEach((g) => { const at = +g.dataset.at; g.setAttribute("transform", "translate(" + (210 + at * Math.cos(r)) + " " + (34 + at * Math.sin(r)) + ")"); });
+      };
+      set(from);
+      if (from === to || still()) set(to);
+      else {
+        const begin = performance.now();
+        const go = (now) => { const t = Math.min(1, Math.max(0, now - begin) / 1100), swing = 1 - Math.exp(-4.2 * t) * Math.cos(9 * t); set(t < 1 ? from + (to - from) * swing : to); if (t < 1) requestAnimationFrame(go); };
+        requestAnimationFrame(go);
+        setTimeout(() => set(to), 1300);                // also when the page went into the background
+      }
+      return pic;
+    }
+    box.follow = (load) => live(box, async () => {
+      let got;
+      try { got = await load(); } catch (e) { if (!last) wait.textContent = e.message; return; }
+      const mark = JSON.stringify(got);
+      if (mark === last) return;
+      last = mark;
+      const back = got.wrong ? null : got.back, now = got.groups || got.seen, a = total(now.A), b = total(now.B), off = Math.abs(a - b) / Math.sqrt(a + b || 1), odd = off > 3;
+      const most = Math.max(...got.systems.flatMap((s) => ["A", "B"].flatMap((v) => [now[v][s], got.seen[v][s]])));
+      const rows = got.systems.map((s) => {
+        const half = (v) => {
+          const n = now[v][s], other = now[v === "A" ? "B" : "A"][s], bar = el("span", "ab-bar ab-" + v), came = back && back[v][s];
+          bar.style.width = n / most * 100 + "%";
+          if (came != null && n) { const f = el("i"); f.style.width = came / n * 100 + "%"; bar.append(f); }
+          const cell = el("span", "ab-half ab-to-" + v, bar);
+          if (other - n > 0.2 * other) { const hole = el("span", "ab-hole"); hole.style.width = (other - n) / most * 100 + "%"; cell.append(hole); }
+          return cell;
+        };
+        const says = (v) => el("b", null, back && now[v][s] ? Math.round(back[v][s] / now[v][s] * 100) + "%" : NUMBER.format(now[v][s]));
+        const row = el("div", "ab-row", says("A"), half("A"), el("span", "ab-system", s), half("B"), says("B"));
+        row.setAttribute("role", "listitem");
+        return row;
+      });
+      const list = el("div", "ab-rows", ...rows);
+      list.setAttribute("role", "list");
+      const rate = (v) => back ? total(back[v]) / Math.max(1, total(now[v])) * 100 : got.first[v];
+      const gap = rate("B") - rate("A"), known = !got.groups || back;
+      const rates = el("div", "ab-rates" + (known ? "" : " ab-wait"), ...["A", "B"].map((v) => el("div", "ab-rate ab-" + v, el("small", null, v + " came back"), el("strong", null, known ? rate(v).toFixed(1) + "%" : "?"))),
+        el("div", "ab-gap" + (known && gap < 0 ? " bad" : ""), el("small", null, "Difference"), el("strong", null, known ? points(gap) + " points" : "?")));
+      const sum = el("strong", "pg-sum"), note = el("p", "tl-note"), words = el("div", "pg-say", sum, note);
+      words.setAttribute("aria-live", "polite");
+      const soon = (file, what) => { note.className = "muted small"; note.append("As soon as ", el("code", null, file), " runs, " + what); };
+      if (got.error) {
+        sum.textContent = "Your file doesn't run yet";
+        verdict(note, { bad: true, note: (got.error.file ? "`" + got.error.file + "`: " : "") + got.error.text });
+      } else if (!got.groups) {
+        sum.textContent = "Surprise: " + off.toFixed(1) + ". Somebody is missing";
+        soon("sql/4.A_groups.sql", "you see your own groups here.");
+      } else if (got.wrong) {
+        sum.textContent = got.back ? "The results aren't right yet" : "The groups aren't right yet";
+        verdict(note, { bad: true, note: got.wrong });
+      } else if (!got.back) {
+        sum.textContent = "Surprise: " + off.toFixed(1) + ". That's a normal coin";
+        soon("sql/4.A_results.sql", "you see here who came back.");
+      } else {
+        sum.textContent = "The new page is worse, not better";
+        verdict(note, { bad: false, note: "Look at the old phones: " + Math.round(got.back.A[got.old] / now.A[got.old] * 100) + "% came back with the old page, and " + Math.round(got.back.B[got.old] / now.B[got.old] * 100) + "% with the white one. In the first report, nearly all of them were missing." });
+      }
+      const keys = el("div", "vi-keys", rows.some((r) => r.querySelector(".ab-hole")) ? el("span", null, el("i", "ab-hole"), "missing, compared with the other half") : null, back ? el("span", null, el("i", "ab-key"), "came back within a week") : null);
+      box.replaceChildren(el("p", "tl-name", got.groups ? "Your groups, from the list of the server" : "The groups of the first report, from the list of the app"), scales(a, b, odd), list, keys, rates, words);
+    });
+    return box;
+  }
+
+  const WORLDS = 1000;
+  function abShuffle() {
+    const wait = el("p", "muted small", "The game reads your files …"), box = el("div", "tl ab ab-shuffle", wait);
+    let last = "", run = 0;
+    const W = 640, H = 210, STEP = 0.25;
+    function table(cells, wide, press) {
+      const [na, ba, nb, bb] = cells, n = na + nb, cards = new Uint8Array(n).fill(1, 0, ba + bb), real = 100 * (bb / nb - ba / na), size = Math.abs(real) - 1e-9;
+      const bins = Math.round(wide * 2 / STEP), piles = new Array(bins).fill(0), x = (v) => (v + wide) / (2 * wide) * W, bw = W / bins;
+      let done = 0, big = 0, top = 12;
+      const bars = piles.map((_, i) => '<rect x="' + (i * bw + 1) + '" width="' + (bw - 2) + '" y="' + H + '" height="0" rx="2"/>').join("");
+      const line = (v, cls) => '<path class="' + cls + '" d="M' + x(v) + " 14V" + H + '"/>';
+      const ticks = [-4, -2, 0, 2, 4].map((v) => '<text x="' + x(v) + '" y="' + (H + 20) + '">' + (v ? points(v).replace(".0", "") : "0") + "</text>").join("");
+      const plot = svg(W, H + 26, '<g class="ab-bars">' + bars + "</g>" + line(-real, "ab-mirror") + line(real, "ab-real") + '<path class="ab-floor" d="M0 ' + H + "H" + W + '"/>' + ticks, "ab-plot");
+      const tag = el("span", "ab-tag", "the real difference: " + points(real));
+      tag.style.left = "clamp(92px, " + x(real) / W * 100 + "%, 100% - 92px)";
+      plot.prepend(tag);
+      const count = el("strong", "pg-sum"), note = el("p", "tl-note"), say = el("div", "pg-say", count, note), rects = [...plot.querySelectorAll("rect")];
+      say.setAttribute("aria-live", "off");
+      const one = () => {                                    // deal the cards for A. The rest is B
+        let hits = 0;
+        for (let i = 0; i < na; i++) { const j = i + Math.floor(Math.random() * (n - i)), c = cards[j]; cards[j] = cards[i]; cards[i] = c; hits += c; }
+        const d = 100 * ((ba + bb - hits) / nb - hits / na), at = Math.max(0, Math.min(bins - 1, Math.floor((d + wide) / STEP)));
+        piles[at]++; done++;
+        if (Math.abs(d) >= size) big++;
+        return d;
+      };
+      const draw = (d) => {
+        top = Math.max(top, ...piles);
+        rects.forEach((r, i) => { const h = piles[i] / top * (H - 24), mid = Math.abs((i + 0.5) * STEP - wide); r.setAttribute("y", H - h); r.setAttribute("height", h); r.classList.toggle("ab-far", mid >= size); });
+        count.textContent = done ? NUMBER.format(big) + " of " + NUMBER.format(done) + (done === 1 ? " shuffle" : " shuffles") : "Nothing dealt yet";
+        note.className = "tl-note";
+        if (!done) { note.className = "muted small"; note.textContent = "Deal once, and look where the difference lands. Then deal 1,000 times."; }
+        else if (done < WORLDS) { note.className = "muted small"; note.textContent = d != null ? "This time, chance made a difference of " + points(d) + " points." : "… are at least as big as the real difference."; }
+        else verdict(note, big < done * 0.05 ? { bad: false, note: "are at least as big as the real difference. Chance rarely does that, so it's probably real." } : { bad: true, note: "are at least as big as the real difference. Chance does that all the time, so it's no news." });
+      };
+      const many = () => {
+        const mine = ++run, begin = performance.now();
+        piles.fill(0); done = big = 0; top = 12;
+        const go = () => {
+          if (mine !== run) return;
+          const t = still() ? 1 : Math.min(1, (performance.now() - begin) / 5000), n = Math.max(1, Math.ceil(WORLDS * t * t) - done);      // slowly at first, so you can follow it
+          for (let i = 0; i < n && done < WORLDS; i++) one();
+          draw();
+          if (done < WORLDS) (document.hidden ? setTimeout : requestAnimationFrame)(go);
+        };
+        go();
+      };
+      const button = (text, act) => { const b = el("button", "btn", text); b.type = "button"; b.addEventListener("click", act); return b; };
+      draw();
+      if (press) many();
+      return [plot, el("div", "ab-deal", button("Deal once", () => { run++; if (done >= WORLDS) { piles.fill(0); done = big = 0; top = 12; } draw(one()); }), button("Deal 1,000 times", many)), say];
+    }
+    box.follow = (load) => live(box, async () => {
+      let got;
+      try { got = await load(); } catch (e) { if (!last) wait.textContent = e.message; return; }
+      const ready = got.groups && got.back && !got.wrong && !got.error, mark = JSON.stringify(ready ? [got.groups, got.back] : 0);
+      if (mark === last) return;
+      last = mark;
+      run++;
+      if (!ready) { box.replaceChildren(el("p", "tl-name", "1,000 worlds in which the page makes no difference"), el("p", "muted small", "The game needs your results for this. As soon as ", el("code", null, "sql/4.A_results.sql"), " is right, you can deal the cards here.")); return; }
+      const cells = (keep) => { const sum = (of) => got.systems.filter(keep).reduce((n, s) => n + of[s], 0); return [sum(got.groups.A), sum(got.back.A), sum(got.groups.B), sum(got.back.B)]; };
+      const views = [{ name: "Everybody", cells: cells(() => true) }, { name: "Without old phones", cells: cells((s) => s !== got.old) }], place = el("div", "ab-table");
+      let shown = false;
+      box.replaceChildren(el("p", "tl-name", "1,000 worlds in which the page makes no difference"), choose(views, (i) => { run++; place.replaceChildren(...table(views[i].cells, 5, shown)); shown = true; }), place);
+    });
+    return box;
+  }
+
+  const LOOKS = 14, TESTS = 20;
+  function abPeek() {
+    const W = 640, H = 220, TOP = 3.2, y = (v) => H / 2 - Math.max(-TOP, Math.min(TOP, v)) / TOP * (H / 2 - 6), x = (d) => 8 + (d - 1) / (LOOKS - 1) * (W - 16);
+    const plot = el("div", "ab-plot ab-lines"), sum = el("strong", "pg-sum"), note = el("p", "tl-note"), say = el("div", "pg-say", sum, note), name = el("p", "tl-name", "20 tests, and in all of them, both halves got the same page");
+    say.setAttribute("aria-live", "polite");
+    let seed = 14, now = 0, tests = [];
+    const chance = () => { seed = seed * 48271 % 2147483647; return seed / 2147483647; };
+    const normal = () => { let n = -6; for (let i = 0; i < 12; i++) n += chance(); return n; };
+    const make = () => { tests = Array.from({ length: TESTS }, () => { let s = 0; return Array.from({ length: LOOKS }, (_, d) => (s += normal()) / Math.sqrt(d + 1)); }); };
+    const first = (t) => now ? t.findIndex((v) => Math.abs(v) > 1.96) : Math.abs(t.at(-1)) > 1.96 ? LOOKS - 1 : -1;
+    function draw() {
+      const won = tests.map(first), n = won.filter((d) => d >= 0).length;
+      const path = (t, to) => t.slice(0, to).map((v, d) => (d ? "L" : "M") + x(d + 1).toFixed(1) + " " + y(v).toFixed(1)).join("");
+      const lines = tests.map((t, i) => won[i] < 0 ? '<path class="ab-line" d="' + path(t) + '"/>' : "").join("") + tests.map((t, i) => won[i] < 0 ? "" :
+        '<path class="ab-line ab-after" d="' + path(t) + '"/><path class="ab-line ab-won" d="' + path(t, won[i] + 1) + '"/><circle class="ab-stop" cx="' + x(won[i] + 1) + '" cy="' + y(t[won[i]]) + '" r="6"/>').join("");
+      const days = [1, 4, 7, 10, 14].map((d) => '<text x="' + x(d) + '" y="' + (H + 20) + '" text-anchor="' + (d === 1 ? "start" : d === LOOKS ? "end" : "middle") + '">day ' + d + "</text>").join("");
+      plot.replaceChildren(...svg(W, H + 26, '<rect class="ab-band" x="0" width="' + W + '" y="' + y(1.96) + '" height="' + (y(-1.96) - y(1.96)) + '"/>' + lines + days, "").childNodes);
+      sum.textContent = n === 0 ? "No false winner this time" : n + (n === 1 ? " false winner" : " false winners") + " in 20 tests";
+      verdict(note, now ? { bad: n > 2, note: "Whoever looks every day, and stops at the first dot, finds a winner far too often. There isn't one in any of these tests." }
+        : { bad: false, note: "One look at the end. About 1 of 20 tests is outside of the band by chance, and that's what you've agreed to." });
+    }
+    make();
+    const again = el("button", "btn", "20 new tests");
+    again.type = "button";
+    again.addEventListener("click", () => { seed = 1 + Math.floor(Math.random() * 1e9); make(); draw(); });
+    const pick = choose([{ name: "Look at the end" }, { name: "Look every day" }], (i) => { now = i; draw(); });
+    return el("div", "tl ab ab-peek", name, pick, plot, el("div", "ab-deal", again), say);
+  }
+  const AB = { balance: abBalance, shuffle: abShuffle, peek: abPeek };
+
   // ------------------------------------------------------------ ```funnel: how many visits reach each step of a deposit, in both versions of the app
   const DOORS = ["Opened the page", "Chose a way to pay", "Pressed the button", "The money is here"];
   function funnel() {
@@ -1195,6 +1377,7 @@
     root.querySelectorAll('pre.code[data-lang="team"]').forEach((pre) => pre.replaceWith(team()));
     root.querySelectorAll('pre.code[data-lang="family"]').forEach((pre) => pre.replaceWith(family()));
     root.querySelectorAll('pre.code[data-lang="funnel"]').forEach((pre) => pre.replaceWith(funnel()));
+    root.querySelectorAll('pre.code[data-lang="abtest"]').forEach((pre) => pre.replaceWith(AB[pre.textContent.trim()]()));
     root.querySelectorAll("pre.code").forEach((pre) => {
       const code = pre.querySelector("code");
       const before = pre.previousElementSibling ? pre.previousElementSibling.textContent : "";

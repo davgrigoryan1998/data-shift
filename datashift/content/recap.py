@@ -54,6 +54,7 @@ RECAP = {
     "4.F": "You gave every app event the number of its visit: [[`lag`]] finds the pause, and a [[running total]] counts them. The 0 in a funnel was only a new name.",
     "4.S": "You found days in a row: [[gaps and islands]]. 51 bonuses were missing, because the old job counted UTC days, and players live in their own [[time zone]].",
     "4.R": "You followed invitations with a [[recursive query]], down to level 11. Some players had invited each other in a circle, and no tree has them.",
+    "4.A": "You counted the groups of an [[A/B test]] first, and found the players who had seen a white page. With them, the new page was worse, and not better.",
     "4.5": "You sorted changes into cheaper and not cheaper. Fewer columns and partitions save money, and [[`LIMIT`]] saves nothing.",
     "4.B": "A dashboard counted all bets again every minute. You gave it a small, finished table, a [[mart]], and the cost fell by 99%.",
     # Level 5
