@@ -638,6 +638,7 @@
     el.querySelectorAll(".lk").forEach((_, n) => livePicture(el, m, ".lk-" + n, "locks"));
     livePicture(el, m, ".fa", "family");
     livePicture(el, m, ".gt", "team");
+    livePicture(el, m, ".bp", "blueprint", true);
     [".fr-priya", ".fr-own"].forEach((cls) => livePicture(el, m, cls, "frames", true));
     let ticked = m.time.ticked;
     if (!ticked) {

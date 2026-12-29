@@ -22,7 +22,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import NamedTuple
 
-from . import giterrors, plans, pyerrors, shellerrors, sparkerrors, sqlerrors
+from . import giterrors, plans, pyerrors, shellerrors, sparkerrors, sqlerrors, tferrors
 from .checks.base import give_password, read_env
 from .paths import ROOT
 from .sqlerrors import Advice, tokens
@@ -111,7 +111,7 @@ def _read(text: str, code: str, tables) -> dict | None:
     if plan := plans.read(rows):
         return {**_answer("plan", plan["say"][0]["what"] if plan["say"] else ""), "rows": [], "plan": plan}
     lines = _airflow(rows)
-    answer = _pytest(lines, code, tables) or _dbt(lines) or _python(lines, code, tables) or _command(lines) or _database(lines, code, tables) or _git(lines) or _shell(lines)
+    answer = _terraform(lines) or _pytest(lines, code, tables) or _dbt(lines) or _python(lines, code, tables) or _command(lines) or _database(lines, code, tables) or _git(lines) or _shell(lines)
     if answer and answer["kind"] != "git" and (advice := giterrors.marks(lines) or giterrors.sqlite(answer["said"])):
         answer |= {"why": _why("Git" if giterrors.marks(lines) else "SQLite", advice), "needs": "", "note": ""}
     if answer:
@@ -511,6 +511,19 @@ def _command(lines: list[str]) -> dict | None:
                 answer["why"] = _why("pip", Advice(f"pip can't find a package with the name `{m[1]}`.", f"Do you mean `{near[0]}`?" if near and near[0] != m[1].lower() else "Look for a typing mistake, and for the internet connection. Some packages also aren't ready yet for a very new version of Python."))
             return answer
     return None
+
+
+def _terraform(lines: list[str]) -> dict | None:
+    """Terraform has stopped (task 11.T). It names the file without its folder, because it works in there."""
+    if not (found := tferrors.read(lines)):
+        return None
+    answer = _answer("terraform", found.said, why=_why("Terraform", found.advice) if found.advice.what else None, how=found.how)
+    if found.file:
+        file = ROOT / "infra" / found.file.replace("\\", "/").split("/")[-1]
+        _place(answer, f"infra/{file.name}", found.line)
+        answer["open"] = f"{file.as_posix()}:{found.line}" if file.is_file() else ""
+        answer["rows"] = {"what": found.said, "where": re.compile(rf"\bon {re.escape(found.file)} line {found.line}\b")}
+    return answer
 
 
 def _git(lines: list[str]) -> dict | None:

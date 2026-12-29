@@ -68,6 +68,8 @@ TAUGHT = [
      "say": "I've given analysts a role that can't see names and emails, and written a storage policy for reading only. Then I tested that the closed doors stay closed."},
     {"id": "privacy", "name": "Personal data", "find": r"GDPR|PII|personal data|data (?:privacy|protection|security)|right to (?:be forgotten|erasure)|sensitive data", "tasks": ["8.2", "8.F"], "share": None,
      "say": "I know which columns are personal data, and I give people access only to what they need. I've also written a script that forgets a person in every copy: in the warehouse, in Parquet files, in exports and in the text of support tickets. It runs again after a backup."},
+    {"id": "terraform", "name": "Terraform", "family": "infra", "find": r"Terraform|OpenTofu", "wide": r"infrastructure[- ]as[- ]code|(?-i:IaC)", "tasks": ["11.T"], "share": 14,
+     "say": "I've built a Postgres server with Terraform: the disk, the server, a user and her rights. It ran in Docker on my own computer. I read every plan first, and once that stopped a harmless-looking new name that would have deleted the data."},
     {"id": "spark", "name": "Apache Spark", "family": "bigdata", "find": r"(?:Apache )?(?-i:Spark|SPARK)(?: (?:SQL|Streaming))?|PySpark", "wide": r"big data(?: (?:technologies|tools|frameworks|processing))?|distributed (?:systems?|computing|data processing|processing)|large[- ]scale data(?: processing)?", "tasks": ["11.5", "11.6"], "share": 33,
      "say": "I've written PySpark jobs for ten million events. In the Spark UI, I saw that one worker did nearly everything, found the reason, and repaired it."},
     {"id": "kafka", "name": "Apache Kafka", "family": "stream", "find": r"(?:Apache |Confluent )?Kafka|Confluent", "wide": r"message (?:brokers?|queues?)|event[- ]driven(?: \w+)?|event streaming", "tasks": ["12.4", "12.5"], "share": 17,
@@ -116,6 +118,7 @@ KINDS = {
     "govern": ("contracts", "I've written a data contract with an owner, and decided who may see personal data. I haven't seen yet how a big company does this."),
     "box": ("docker", "I use Docker and Compose. I haven't worked with {name} myself. I know what it's for: it runs containers on many computers, and starts them again when one of them stops."),
     "frames": ("pandas", "I haven't worked with {name} yet. I know pandas: tables in the memory, joins and groups, and the places where it guesses wrong. I'd have to learn the details of {name}."),
+    "infra": ("terraform", "I haven't used {name} yet. I've used Terraform: servers and rights stand in files, and I read the plan before anything changes. The habit is the same."),
     "sheet": ("sql", "I can do in SQL what people do in {name}: filter, join, group and compare. And I know why numbers in a sheet and in a database are sometimes different."),
 }
 
@@ -163,6 +166,7 @@ _NEAR = [
     ("vault", "Data Vault", "model", r"Data[- ]Vault(?: 2\.0)?|(?-i:Inmon)", None),
     ("governance", "Data governance", "govern", r"data governance|governance|data catalogu?e?s?|(?:data )?lineage|metadata management|master data(?: management)?|Collibra|DataHub|OpenMetadata|(?-i:Purview|Atlan|Alation)", 24),
     ("kubernetes", "Kubernetes", "box", r"Kubernetes|K8s|(?-i:Helm|EKS|AKS|GKE)|OpenShift", 13),
+    ("pulumi", "Pulumi or CloudFormation", "infra", r"Pulumi|CloudFormation|Ansible|(?-i:Bicep)", None),
     ("polars", "Polars, NumPy or Jupyter", "frames", r"NumPy|(?-i:Polars|Dask)|Jupyter(?: notebooks?)?", None),
     ("excel", "Excel", "sheet", r"(?-i:Excel)(?! (?:at|in)\b)|Google Sheets|spreadsheets?", None),
 ]
@@ -173,9 +177,6 @@ NEAR += [{"id": "cloud", "name": "Cloud platforms", "family": "cloud", "wide": r
 # ------------------------------------------------------------------ neither: the honest answer is "not yet"
 
 NEW = [
-    {"id": "terraform", "name": "Terraform", "find": r"Terraform|infrastructure[- ]as[- ]code|(?-i:IaC)|Pulumi|CloudFormation|Ansible", "share": 14,
-     "what": "You write in a file which servers, databases and rights you need, and Terraform makes the cloud look like that. Your `docker-compose.yml` is the same idea for one computer.",
-     "start": "The first tutorial on Terraform's website uses Docker, so you don't need a cloud account."},
     {"id": "scala", "name": "Scala", "family": "language", "find": r"Scala", "share": 12,
      "what": "A programming language, and the one that Spark is written in. Today, most Spark jobs are written in Python.",
      "start": "If the ad says \"Python or Scala\", you don't need it. If it's a must, the team probably has a lot of old Spark code."},

@@ -110,6 +110,7 @@ RECAP = {
     "11.2": "You started your own lake, and sent the app's files into it with Python. The library for S3 is called [[boto3]].",
     "11.3": "Priya got a key that opens only one door. A [[policy]] says what a user may do, and everything else is forbidden.",
     "11.4": "You asked the lake, and looked how much it had to read. Name your columns, and filter on the [[partition]].",
+    "11.T": "You built a server out of a file with Terraform. [[`terraform plan`]] says what would happen, and changes made by hand are called [[drift]].",
     "11.5": "You ran your first Spark job. A `groupBy` makes the workers exchange data, and this expensive part is the [[shuffle]].",
     "11.6": "One worker did nearly everything, because one key had most of the lines. That's called [[skew]].",
     "11.B": "The bill was 96 times too high, because of thousands of tiny files. You put them together into big ones: [[compaction]].",

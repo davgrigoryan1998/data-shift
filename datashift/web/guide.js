@@ -1426,6 +1426,67 @@
     return box;
   }
 
+  // ------------------------------------------------------------ ```blueprint: the player's server as a building plan, and what the next `terraform apply` would do with each part
+  function blueprint() {
+    const wait = el("p", "muted small", "The game asks Terraform for a plan …"), box = el("div", "tl bp", wait);
+    const LOOK = { server: "building", disk: "waves", database: "table", person: "users", right: "key", other: "box" };
+    const KIND = { server: "The server", disk: "The disk", database: "The database", person: "The user", right: "The right", other: "A resource" };
+    const DO = { same: "is built", new: "would be built", change: "would be changed", replace: "would be deleted and built again", delete: "would be deleted", lost: "would be lost" };
+    const ticks = (text) => text.split("`").map((part, i) => i % 2 ? el("code", null, part) : part);
+    let last = "", chosen = "";
+
+    box.follow = (load) => live(box, async () => {
+      let got;
+      try { got = await load(); } catch (e) { if (!last) wait.textContent = e.message; return; }
+      const mark = JSON.stringify(got);
+      if (mark === last) return;
+      last = mark;
+      const name = el("p", "tl-name", "The plan of your server");
+      if (got.missing) return box.replaceChildren(name, el("p", "muted small", ...ticks(got.missing)));
+      if (got.error) {
+        const e = got.error, note = el("p", "tl-note"), more = el("p", "bp-fix", ...ticks(e.fix));
+        verdict(note, { bad: !e.guard, note: e.guard ? "Your guard works. " + e.what : e.what || e.said });
+        return box.replaceChildren(name, el("p", "bp-said", el("code", null, "Error: " + e.said), e.where ? el("span", "muted small", ...ticks(e.where)) : null), note, more);
+      }
+      const buttons = new Map(), sum = el("strong", "pg-sum"), note = el("p", "tl-note"), list = el("ul", "bp-changes"), say = el("div", "pg-say", sum, note, list);
+      say.setAttribute("aria-live", "polite");
+      const press = (p) => {
+        chosen = p ? p.id : "";
+        buttons.forEach((b, id) => b.setAttribute("aria-pressed", String(id === chosen)));
+        sum.textContent = p ? KIND[p.kind] + (p.kind === "right" ? "" : " " + p.name) : got.says.title;
+        verdict(note, p ? { bad: p.bad, note: p.say } : { bad: got.says.bad, note: got.says.text });
+        const same = p ? p.do === "same" : got.parts.every((x) => x.do === "same");
+        note.classList.toggle("bp-soon", !note.classList.contains("bad") && !same);           // nothing has happened yet, so there's no green tick
+        if (note.classList.contains("bp-soon")) note.firstChild.replaceWith(ICON("arrow"));
+        list.replaceChildren(...(p && p.do !== "new" ? p.changes : []).map((c) => el("li", null, el("code", null, c.name), el("span", null, c.was), ICON("arrow"), el("b", null, c.will))));
+      };
+      const part = (p, ...inside) => {
+        const b = el("button", "bp-part bp-" + p.do + (p.bad ? " bp-bad" : ""), ICON(LOOK[p.kind]), el("span", "bp-text", el("small", null, KIND[p.kind]), p.kind === "right" ? null : el("strong", null, p.name), ...inside),
+          el("span", "bp-do", p.do === "same" ? ICON("check") : null, p.guard ? ICON("shield") : null, DO[p.do]));
+        b.type = "button";
+        b.addEventListener("click", () => press(chosen === p.id ? null : p));
+        if (p.guard) b.title = "It has a guard: Terraform refuses to delete it";
+        buttons.set(p.id, b);
+        return b;
+      };
+      const of = (kind) => got.parts.filter((p) => p.kind === kind), ghost = (kind, text) => el("span", "bp-ghost", ICON(LOOK[kind]), text);
+      const right = (p) => {
+        const all = [...new Set([...p.more.file, ...p.more.real])];
+        return part(p, el("span", "bp-rights", ...all.map((r) => el("em", !p.more.file.includes(r) ? "bp-less" : p.do !== "new" && !p.more.real.includes(r) ? "bp-more" : "", r))));
+      };
+      const servers = of("server"), bases = of("database"), house = el("div", "bp-house" + (servers.length && servers.every((p) => p.do === "new") ? " bp-dashed" : servers.some((p) => p.bad) ? " bp-lost" : ""),
+        ...(servers.length ? servers.map((p) => part(p, p.more.port ? el("span", "bp-port", "port " + p.more.port) : null)) : [ghost("server", "no server in your file yet")]),
+        ...(bases.length ? bases.map((p) => part(p)) : [ghost("database", "the database comes in step 4")]));
+      const people = el("div", "bp-people", ...(of("person").length ? of("person").map((p) => part(p)) : [ghost("person", "Priya comes in step 4")]), ...of("right").map(right), ...of("other").map((p) => part(p)));
+      const ground = el("div", "bp-ground", ...(of("disk").length ? of("disk").map((p) => part(p)) : [ghost("disk", "no disk in your file yet")]));
+      const paper = el("div", "bp-paper" + (of("right").length ? " bp-open" : ""), people, el("span", "bp-way"), house, el("span", "bp-pipe"), ground);
+      box.replaceChildren(name, paper, say);
+      const again = got.parts.find((p) => p.id === chosen);
+      press(again && !got.says.bad ? again : null);
+    });
+    return box;
+  }
+
   // ------------------------------------------------------------ dress a rendered guide
   const CALLOUTS = [
     { cls: "see", icon: "eye", test: (p) => /^You should see/.test(p.textContent) && p.firstElementChild && p.firstElementChild.tagName === "EM" },
@@ -1448,6 +1509,7 @@
     root.querySelectorAll('pre.code[data-lang="copies"]').forEach((pre) => pre.replaceWith(copies(pre.textContent)));
     root.querySelectorAll('pre.code[data-lang="team"]').forEach((pre) => pre.replaceWith(team()));
     root.querySelectorAll('pre.code[data-lang="family"]').forEach((pre) => pre.replaceWith(family()));
+    root.querySelectorAll('pre.code[data-lang="blueprint"]').forEach((pre) => pre.replaceWith(blueprint()));
     root.querySelectorAll('pre.code[data-lang="frames"]').forEach((pre) => pre.replaceWith(scriptTables(pre.textContent.trim())));
     root.querySelectorAll('pre.code[data-lang="funnel"]').forEach((pre) => pre.replaceWith(funnel()));
     root.querySelectorAll('pre.code[data-lang="abtest"]').forEach((pre) => pre.replaceWith(AB[pre.textContent.trim()]()));

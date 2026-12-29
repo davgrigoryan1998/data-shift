@@ -1,10 +1,11 @@
 from ..checks import level11 as checks
 from ._md import md
+from .level11_terraform import TERRAFORM_TASK
 
 LEVEL = {
     "id": 11,
     "name": "Into the Cloud",
-    "topic": "Cloud storage (S3), access rights (IAM), and big data with Apache Spark",
+    "topic": "Cloud storage (S3), access rights (IAM), servers out of a file (Terraform), and big data with Apache Spark",
     "book": "Fundamentals of Data Engineering, Ch. 3, 6 and 10 (Architecture, Storage, Security)",
     "stage": "Playline's app reports every tap: ten million events in one month",
     "blurb": "One laptop isn't enough anymore. Build a cloud storage that works like Amazon's, give out keys that open only one door, and send ten million events through Apache Spark. All of it runs on your computer, without an account or a credit card.",
@@ -671,6 +672,8 @@ LEVEL = {
             "debrief": [("maya", "300 times cheaper, for the same answer? I'm printing this and putting it next to the coffee machine."),
                         ("sam", "Please don't look at my old queries.")],
         },
+        # ------------------------------------------------------------------ 11.T
+        TERRAFORM_TASK,
         # ------------------------------------------------------------------ 11.5
         {
             "id": "11.5",

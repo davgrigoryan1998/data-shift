@@ -937,6 +937,17 @@ REVIEW = {
          "answer": 1, "interview": True,
          "explain": "Parquet keeps each column in its own place, and the partition is in the path of the file. So the engine can skip everything else."},
     ],
+    "11.T": [
+        {"id": "a", "q": "You run a script that creates a server twice, and then `terraform apply` twice. What's the difference?",
+         "options": ["Terraform asks for a password every time, and a script doesn't", "Terraform is faster, because it remembers the commands", "The script tries to build a second server. Terraform sees that everything is there, and does nothing", "There's none: both build the server again"],
+         "answer": 2, "interview": True, "explain": "A script says what to **do**, and Terraform's file says how things should **be**. That's called **declarative**. You know the other word from Level 2: `apply` is idempotent."},
+        {"id": "b", "q": "In a plan, `-/+` stands in front of a database. What does it mean?",
+         "options": ["It would be deleted, and a new, empty one would be built", "One setting is taken away, and another one is added", "Terraform isn't sure, and asks you later", "It gets a copy first, and then the new settings"],
+         "answer": 0, "interview": True, "explain": "Look for the line with `forces replacement`: it says which change is the reason. For everything with data in it, `prevent_destroy` is a good guard."},
+        {"id": "c", "q": "Where does a team keep its Terraform state?",
+         "options": ["In Git, next to the `.tf` files, so that everybody has it", "On the laptop of the person who has built the server", "Nowhere: Terraform makes a new one with every plan", "In a protected place for all of them, for example an S3 bucket, with a lock"],
+         "answer": 3, "explain": "The state has passwords in it, so it doesn't belong in Git. And without a lock, two people could change the same server at the same time."},
+    ],
     "11.5": [
         {"id": "a", "q": "What's a **shuffle** in Spark?",
          "options": ["Spark mixes the rows by chance", "The workers exchange rows, so that all rows with the same key are on one worker", "A kind of join", "A copy for safety"],

@@ -1002,6 +1002,20 @@ ONCALL = [
      "options": ["`LIMIT 100` to `LIMIT 10`", "The filter: `WHERE day = '2027-03-01'`, and only the columns that are needed", "Add an index on `event_time`", "Run it only 50 times"],
      "answer": 1,
      "explain": "The filter is right, but it's on the wrong column. `event_time` is **inside** the files, so the engine has to open all of them. `day` is in their path."},
+    {"id": "oc-tf-target", "after": "11.T", "difficulty": 3, "npc": "sam", "title": "The plan has 14 lines more than my change",
+     "text": md("""
+        I only wanted to give the lake one more bucket. Now `terraform plan` says:
+
+        ```text
+        Plan: 1 to add, 14 to change, 3 to destroy.
+        ```
+
+        I haven't touched anything else, I swear. It's 17:40, and the partner waits for the bucket. What do I do?
+     """),
+     "options": ["Run `apply`: Terraform knows better than you what's right", "Don't run it. Look at the 17 others first: probably somebody has changed them by hand, or your branch is old",
+                 "Delete the state, so that the plan only has your bucket in it", "Run `apply` three times, until the numbers get smaller"],
+     "answer": 1,
+     "explain": "Your change is only one of 18. The others are the difference between the files and the reality, and `apply` would \"repair\" all of it at once. Get the newest `main`, ask who has changed what, and make the bucket by itself."},
     {"id": "oc-driver-oom", "after": "11.5", "difficulty": 2, "npc": "sam", "title": "100 workers, one full memory",
      "text": md("""
         My Spark job dies after 20 minutes with `java.lang.OutOfMemoryError` on the **driver**. The workers are fine. The last lines are:

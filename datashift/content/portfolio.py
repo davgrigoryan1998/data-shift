@@ -120,6 +120,8 @@ PORTFOLIO = {
              "files": ["pipelines/try_reader.py"]},
     "11.4": {"title": "Cheap queries on a data lake", "text": "Queried Parquet files directly in S3 with DuckDB, and cut the data that a query reads by a factor of about 300, with columns and partitions.",
              "files": ["pipelines/ask_the_lake.py"]},
+    "11.T": {"title": "Infrastructure as code with Terraform", "text": "Described a Postgres server, its storage, a user and her read-only rights in Terraform. Found a manual change (drift) in the plan, spotted a rename that would have destroyed the data, and protected the storage against deletion.",
+             "files": ["infra/main.tf"]},
     "11.5": {"title": "Batch jobs with Apache Spark", "text": "Wrote a PySpark job that turns ten million events in S3 into a daily table, and read its stages and shuffles in the Spark UI.",
              "files": ["cloud/jobs/daily_activity.py"]},
     "11.6": {"title": "Sessionization and data skew", "text": "Built play sessions from single events with window functions in Spark SQL, found a skewed key in the Spark UI, and removed it from the shuffle.",

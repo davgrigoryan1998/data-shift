@@ -18,7 +18,7 @@ GO_IN = f"docker exec -it -u data {SERVER} bash"
 LINUX = ("awk", "cat", "chmod", "chown", "cut", "df", "du", "find", "free", "grep", "gunzip", "gzip", "head", "kill", "less", "ls", "pgrep", "pkill", "ps", "sed", "sort", "stat",
          "su", "sudo", "tail", "top", "touch", "tr", "uniq", "wc", "which", "whoami", "xargs", "zcat", "zgrep", "bash", "cd", "cp", "date", "echo", "mkdir", "mv", "pwd", "rm", "sleep", "tar")
 ONLY_THERE = set(LINUX) - {"cat", "cd", "cp", "echo", "kill", "ls", "mkdir", "mv", "ps", "pwd", "rm", "sleep", "sort", "tar"}         # PowerShell knows these, too
-MINE = ("code", "dbt", "docker", "duckdb", "git", "pip", "python", "winget", "wsl")
+MINE = ("code", "dbt", "docker", "duckdb", "git", "pip", "python", "terraform", "winget", "wsl")
 EDITORS = ("emacs", "nano", "vi", "vim")
 CRLF_FIX = "Look at it: `head -1 {0} | cat -A` shows `^M` at the end. Repair it: `sed -i 's/\\r$//' {0}`. If the script comes from your computer, click **CRLF** at the bottom right of VS Code, choose **LF**, save it, and copy it again."
 

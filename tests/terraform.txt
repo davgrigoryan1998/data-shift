@@ -1,0 +1,313 @@
+Real messages of Terraform 1.17 for files and servers that didn't work (tests/test_level11_terraform.py reads them)
+
+## quote
+
+Error: Invalid character
+
+  on main.tf line 29, in resource "docker_container" "server":
+  29:   name  = 'dstry-db'
+
+Single quotes are not valid. Use double quotes (") to enclose strings.
+
+Error: Invalid expression
+
+  on main.tf line 29, in resource "docker_container" "server":
+  29:   name  = 'dstry-db'
+
+Expected the start of an expression, but found an invalid expression token.
+
+## unclosed
+
+Error: Unclosed configuration block
+
+  on main.tf line 71, in resource "postgresql_grant" "priya_reads":
+  71: resource "postgresql_grant" "priya_reads" {
+
+There is no closing brace for this block before the end of the file. This may
+be caused by incorrect brace nesting elsewhere in this file.
+
+## dup
+
+Error: Duplicate resource "docker_volume" configuration
+
+  on main.tf line 78:
+  78: resource "docker_volume" "data" {
+
+A docker_volume resource named "data" was already declared at
+main.tf:24,1-32. Resource names must be unique per type in each module.
+
+## eq
+
+Error: Invalid block definition
+
+  on main.tf line 74, in resource "postgresql_grant" "priya_reads":
+  74:   schema "public"
+  75:   object_type = "table"
+
+A block definition must have block content delimited by "{" and "}", starting
+on the same line as the block header.
+
+## open
+
+Error: Invalid multi-line string
+
+  on main.tf line 76, in resource "postgresql_grant" "priya_reads":
+  76:   privileges  = ["SELECT
+  77: }
+
+Quoted strings may not be split over multiple lines. To produce a multi-line
+string, either use the \n escape to represent a newline character or use the
+"heredoc" multi-line template syntax.
+
+Error: Unterminated template string
+
+  on main.tf line 76, in resource "postgresql_grant" "priya_reads":
+  76:   privileges  = ["SELECT
+  77: }
+
+No closing marker was found for the string.
+
+Error: Invalid multi-line string
+
+  on main.tf line 77, in resource "postgresql_grant" "priya_reads":
+  77: }
+
+Quoted strings may not be split over multiple lines. To produce a multi-line
+string, either use the \n escape to represent a newline character or use the
+"heredoc" multi-line template syntax.
+
+## arg
+
+Error: Missing required argument
+
+  on main.tf line 28, in resource "docker_container" "server":
+  28: resource "docker_container" "server" {
+
+The argument "image" is required, but no definition was found.
+
+Error: Unsupported argument
+
+  on main.tf line 30, in resource "docker_container" "server":
+  30:   imagee = "postgres:16"
+
+An argument named "imagee" is not expected here. Did you mean "image"?
+
+## ref
+
+Error: Reference to undeclared resource
+
+  on main.tf line 42, in resource "docker_container" "server":
+  42:     volume_name    = docker_volume.dat.name
+
+A managed resource "docker_volume" "dat" has not been declared in the root
+module.
+
+## attr
+
+Error: Unsupported attribute
+
+  on main.tf line 42, in resource "docker_container" "server":
+  42:     volume_name    = docker_volume.data.nam
+
+This object has no argument, nested block, or exported attribute named "nam".
+Did you mean "name"?
+
+## novar
+
+Error: Reference to undeclared input variable
+
+  on main.tf line 68, in resource "postgresql_role" "priya":
+  68:   password = var.password_priya
+
+An input variable with the name "password_priya" has not been declared. This
+variable can be declared with a variable "password_priya" {} block.
+
+## type
+
+Error: Invalid resource type
+
+  on main.tf line 65, in resource "postgresql_user" "priya":
+  65: resource "postgresql_user" "priya" {
+
+The provider cyrilgdn/postgresql does not support resource type
+"postgresql_user".
+
+Error: Reference to undeclared resource
+
+  on main.tf line 73, in resource "postgresql_grant" "priya_reads":
+  73:   role        = postgresql_role.priya.name
+
+A managed resource "postgresql_role" "priya" has not been declared in the
+root module.
+
+## miss
+
+Error: Missing required argument
+
+  on main.tf line 71, in resource "postgresql_grant" "priya_reads":
+  71: resource "postgresql_grant" "priya_reads" {
+
+The argument "database" is required, but no definition was found.
+
+## block
+
+Error: Unsupported block type
+
+  on main.tf line 35, in resource "docker_container" "server":
+  35:   port {
+
+Blocks of type "port" are not expected here. Did you mean "host"?
+
+## list
+
+Error: Incorrect attribute value type
+
+  on main.tf line 76, in resource "postgresql_grant" "priya_reads":
+  76:   privileges  = "SELECT"
+
+Inappropriate value for attribute "privileges": set of string required, but
+have string.
+
+## bare
+
+Error: Invalid reference
+
+  on main.tf line 75, in resource "postgresql_grant" "priya_reads":
+  75:   object_type = table
+
+A reference to a resource type must be followed by at least one attribute
+access, specifying the resource name.
+
+## value
+
+Error: expected object_type to be one of ["database" "function" "procedure" "routine" "schema" "sequence" "table" "foreign_data_wrapper" "foreign_server" "column"], got tables
+
+  with postgresql_grant.priya_reads,
+  on main.tf line 75, in resource "postgresql_grant" "priya_reads":
+  75:   object_type = "tables"
+
+
+## nocfg
+
+Error: No configuration files
+
+Plan requires configuration to be present. Planning without a configuration
+would mark everything for destruction, which is normally not what is desired.
+If you would like to destroy everything, run plan with the -destroy option.
+Otherwise, create a Terraform configuration file (.tf file) and try again.
+
+## noinit
+
+Error: Required plugins are not installed
+
+The installed provider plugins are not consistent with the packages selected
+in the dependency lock file:
+  - registry.terraform.io/kreuzwerker/docker: there is no package for registry.terraform.io/kreuzwerker/docker 4.7.0 cached in .terraform\providers
+  - registry.terraform.io/cyrilgdn/postgresql: there is no package for registry.terraform.io/cyrilgdn/postgresql 1.27.0 cached in .terraform\providers
+
+Terraform uses external plugins to integrate with a variety of different
+infrastructure services. To download the plugins required for this
+configuration, run:
+  terraform init
+
+## novalue
+
+Error: No value for required variable
+
+  on main.tf line 19:
+  19: variable "priya_password" {
+
+The root module input variable "priya_password" is not set, and has no
+default value. Use a -var or -var-file command line argument to provide a
+value for this variable.
+
+## guard
+Error: Instance cannot be destroyed
+
+  on main.tf line 24:
+  24: resource "docker_volume" "data" {
+
+Resource docker_volume.data has lifecycle.prevent_destroy set, but the plan
+calls for this resource to be destroyed. To avoid this error and continue
+with the plan, either disable lifecycle.prevent_destroy or reduce the scope
+of the plan using the -target option.
+
+## dockeroff
+Error: failed to create Docker client: Error pinging Docker server, please make sure that npipe:////./pipe/nothing_here is reachable and has a  '_ping' endpoint. Error: error during connect: Head "http://%2F%2F.%2Fpipe%2Fnothing_here/_ping": open //./pipe/nothing_here: The system cannot find the file specified.
+
+  with docker_volume.data,
+  on main.tf line 24, in resource "docker_volume" "data":
+  24: resource "docker_volume" "data" {
+
+
+## password
+Error: error connecting to PostgreSQL server 127.0.0.1 (scheme: postgres): pq: password authentication failed for user "postgres" (28P01)
+
+  with postgresql_database.reports,
+  on main.tf line 61, in resource "postgresql_database" "reports":
+  61: resource "postgresql_database" "reports" {
+
+
+Error: error connecting to PostgreSQL server 127.0.0.1 (scheme: postgres): pq: password authentication failed for user "postgres" (28P01)
+
+  with postgresql_role.priya,
+  on main.tf line 65, in resource "postgresql_role" "priya":
+  65: resource "postgresql_role" "priya" {
+
+
+## stopped
+Error: error connecting to PostgreSQL server 127.0.0.1 (scheme: postgres): dial tcp 127.0.0.1:5447: connectex: No connection could be made because the target machine actively refused it.
+
+  with postgresql_database.reports,
+  on main.tf line 61, in resource "postgresql_database" "reports":
+  61: resource "postgresql_database" "reports" {
+
+
+Error: error connecting to PostgreSQL server 127.0.0.1 (scheme: postgres): dial tcp 127.0.0.1:5447: connectex: No connection could be made because the target machine actively refused it.
+
+  with postgresql_role.priya,
+  on main.tf line 65, in resource "postgresql_role" "priya":
+  65: resource "postgresql_role" "priya" {
+
+
+## conflict
+Error: Unable to create container: Error response from daemon: Conflict. The container name "/dstry-db" is already in use by container "9fb2808c772a61ecc4db06c200bd102489bce53106e44fb3dd9f5b82f8c5f4cc". You have to remove (or rename) that container to be able to reuse that name.
+
+  with docker_container.server,
+  on main.tf line 28, in resource "docker_container" "server":
+  28: resource "docker_container" "server" {
+
+
+## port
+Error: Unable to start container: Error response from daemon: failed to set up container networking: driver failed programming external connectivity on endpoint dstry-two (abbf6334d995b719aa7dfebdae99eebf116fdede30a7133d08b2d881a90b8572): Bind for 127.0.0.1:5447 failed: port is already allocated
+
+  with docker_container.server,
+  on main.tf line 28, in resource "docker_container" "server":
+  28: resource "docker_container" "server" {
+
+
+## image
+Error: Unable to create container with image postgres:16x: unable to pull image postgres:16x: error pulling image postgres:16x: Error response from daemon: failed to resolve reference "docker.io/library/postgres:16x": docker.io/library/postgres:16x: not found
+
+  with docker_container.server,
+  on main.tf line 28, in resource "docker_container" "server":
+  28: resource "docker_container" "server" {
+
+
+## typo
+Terraform has no command named "aply". Did you mean "apply"?
+
+To see all of Terraform's top-level commands, run:
+  terraform -help
+
+
+## colours
+[31m╷[0m[0m
+[31m│[0m [0m[1m[31mError: [0m[0m[1mUnsupported attribute[0m
+[31m│[0m [0m
+[31m│[0m [0m[0m  on main.tf line 42, in resource "docker_container" "server":
+[31m│[0m [0m  42:     volume_name    = docker_volume.data[4m.nam[0m[0m
+[31m│[0m [0m
+[31m│[0m [0mThis object has no argument, nested block, or exported attribute named
+[31m│[0m [0m"nam". Did you mean "name"?
+[31m╵[0m[0m
