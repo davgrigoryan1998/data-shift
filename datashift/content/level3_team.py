@@ -338,9 +338,9 @@ TEAM_TASK = {
     "check": checks.team_repo,
     "questions": [
         {"id": "both", "q": "In the place with the two `WHERE` lines, you click **Accept Current Change**. The marks are gone, the report runs, and you push. What happens?",
-         "options": ["Git refuses the push, because Sam's line is missing",
+         "options": ["Git refuses the push, because Sam's line is missing and the merge isn't complete",
                      "Cancelled bets count again, and nobody gets an error. Sam's commit is still in the history",
-                     "Nothing: Git adds Sam's line again with the next pull",
+                     "Nothing bad: Git adds Sam's line again with the next pull",
                      "Sam's commit disappears from the history, so everybody can see that something is wrong"],
          "answer": 1,
          "explain": "That's why it's so dangerous. For Git, the merge is done, and Sam's commit is in it. In the history, everything looks fine, but the rule isn't in the file anymore.",

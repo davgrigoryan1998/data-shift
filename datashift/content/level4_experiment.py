@@ -320,7 +320,10 @@ EXPERIMENT_TASK = {
     "check": checks.experiment_check,
     "questions": [
         {"id": "repair", "q": "Priya wants to save the first report: \"I'll just throw 815 random players out of group A. Then both groups have the same size.\" What do you say?",
-         "options": ["Good idea: after that, the surprise is 0", "That doesn't help: group B still has no players with old phones, and group A does", "Better throw them out of group B", "It only works if the 815 players didn't come back"],
+         "options": ["Good idea: after that, the two groups have the same size, and the surprise is 0",
+                     "It doesn't help: group B still has no players with old phones",
+                     "Better throw them out of group B, because that's the group with the mistake",
+                     "It only works if the 815 players didn't come back"],
          "answer": 1,
          "explain": "The size was only the sign of the problem. The real problem is that the two groups aren't the same kind of people any more, and you can't repair that by throwing others out. You need the players who are missing.",
          "nudge": "What kind of players is missing in B? Do they disappear from A, too?"},

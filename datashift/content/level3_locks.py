@@ -327,8 +327,10 @@ LOCK_TASK = {
     "check": checks.wallets_check,
     "questions": [
         {"id": "lost", "q": "In step 3, Mia's 50 euros were lost, although both programs worked without an error. What was the mistake?",
-         "options": ["B should have written `COMMIT` before A", "Both programs wrote a number that they had calculated from an old balance",
-                     "There was no `BEGIN` in B", "Postgres had saved the two changes in the wrong order"],
+         "options": ["B should have written its `COMMIT` before A, because the last one wins",
+                     "Both wrote a number that came from an old balance",
+                     "There was no `BEGIN` in B",
+                     "Postgres saved the two changes in the wrong order, because they came too close together"],
          "answer": 1,
          "explain": "B had read 70 before A was ready, so its 50 was wrong from the start. `balance = balance - 20` always uses the newest balance. If you have to read first, `SELECT … FOR UPDATE` keeps the row for you.",
          "nudge": "Which balance did B see when it calculated? And which one was in the table when it wrote?"},

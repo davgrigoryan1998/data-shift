@@ -308,7 +308,7 @@ PANDAS_TASK = {
     "questions": [
         {"id": "ten", "q": "Maya asks: \"So it really was only ten euros?\" What do you tell her?",
          "options": ["Yes. The rest of the report was right, and only the row for Namibia was missing",
-                     "No. About €1,668 were counted twice and about €1,658 were missing, so almost nothing was left of it",
+                     "No. Two mistakes of about €1,660 each nearly cancelled each other out",
                      "No. The script had lost €585, and Support's own total was wrong, too",
                      "Yes. Numbers with decimals are never exact, so ten euros can always happen"],
          "answer": 1,

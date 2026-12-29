@@ -311,7 +311,7 @@ CLASSES_TASK = {
          "explain": "That's almost €1,000 in one month, for two forgotten lines. Every copy of your code is one more place where a repair can be missing.",
          "nudge": "Compare your three numbers from step 1 with what your program says now."},
         {"id": "self", "q": "You call `OwlAndOak(\"2026-11\").fee()`. It calls `super().fee()`, and in there stands `self.rounds()`. Which `rounds` runs?",
-         "options": ["The one of `Studio`, because Python is inside `Studio` now. So it stops with an error",
+         "options": ["The one of `Studio`",
                      "The one of `OwlAndOak`, because `self` is still the same object",
                      "The one of `BlueKettle`, because that's the first child in the file",
                      "Both of them: first the one of the parent, and then the one of the child"],
