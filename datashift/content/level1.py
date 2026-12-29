@@ -387,6 +387,14 @@ LEVEL = {
                 - Without `connect_timeout`, a script can wait for minutes when the database isn't running, and it looks frozen.
                 - You'll copy this `connect()` into your later scripts too.
 
+                **Try it already.** Save the file, and run it in the VS Code terminal, in the project folder, with `(.venv)` at the start of the line:
+
+                ```
+                python generator/generate.py
+                ```
+
+                *You should see* nothing at all, only a new line to type in. That's good: Python can read the file, and it has found all the libraries. `connect()` is only described so far, and nobody calls it. Do you see an error? It's easy to find now, while the file is short. [Paste it here](#error).
+
                 ## Step 3. Describe the table
 
                 Add the SQL that creates the table. Each rule from the table above becomes a **constraint**, so the database itself refuses bad data:
@@ -439,6 +447,25 @@ LEVEL = {
                 It looks long, but it's your `make_player` from task 1.P3, with three more columns. The loop is in the function now, so one call makes all the players.
 
                 `fake.user_name()` invents a name like `jsmith`. Faker repeats itself sooner or later, so the player's number at the end keeps every name different.
+
+                - `min(now, …)` takes the earlier of two moments. Somebody who signed up yesterday can't have a change in 60 days, so the date never goes past this moment.
+                - `rows.append((…))` has two pairs of round brackets. The outer pair belongs to `append`, and the inner pair makes the tuple: one player.
+
+                **Try it.** Save the file, and make two players, without the database. This runs in the same terminal, in the project folder:
+
+                ```
+                python -c "from generator.generate import *; print(make_players(2))"
+                ```
+
+                `python -c` runs the code between the quotes, without a file. This one takes everything from your `generate.py`, and calls your function.
+
+                *You should see* one long line with two players in it. It starts like this, with other values:
+
+                ```
+                [(1, 'jsmith1', 'player1@gmail.com', 'Malta', 'organic', datetime.datetime(2025, 12, 3, …
+                ```
+
+                It says `name 'make_players' is not defined`? Then the file isn't saved yet.
 
                 ## Step 5. Save them in the database
 
@@ -566,7 +593,7 @@ LEVEL = {
                              "You gain smaller tables, but you lose what happened before today",
                              "Nothing: an update does the same thing inside the database"],
                  "answer": 1,
-                 "explain": "Append-only keeps every version, which is great for audits and for rebuilding the past. But every query must pick the latest row per bet, often with ROW_NUMBER.",
+                 "explain": "Append-only keeps every version, which is great for audits and for rebuilding the past. But every query must pick the latest row per bet first. You'll learn a good way to do that later in this level, in task 1.8.",
                  "nudge": "More rows means more history."},
                 {"id": "q4", "q": "The app team quietly changes `stake` from whole cents (integer) to euros (decimal). What's the most durable fix?",
                  "options": ["Divide by 100 in your query",
@@ -739,6 +766,20 @@ LEVEL = {
                 - **`0.95 / odds` is how a betting company earns money.** With odds of 2, a fair game would win 50% of the time. Here it wins 47.5%. So players get back about 95% of what they stake, and Playline keeps about 5%. That share is called the **margin**.
                 - **A foreign key can't see time.** It checks that the player exists, not that they had already signed up when they placed the bet. That rule is your job, and it's why `placed` starts from `registered`.
 
+                **Try it.** Save the file, and make one bet, without the database. In the VS Code terminal, in the project folder, with `(.venv)` at the start of the line:
+
+                ```
+                python -c "from generator.generate import *; print(make_bet(1, make_players(3), datetime.now(timezone.utc)))"
+                ```
+
+                *You should see* one bet with nine values, like this one:
+
+                ```
+                (1, 2, 1, 4.55, 14.82, 'won', datetime.datetime(2026, 5, 25, 13, 49, …
+                ```
+
+                **How to read it:** bet 1, from player 2, on game 1. The stake was 4.55 and the payout 14.82, so it's `won`. After that come the three moments. Press the **up arrow** and **Enter** to run it a few more times: most of the bets are `lost`, with a payout of 0.
+
                 ## Step 4. Make a transaction
 
                 **Your turn.** Write the function `make_transaction(transaction_id, players, now)`. It uses the same ideas as `make_bet`, but it's much shorter. It returns one row with five values, in this order:
@@ -750,6 +791,20 @@ LEVEL = {
                 | amount | `round(random.uniform(5, 500), 2)` |
                 | type | `random.choices(["deposit", "withdrawal", "bonus"], weights=[60, 30, 10])[0]` |
                 | created_at | a moment between the sign-up and now, all equally likely: the same line as `placed`, but without the `** 2` |
+
+                **Try yours,** in the same terminal:
+
+                ```
+                python -c "from generator.generate import *; print(make_transaction(1, make_players(3), datetime.now(timezone.utc)))"
+                ```
+
+                *You should see* five values in the order of the table, like this:
+
+                ```
+                (1, 2, 277.73, 'deposit', datetime.datetime(2026, 3, 11, 1, 6, …
+                ```
+
+                `None`? Then your function has no `return` yet.
 
                 ## Step 5. Put it together
 
@@ -775,6 +830,7 @@ LEVEL = {
                     print(f"Inserted {len(players)} players, {len(GAMES)} games, {len(bets)} bets, {len(transactions)} transactions")
                 ```
 
+                - **`100_001`** is just the number 100001. The `_` makes it easier to read, and Python ignores it.
                 - **Why this order?** Players and games go in first. If you save the bets before them, the foreign keys refuse every bet.
                 - **Why `COPY` for the bets?** `executemany` sends rows in small groups, which is slow for 100,000 of them. `COPY` streams them all at once: it's the fastest way to load data into Postgres.
 

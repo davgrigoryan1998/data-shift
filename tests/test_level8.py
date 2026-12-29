@@ -70,6 +70,10 @@ class LaunchTest(helpers.DbtProject, unittest.TestCase):
         # 8.4: the guide's three pieces, with the player's query. The newest day isn't on the page.
         first, template, draw = blocks("8.4", "python")
         self.assertIn("-- your query goes here", template)
+        (ROOT / "pipelines/launch_page.py").write_text("\n".join([first, template.replace("-- your query goes here", MARKETS)]), encoding="utf-8")
+        shape = r"^\d \('[A-Z]\w+', \d+, [^,]+, [^,]+\)$"
+        self.assertRegex(helpers.try_it(helpers.tries("8.4")[0]), shape)          # step 2: the first row of the player's query
+        self.assertRegex(blocks("8.4")[0 if blocks("8.4")[0][0] == "8" else 1].strip(), shape)
         good = "\n".join([first, template.replace("-- your query goes here", MARKETS), "", draw])
         self.assertRegex(self.page(good), r"Launch page: \d{4}-\d\d-\d\d to \d{4}-\d\d-\d\d, GGR €-?[\d,]+")
         self.passes(level8.launch_page({}))

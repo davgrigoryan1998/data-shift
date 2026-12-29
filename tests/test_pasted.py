@@ -6,6 +6,7 @@ import json
 import os
 import random
 import re
+import shutil
 import socket
 import subprocess
 import tempfile
@@ -703,6 +704,61 @@ class LibraryTest(PastedCase):
         self.assertIn("`helpers` is your own", why["what"])
         self.assertIn("Start it from the folder `etl`, and with `-m`: `python -m later.load`", why["fix"])
         self.assertIn("`pipeline`?", self.missing("pipelin", "<pipeline/load.py", "from pipelin.revenue import x\n")["why"]["fix"])
+
+
+class TypedLineTest(PastedCase):
+    """The lines with python -c that try one function (1.3, 1.5, 3.2, 8.4), with the usual mistakes. The messages are real."""
+
+    def typed(self, mid: str = "1.3", cwd=None) -> dict:
+        return self.read(helpers.try_it(helpers.tries(mid)[0], cwd))
+
+    def setUp(self):
+        super().setUp()
+        for f in ("generator", "pipelines"):
+            shutil.rmtree(ROOT / f, ignore_errors=True)
+
+    def test_the_mistakes(self):
+        out = self.typed()
+        self.assertIn("no folder `generator` in your project yet", out["why"]["what"])
+        self.assertEqual(out["where"], "The line that you typed after `python -c`")
+        (ROOT / "generator").mkdir()
+        self.assertIn("no file `generator/generate.py`", self.typed()["why"]["what"])
+        put("generator/generate.py", "import random\n")
+        out = self.typed()
+        self.assertIn("no `make_players` in `generator/generate.py`", out["why"]["what"])
+        self.assertIn("**Ctrl+S**", out["why"]["fix"])
+        put("generator/generate.py", "def make_player(n):\n    return n\n")
+        self.assertIn("`make_player`?", self.typed()["why"]["fix"])
+        out = self.typed(cwd=ROOT / "generator")
+        self.assertIn("a folder of your project", out["why"]["what"])
+        self.assertIn(f'cd "{ROOT}"', out["why"]["fix"])
+
+    def test_it_is_there_now(self):
+        put("generator/generate.py", "x = 1\n")
+        text = helpers.try_it(helpers.tries("1.3")[0])
+        put("generator/generate.py", "def make_players(n):\n    return n\n")
+        out = self.read(text)
+        self.assertIsNone(out["why"])
+        self.assertIn("is in `generator/generate.py` now", out["note"])
+
+    def test_nobody_installs_a_folder(self):
+        """There are packages with these names on PyPI, and they're not from this course."""
+        for name in ("generator", "pipelines", "practice"):
+            why = self.read(f"Traceback (most recent call last):\n  File \"<string>\", line 1, in <module>\nModuleNotFoundError: No module named '{name}'")["why"]
+            self.assertNotIn("pip install", why["what"] + why["fix"])
+
+    def test_a_mistake_in_the_file(self):
+        """Then the place in the file counts, and not the line in the terminal."""
+        put("generator/generate.py", "def make_players(n):\n    return m\n")
+        out = self.typed()
+        self.assertEqual(out["where"], "`generator/generate.py`, line 2")
+        self.assertIn("`m`", out["why"]["what"])
+
+    def test_without_the_line(self):
+        """Python 3.12 and older don't show what stood in the line."""
+        out = self.read("Traceback (most recent call last):\n  File \"<string>\", line 1, in <module>\nNameError: name 'make_bet' is not defined")
+        self.assertIn("**Ctrl+S**", out["why"]["fix"])
+        self.assertEqual(out["needs"], "")
 
 
 class SafeTest(PastedCase):

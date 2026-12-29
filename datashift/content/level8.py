@@ -460,6 +460,20 @@ LEVEL = {
 
                 It needs one row for each country, for the same 14 days, with four columns in this order: `country`, the sum of `settled_bets`, the sum of `turnover`, and the sum of `ggr`. The country with the highest GGR comes first.
 
+                **Try it.** Save the file, and look at the first row of your answer. In the VS Code terminal, in the project folder, with `(.venv)` at the start of the line:
+
+                ```
+                python -c "from pipelines.launch_page import *; print(len(markets), markets[0])"
+                ```
+
+                *You should see* the number of countries and the first one, with its four values in the right order. Your numbers are different:
+
+                ```
+                8 ('Malta', 1240, Decimal('18532.40'), Decimal('911.75'))
+                ```
+
+                `Decimal` is Python's type for exact numbers, so no cent gets lost.
+
                 ## Step 3. Draw the page
 
                 Add this at the end of the file. You don't need to learn the HTML. Look at where the numbers go in:

@@ -63,7 +63,7 @@ def bets_script() -> str:
 
 
 def players_script() -> str:
-    _, chance, imports, _, make, _, main = blocks("1.P3", "python")
+    _, chance, imports, _, make, _, _, main = blocks("1.P3", "python")
     top = change(chance[:chance.index("\nprint")], ("import random\n", "import random\n" + imports))
     make = change(make, ("username = ...", 'username = f"player{player_id}"'),
                   ("country = ...", "country = random.choices(COUNTRIES, weights=WEIGHTS)[0]"),
@@ -142,7 +142,7 @@ class GuideTest(unittest.TestCase):
         said = run(name, "\n".join([bets, total, kept, counts])).splitlines()[1:]
         self.assertEqual(said, ["All stakes: 109.00", "Playline keeps: 8.30", "{'won': 3, 'lost': 5, 'cancelled': 1, 'open': 1}"])
         for line in said:
-            self.sees("1.P2", f"*You should see:* `{line}`")
+            self.sees("1.P2", f": `{line}`\n")
         self.assertEqual([label for label, _ in failed(task.bets_in_a_loop({}))], ["It shows the total stake of every player"])
         said = run(name, bets_script()).splitlines()[4:]
         self.assertEqual((len(said), said[0]), (4, "anna: 12.50"))
@@ -161,7 +161,7 @@ class GuideTest(unittest.TestCase):
         self.assertIn("grows from line to line", answer("1.P2", "tab"))
 
     def test_follow_1P3(self):
-        function, chance, imports, now, make, grow, main = blocks("1.P3", "python")
+        function, chance, imports, now, make, once, grow, main = blocks("1.P3", "python")
         name = task.PLAYERS
         self.assertEqual(run(name, function), "30.0 26.0")
         shown = next(b for b in blocks("1.P3") if "None None" in b)
@@ -180,6 +180,21 @@ class GuideTest(unittest.TestCase):
         self.assertEqual(failed(task.make_players({})), [])
         self.assertEqual(run("x.py", "print(len(range(1, 1001)))"), str(answer("1.P3", "range")))
         self.assertIn("range(1, n + 1)", "".join(blocks("1.3", "python")))      # the function from this task lives on in 1.3
+
+        # step 5 has a line that tries the function, and step 6 takes it away again
+        whole = players_script()
+        said = run(name, whole[:whole.index("def main")] + once)
+        shape = r"^\(7, 'player7', '(Malta|Estonia|Finland|Ireland)', datetime\.datetime\(202\d, [\d, ]+, tzinfo=datetime\.timezone\.utc\)\)$"
+        self.assertRegex(said, shape)
+        self.assertRegex(next(b for b in blocks("1.P3") if b.startswith("(7, ")).strip(), shape)
+        self.sees("1.P3", f"delete the line `{once.strip()}`")
+        run(name, whole + "\n" + once)
+        self.assertEqual([label for label, _ in failed(task.make_players({}))], ["Nothing appears on the screen when another program imports the file"])
+
+    def test_the_answer_about_the_silent_file(self):
+        only = "def payout(stake, odds):\n    return round(stake * odds, 2)\n"
+        self.assertEqual(run("x.py", only), "")
+        self.assertEqual(run("x.py", only + "print(payout(10, 2))"), "20")
 
     def test_the_alerts_do_what_they_say(self):
         code = {c["id"]: re.search(r"```python\n(.*?)```", c["text"], re.S).group(1) for c in ONCALL if c["after"] in ("1.P2", "1.P3")}

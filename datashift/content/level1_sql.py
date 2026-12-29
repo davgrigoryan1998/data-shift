@@ -235,6 +235,8 @@ WARMUP = [
             ORDER BY games DESC;
             ```
 
+            *You should see:* only the categories with 3 or more of these games, so maybe fewer rows than in step 2. The numbers depend on the games that you made up in task 1.5. No rows at all? Then no category has three of them. Change the 3 to a 2, and run it again.
+
             ## Step 5. Maya's report
 
             Now write your own. Maya wants one row per **bet status**, from the `bets` table, with exactly these columns:

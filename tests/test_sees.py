@@ -176,7 +176,7 @@ class PracticeTest(Looks):
         self.assertNotIn("`carla`, `eva`", said)
 
     def test_1P3(self):
-        function, chance, imports, now, make, _, main = blocks("1.P3", "python")
+        function, chance, imports, now, make, _, _, main = blocks("1.P3", "python")
         put("practice/players.py", function)
         self.assertEqual(self.done("1.P3"), [1])
         put("practice/players.py", change(function, ("return result", "print(result)")))
@@ -194,6 +194,39 @@ class PracticeTest(Looks):
         self.assertIn("no function `main`", self.text("1.P3", 6))
         put("practice/players.py", whole)
         self.assertEqual(self.done("1.P3"), [1, 3, 4, 5, 6])
+
+
+class TryTest(unittest.TestCase):
+    """1.3 and 1.5: the player tries every piece of the generator, long before there's something in the database."""
+
+    def setUp(self):
+        helpers.fresh_root("generator")
+
+    def says(self, mid: str, n: int, says: str) -> None:
+        """What the line shows, and what the guide shows: the same values in the same places."""
+        said = helpers.try_it(helpers.tries(mid)[n])
+        self.assertRegex(said, says)
+        self.assertTrue([b for b in blocks(mid) if re.match(says, b)], says)
+
+    def test_1_3(self):
+        connect, table, make, main = blocks("1.3", "python")
+        put("generator/generate.py", connect)
+        self.assertEqual(helpers.try_it(["generator/generate.py"]), "")
+        put("generator/generate.py", connect + "\n\n" + table)
+        self.assertIn("name 'make_players' is not defined", helpers.try_it(helpers.tries("1.3")[0]))
+        put("generator/generate.py", "\n\n".join([connect, table, make]))
+        self.assertEqual(len(helpers.tries("1.3")), 1)
+        self.says("1.3", 0, r"^\[\(1, '\w+1', 'player1@[\w.]+', '\w+', '\w+', datetime\.datetime\(202\d, ")
+
+    def test_1_5(self):
+        """In step 3 and 4, main() is still the old one, and it stays silent."""
+        new = helpers.generator("1.5")
+        put("generator/generate.py", new[:new.index("def main():")] + blocks("1.3", "python")[-1])
+        self.assertEqual(len(helpers.tries("1.5")), 2)
+        self.says("1.5", 0, r"^\(1, [123], \d+, [\d.]+, [\d.]+, '\w+', datetime\.datetime\(202\d, ")
+        self.says("1.5", 1, r"^\(1, [123], [\d.]+, '(deposit|withdrawal|bonus)', datetime\.datetime\(202\d, ")
+        put("generator/generate.py", new.replace("    return (transaction_id", "    x = (transaction_id"))
+        self.assertEqual(helpers.try_it(helpers.tries("1.5")[1]), "None")
 
 
 class GeneratorTest(Looks):

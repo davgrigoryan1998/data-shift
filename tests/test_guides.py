@@ -189,6 +189,8 @@ class WarehouseTest(Guides):
     def test_level_3(self):
         # 3.2: the guide's five pieces, one below the other.
         full = "\n\n".join(b.strip("\n") + "\n" for b in blocks("3.2", "python"))
+        script("ingest_bets.py", "\n\n".join(blocks("3.2", "python")[:3]))
+        self.assertEqual(helpers.try_it(helpers.tries("3.2")[0]), "100000")        # step 3: a first copy, before there's a main()
         script("ingest_bets.py", full)
         for _ in range(2):
             self.assertRegex(run("pipelines/ingest_bets.py", "--full"), r"Full load [\d-]+: 100,000 bets")

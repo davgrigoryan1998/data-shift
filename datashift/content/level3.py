@@ -210,6 +210,14 @@ LEVEL = {
 
                 `CREATE OR REPLACE TABLE … AS SELECT …` builds the table from the result of a query, and throws the old table away. So a second run can't create duplicates. The `?` is a placeholder, like `%s` in psycopg: DuckDB puts `batch_id` there.
 
+                **Try it.** You have enough for a first copy now. Save the file, and run this in the VS Code terminal, in the project folder, with `(.venv)` at the start of the line:
+
+                ```
+                python -c "from pipelines.ingest_bets import *; con = connect(WAREHOUSE); prepare(con); print(full_load(con, 'try'))"
+                ```
+
+                It takes your three functions out of the file and calls them, one after the other. *You should see* one number: how many bets are in the app, about `100000`. An error? [Paste it here](#error), and repair it now, while the file is short. The real run in step 6 replaces this copy.
+
                 ## Step 4. Write the run in the log
 
                 ```python

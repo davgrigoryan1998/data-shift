@@ -31,6 +31,7 @@ MOST = 200_000          # letters. A longer text loses its beginning, because th
 SHOP = ROOT.parent / "fan-shop-pipeline"        # the player's repository in Level 10
 DBT = ROOT / "dbt"
 COURSE = ("faker", "psycopg", "dotenv", "duckdb", "pyarrow", "pandas", "boto3", "requests", "confluent_kafka", "fastapi", "uvicorn")        # they stand in requirements.txt
+FOLDERS = {"generator", "pipelines", "practice"}         # folders that the tasks tell the player to make
 OURS = {"datashift", "tests"}                   # folders of the game. An error in there isn't the player's mistake
 LIBRARY = re.compile(r"site-packages|dist-packages|[\\/]Lib[\\/]|[\\/]lib[\\/]python|^<frozen|[\\/]Scripts[\\/]|[\\/]bin[\\/]|[\\/]spark[\\/]python[\\/]")
 
@@ -322,6 +323,9 @@ def _tell(answer: dict, stop: Stop, code: str, tables) -> int:
             answer["why"], answer["where"] = found
             return at
     missing = re.match(r"ModuleNotFoundError: No module named '(\w+)", stop.said)
+    if frame.path == "<string>" and not code:
+        _typed_line(answer, stop, frame)
+        return at
     if not source:
         if missing:             # nobody needs the script for this
             answer["why"] = _why("Python", _library(missing[1], frame.path, mine))
@@ -363,6 +367,44 @@ def _tell(answer: dict, stop: Stop, code: str, tables) -> int:
     if not (answer["why"] and answer["why"]["values"]) and (where := pyerrors._spot(source, error, alone)):
         answer["look"] = _look(source, stop.said, *where)
     return at
+
+
+def _typed_line(answer: dict, stop: Stop, frame: Frame) -> None:
+    """`python -c "from generator.generate import *; print(make_players(2))"`: a line in the terminal that tries a function of a file."""
+    answer["where"], row = "The line that you typed after `python -c`", " ".join(frame.code)
+    if m := re.match(r"ModuleNotFoundError: No module named '([\w.]+)'", stop.said):
+        top, *rest = m[1].split(".")
+        if not rest and top not in FOLDERS and not (ROOT / top).is_dir():
+            advice = _library(top, frame.path, None)
+        elif not (ROOT / top).is_dir():
+            advice = Advice(f"There's no folder `{top}` in your project yet.", "Compare its name in the file list of VS Code with the name in your line. Capital letters count, too.")
+        elif not rest:
+            advice = Advice(f"`{top}` is a folder of your project, but Python doesn't see it from here.", f"Your terminal stands in another folder. Go to the project folder, and run the line again: `cd \"{ROOT}\"`")
+        else:
+            advice = Advice(f"There's no file `{'/'.join([top, *rest])}.py` in your project.", "Is it saved under this name? Look at the list of files in VS Code.")
+        answer["why"] = _why("Python", advice)
+        return
+    name = re.match(r"NameError: name '(\w+)' is not defined", stop.said)
+    wanted = re.search(r"from ([\w.]+) import \*", row)
+    if not name:
+        answer["note"] = "This comes from the line that you typed, not from your file. Copy the line out of the task again, with both quotes."
+        return
+    if not wanted:          # Python 3.12 and older don't show the line
+        answer["why"] = _why("Python", Advice(f"Python doesn't know `{name[1]}` here.", "Is the file with it saved? A white dot on its tab in VS Code means no: press **Ctrl+S**. If it is, look for a typing mistake in the name."))
+        return
+    file = ROOT.joinpath(*wanted[1].split(".")).with_suffix(".py")
+    shown = file.relative_to(ROOT).as_posix()
+    try:
+        tree = ast.parse(file.read_text(encoding="utf-8"))
+    except (OSError, ValueError, SyntaxError):
+        tree = ast.Module([], [])
+    known = [n.name for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))] + [t.id for n in tree.body if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, ast.Name)]
+    if name[1] in known:
+        answer["note"] = f"`{name[1]}` is in `{shown}` now. {AGAIN}"
+        return
+    near = difflib.get_close_matches(name[1], known, 1, 0.8)
+    answer["why"] = _why("Python", Advice(f"There's no `{name[1]}` in `{shown}`, the way it's saved now.", f"Do you mean `{near[0]}`?" if near else
+                                          "Is the file saved? A white dot on its tab in VS Code means no: press **Ctrl+S**, and run the line again."))
 
 
 def _look(source: str, said: str, line: int, spot: list[int] | None) -> dict | None:

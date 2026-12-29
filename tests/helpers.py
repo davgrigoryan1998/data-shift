@@ -115,6 +115,21 @@ def blocks(mid: str, lang: str = "", phase: int = 0) -> list[str]:
     return [re.sub(f"^{pad}", "", code, flags=re.M) for pad, kind, code in found if kind == lang]
 
 
+def tries(mid: str) -> list[list[str]]:
+    """The lines of a guide that try one function: python -c "from generator.generate import *; print(…)". Without the word python."""
+    import shlex
+    return [shlex.split(b)[1:] for b in blocks(mid) if b.startswith('python -c "')]
+
+
+def try_it(args: list[str], cwd=None) -> str:
+    """Runs such a line in the project folder. Gives back what the terminal shows, errors too."""
+    import os
+    import subprocess
+    import sys
+    p = subprocess.run([sys.executable, *args], cwd=cwd or ROOT, capture_output=True, text=True, encoding="utf-8", timeout=120, env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+    return (p.stdout + p.stderr).strip()
+
+
 GAMES = ["Champions League", "La Liga", "Roland Garros", "NBA Finals", "Lucky Sevens", "Viking Reels", "Blackjack Pro", "Serie A",
          "US Open", "Euro Cup", "Pirate Bay", "Fruit Party", "Mega Wheel", "Speed Roulette", "Bundesliga", "Copa America"]
 MAKE_TRANSACTION = '''

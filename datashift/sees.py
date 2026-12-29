@@ -322,7 +322,7 @@ def _transaction(tree: ast.Module) -> See:
         return odd("`make_transaction` gives nothing back. It needs a `return` at its end.")
     if isinstance(back[-1], (ast.Tuple, ast.List)) and len(back[-1].elts) != 5:
         return odd(f"`make_transaction` gives back {len(back[-1].elts)} values, and the table has five columns.")
-    return See(True, "`make_transaction` is there. Step 6 shows if it works.")
+    return See(True, "`make_transaction` is there. The line at the end of the step shows if it works.")
 
 
 def _bets_and_payments() -> dict[int, See]:

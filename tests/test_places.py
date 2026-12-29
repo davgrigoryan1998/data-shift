@@ -30,6 +30,19 @@ class PlacesTest(unittest.TestCase):
                     with self.subTest(mid, q=q["id"]):
                         self.assertLess(n, places[q["id"]], said)
 
+    def test_a_question_uses_only_what_is_there(self):
+        """1.P3 asked about `make_player` in step 1, and the player only writes this function in step 5."""
+        for mid, places in ASKED.items():
+            made = {}
+            for n, text in sorted(steps(mid).items()):
+                for name in re.findall(r"\bdef (\w+)\(", text):
+                    made.setdefault(name, n)
+            for q in MISSIONS[mid]["questions"]:
+                said = " ".join([q["q"], q.get("nudge", ""), q["explain"], *map(str, q.get("options", []))])
+                for name in made.keys() & set(re.findall(r"\b(\w+)\(", said)):
+                    with self.subTest(mid, q=q["id"], name=name):
+                        self.assertLessEqual(made[name], places[q["id"]])
+
     def test_the_guide_says_the_truth(self):
         """When a step says "answer the questions", they're there, and as many as it says."""
         for mid, places in ASKED.items():

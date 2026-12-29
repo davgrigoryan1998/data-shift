@@ -315,7 +315,9 @@ PYTHON_TASKS = [
             print(bets[-1]["stake"])
             ```
 
-            *You should see* the whole first bet, then `anna`, then `12.0`.
+            *You should see* the `10` again, and below it the whole first bet, then `anna`, then `12.0`.
+
+            **Why is the `10` still there?** Python always runs the whole file, from the first line to the last. So the `print` from step 1 shows its `10` every time. In all the next steps, the new lines are at the **bottom**.
 
             - **Python counts from 0.** The first bet is `bets[0]`, and the tenth is `bets[9]`. `bets[10]` doesn't exist, and Python says `IndexError: list index out of range`.
             - `bets[-1]` is the last one, no matter how long the list is.
@@ -330,7 +332,7 @@ PYTHON_TASKS = [
                 print(bet["player"], bet["stake"])
             ```
 
-            *You should see* ten lines, from `anna 5.0` to `dario 12.0`.
+            *You should see* ten lines below the `10`, from `anna 5.0` to `dario 12.0`.
 
             **How to read it:** "for every bet in the list, do the lines below". The name `bet` is your choice. In every round, it stands for the next bet of the list. The four spaces work like in an `if`: they show what belongs to the loop.
 
@@ -362,7 +364,7 @@ PYTHON_TASKS = [
             print(f"All stakes: {total:.2f}")
             ```
 
-            *You should see:* `All stakes: 109.00`
+            *You should see,* below the `10`: `All stakes: 109.00`
 
             Every loop that adds something up has these three parts: **before** the loop you start at zero, **in** the loop you add, and **after** the loop you show the result.
 
@@ -381,9 +383,11 @@ PYTHON_TASKS = [
             print(f"Playline keeps: {kept:.2f}")
             ```
 
-            *You should see:* `Playline keeps: 8.30`
+            *You should see* a new line at the bottom: `Playline keeps: 8.30`
 
             The last line in the loop starts with **eight** spaces: four for the `for`, and four more for the `if`. This number, stakes minus payouts, is called **GGR** (gross gaming revenue). You'll meet it again in almost every report.
+
+            Each of the two questions below needs a small loop of its own. Write it at the end of your file, run the file, and type the number that you see. Afterwards you can leave these loops in the file or delete them. The checks don't mind.
 
             ## Step 6. One number per group
 
@@ -418,7 +422,7 @@ PYTHON_TASKS = [
             print(counts)
             ```
 
-            *You should see:* `{'won': 3, 'lost': 5, 'cancelled': 1, 'open': 1}`
+            *You should see,* at the bottom: `{'won': 3, 'lost': 5, 'cancelled': 1, 'open': 1}`
 
             Python shows text in single quotes here. `'won'` and `"won"` are the same thing.
 
@@ -435,7 +439,7 @@ PYTHON_TASKS = [
 
             `.items()` gives you both parts of every entry: the name and the number.
 
-            *You should see* four lines, one for each player. The first one is `anna: 12.50`.
+            *You should see* four new lines at the bottom, one for each player. The first one is `anna: 12.50`.
 
             If a number is wrong, don't guess. [Watch your own script run](#my-film), and click the line that adds the stake: with every click, you're one round further, and you see what's in `stakes` at that moment.
 
@@ -466,7 +470,7 @@ PYTHON_TASKS = [
                          "An error, because `print` can't stand there",
                          "Ten lines, and each of them says 109.00"],
              "answer": 1,
-             "explain": "Now the `print` belongs to the loop, so it runs once for every bet. That's also a good trick when a result looks wrong: put a `print` in the loop, and watch where it goes wrong.",
+             "explain": "Now the `print` belongs to the loop, so it runs once for every bet. That's also a good trick when a result looks wrong: put a `print` in the loop, and watch where it goes wrong. Have you tried it in your file? Then take the four spaces away again.",
              "nudge": "Try it. What do four spaces tell Python?"},
             {"id": "get", "q": "Why does this loop use `counts.get(status, 0)`, and not just `counts[status]`?",
              "options": ["It's faster, because Python doesn't have to look through the whole dictionary",
@@ -611,9 +615,9 @@ PYTHON_TASKS = [
             print(now - timedelta(days=30))
             ```
 
-            *You should see* two moments: this one, and the same time 30 days ago.
+            *You should see* the three lines from step 3, and below them two moments: this one, and the same time 30 days ago. They look like `2026-12-29 09:14:05.123456+00:00`.
 
-            - `datetime.now(timezone.utc)` is this moment in **UTC**, the world's common time. It can be a few hours away from the clock on your wall, and that's the point: a bet from Malta and a bet from Brazil have to be on the same clock.
+            - `datetime.now(timezone.utc)` is this moment in **UTC**, the world's common time. It can be a few hours away from the clock on your wall, and that's the point: a bet from Malta and a bet from Brazil have to be on the same clock. The `+00:00` at the end says that it's UTC.
             - `timedelta(days=30)` is a length of time. You can add it to a moment, or take it away.
 
             ## Step 5. Your turn: make one player
@@ -639,6 +643,20 @@ PYTHON_TASKS = [
 
             The round brackets in the last line make a **tuple**: a few values that belong together, like one row of a table. You take them out by position, like in a list. The difference is that a tuple never changes.
 
+            **Try it.** If you run the file now, nothing appears, because nobody calls the function yet. So add this line at the very end, without spaces in front of it:
+
+            ```python
+            print(make_player(7))
+            ```
+
+            Run the file. *You should see* one line like this, with another country and another date:
+
+            ```
+            (7, 'player7', 'Malta', datetime.datetime(2025, 10, 17, 6, 2, 41, 318204, tzinfo=datetime.timezone.utc))
+            ```
+
+            **How to read it:** these are the four values of your player, in the order of the `return`. The last one looks long, but it's only the sign-up: year, month, day, hour, minute, second and so on.
+
             ## Step 6. Make five of them
 
             **Why:** one function makes a player, and a second one uses it. Watch first how a list grows in a loop:
@@ -654,7 +672,7 @@ PYTHON_TASKS = [
             - `range(1, 4)` gives 1, 2 and 3. The last number isn't included.
             - `append` puts one more value at the end of the list.
 
-            Now add this at the end of your file:
+            Now delete the line `print(make_player(7))`: it was only for trying. Then add this at the end of your file:
 
             ```python
             def main():
@@ -703,13 +721,13 @@ PYTHON_TASKS = [
              "answer": 1000,
              "explain": "1, 2, 3 … 1000. The 1001 isn't included. That's why you'll often see a `+ 1`: `range(1, n + 1)` goes up to `n`.",
              "nudge": "`range(1, 4)` gives 1, 2 and 3. That's three numbers, not four. Or ask Python: `print(len(range(1, 1001)))`."},
-            {"id": "silent", "q": "A colleague's file has only one function in it: `def make_player(player_id): …`. They run it, and nothing happens. No error either. Why?",
+            {"id": "silent", "q": "A colleague's file has only one function in it: `def payout(stake, odds): …`. They run it, and nothing happens. No error either. Why?",
              "options": ["Python can't find the function, because the file has another name",
                          "`def` only describes the function, and nobody calls it",
                          "Functions only work after another file has imported them",
                          "The function has a `return`, but no `print`, so it can't show its result"],
              "answer": 1,
-             "explain": "A machine that nobody switches on does nothing. The function needs a call, like `print(make_player(1))`, or a `main()` at the end of the file.",
+             "explain": "A machine that nobody switches on does nothing. The function needs a call below it, like `print(payout(10, 2))`.",
              "nudge": "Watch the film again. When do the lines inside the function run for the first time?"},
             {"id": "none", "q": "A function ends with `print(total)`, and it has no `return`. What does `x` stand for after `x = my_function()`?",
              "options": ["The total", "`None`", "`0`", "It doesn't exist, and Python stops with an error"],
