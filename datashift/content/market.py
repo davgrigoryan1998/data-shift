@@ -26,6 +26,8 @@ TAUGHT = [
      "say": "I use Python for pipelines. One script goes through two million log lines with 10 MB of memory, because it never keeps more than one. For another one, I cleaned a partner's file with two versions of the same data, repeated lines and wrong time zones, and turned it into one table."},
     {"id": "oop", "name": "Object-oriented Python", "find": r"object[- ]oriented(?: (?:programming|design|Python|principles))?|OOP|type hints?|type annotations?|dataclass(?:es)?", "tasks": ["2.C"], "share": None,
      "say": "I use classes when they save work. We had three copied scripts for three suppliers, and a repaired bug was only repaired in one of them. I made one base class with the rules, and a small class for each file format. The next supplier took 15 lines."},
+    {"id": "pandas", "name": "pandas", "find": r"pandas", "tasks": ["2.D"], "share": None,
+     "say": "I use pandas for tables that fit into the memory. I once took over a report that was only ten euros wrong. Behind that were four mistakes of about €600 to €1,100 that nearly cancelled each other out. My version compares its total with the source, and stops if they're different."},
     {"id": "postgres", "name": "PostgreSQL", "family": "database", "find": r"PostgreSQL|Postgres|PSQL", "wide": r"relational databases?|RDBMS|SQL databases?|databases", "tasks": ["1.2", "1.5", "3.T"], "share": None,
      "say": "PostgreSQL is the database in all my projects. I designed the tables with their keys and money types, and loaded more than 100,000 rows. I know what happens when two programs write at the same time: my payout job pays each bonus once, even if two copies of it run together."},
     {"id": "linux", "name": "Linux and Bash", "find": r"Linux|Unix|Bash|shell[- ]script\w*|command[- ]line", "tasks": ["6.L"], "share": None,
@@ -113,7 +115,7 @@ KINDS = {
     "model": ("modeling", "I haven't worked with {name} yet. I've built star schemas. {name} is another way to cut the same data, and I know the questions that come first: what's one row, and what happens when something changes?"),
     "govern": ("contracts", "I've written a data contract with an owner, and decided who may see personal data. I haven't seen yet how a big company does this."),
     "box": ("docker", "I use Docker and Compose. I haven't worked with {name} myself. I know what it's for: it runs containers on many computers, and starts them again when one of them stops."),
-    "frames": ("python", "I've cleaned data with plain Python and SQL so far. {name} does the same with tables in memory, and I'd use it for data that fits there."),
+    "frames": ("pandas", "I haven't worked with {name} yet. I know pandas: tables in the memory, joins and groups, and the places where it guesses wrong. I'd have to learn the details of {name}."),
     "sheet": ("sql", "I can do in SQL what people do in {name}: filter, join, group and compare. And I know why numbers in a sheet and in a database are sometimes different."),
 }
 
@@ -161,7 +163,7 @@ _NEAR = [
     ("vault", "Data Vault", "model", r"Data[- ]Vault(?: 2\.0)?|(?-i:Inmon)", None),
     ("governance", "Data governance", "govern", r"data governance|governance|data catalogu?e?s?|(?:data )?lineage|metadata management|master data(?: management)?|Collibra|DataHub|OpenMetadata|(?-i:Purview|Atlan|Alation)", 24),
     ("kubernetes", "Kubernetes", "box", r"Kubernetes|K8s|(?-i:Helm|EKS|AKS|GKE)|OpenShift", 13),
-    ("pandas", "pandas", "frames", r"pandas|NumPy|(?-i:Polars|Dask)|Jupyter(?: notebooks?)?", None),
+    ("polars", "Polars, NumPy or Jupyter", "frames", r"NumPy|(?-i:Polars|Dask)|Jupyter(?: notebooks?)?", None),
     ("excel", "Excel", "sheet", r"(?-i:Excel)(?! (?:at|in)\b)|Google Sheets|spreadsheets?", None),
 ]
 NEAR = [{"id": i, "name": n, "family": k, "find": f, "share": s, "like": KINDS[k][0], "say": KINDS[k][1].format(name=n)} for i, n, k, f, s in _NEAR]

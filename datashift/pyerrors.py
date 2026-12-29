@@ -16,7 +16,7 @@ import re
 import sys
 import warnings
 
-from . import classerrors
+from . import classerrors, pandaserrors
 from .sqlerrors import FINE, Advice, _lines, _list, _under
 
 WORDS = {"str": "a text", "int": "a whole number", "float": "a number", "bool": "`True` or `False`", "list": "a list", "dict": "a dictionary", "tuple": "a tuple", "set": "a set",
@@ -79,6 +79,8 @@ def remember(exc, file):
                 inside += (", " if n else "") + (f"{look(x[0], 2)}: {look(x[1], deep + 1)}" if type(v) is dict else look(x, deep + 1))
             inside += "," if type(v) is tuple and len(v) == 1 else ""
             return "[" + inside + "]" if type(v) is list else "(" + inside + ")" if type(v) is tuple else "{" + inside + "}"
+        if type(v).__module__.split(".")[0] == "pandas" and hasattr(v, "shape"):          # a table would fill the page
+            return f"{len(v):,} rows" + (": " + ", ".join(map(str, list(v.columns)[:12])) if hasattr(v, "columns") else "")
         try:
             text = repr(v)
         except Exception:
@@ -136,7 +138,7 @@ def remember(exc, file):
                 else:
                     seen.add(name)
                     size = len(v) if type(v) in (str, list, tuple, set, dict) else None
-                    found.append([here, name, type(v).__name__, look(v), size, [look(k, 2) for k in list(v)[:40]] if type(v) is dict else None])
+                    found.append([here, name, type(v).__name__, look(v), size, [look(k, 2) for k in list(v)[:40]] if type(v) is dict or type(v).__name__ == "DataFrame" else None])
                 if isinstance(n, ast.Subscript):
                     if not isinstance(n.slice, ast.Constant):
                         visit(n.slice)
@@ -627,7 +629,7 @@ UNREADABLE = [(re.compile(rule), call) for rule, call in [
 
 # ---------------------------------------------------------------- code that stopped in the middle
 
-class Stopped(classerrors.WithClasses):
+class Stopped(classerrors.WithClasses, pandaserrors.WithTables):
     KNOWN = IMPORTS
 
     def __init__(self, code: str, kind: str, msg: str, line: int, spot: list[int] | None, values: list, practice: bool) -> None:
@@ -1480,9 +1482,10 @@ def _explain(code: str, error: str, file: str, seen: dict | None, practice: bool
         case = Stopped(code, kind, said, *where, values, practice)
         advice = case.raised()
         files = re.findall(r'^\s*File "([^"\n]*)", line \d+', error, re.M)
+        tables = pandaserrors.RULES if pandaserrors.PANDAS.search(error) or re.match(r"ValueError: The truth value of a (?:Series|DataFrame)", said) else []
         far = not re.search(r"(?:^|[\\/])" + re.escape(file) + "$", files[-1]) and "environ" not in code.split("\n")[where[0] - 1]
-        for rule, call in classerrors.RULES + STOPPED if advice is None else ():
-            if (m := rule.search(said)) and (not far or call in FAR):
+        for rule, call in tables + classerrors.RULES + STOPPED if advice is None else ():
+            if (m := rule.search(said)) and (not far or call in FAR or hasattr(pandaserrors.WithTables, call)):
                 advice = getattr(case, call)(*[g for g in m.groups() if g is not None])
                 if advice is not None:
                     break

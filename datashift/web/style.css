@@ -1022,6 +1022,57 @@ a.task-row:hover { border-color: var(--line-2); transform: translateX(3px); }
   .gt-ref { padding: 0 7px; font-size: 0.7rem; }
 }
 
+/* 2.D: the tables of a pandas script, line after line. The thin line is where the last bar should end */
+.fr { --money: light-dark(#0b7d8a, #48cbd8); }
+.fr .tl-name { margin: 0; }
+.fr-legend { display: flex; align-items: center; gap: 8px; margin: -8px 0 0; }
+.fr-mark { flex: none; width: 2px; height: 16px; background: var(--gold-ink); }
+.fr .fr-steps { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; container-type: inline-size; }
+.fr .fr-steps li { margin: 0; padding: 0; }
+.fr-step { display: grid; grid-template-columns: 46px minmax(0, 1.25fr) minmax(0, 1fr); gap: 4px 14px; align-items: center; width: 100%; padding: 9px 14px 9px 10px; border: 1.5px solid var(--line-2); border-radius: 12px; background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: border-color 0.2s; }
+.fr-step:hover { border-color: var(--money); }
+.fr-step.bad { border-color: color-mix(in oklab, var(--bad) 55%, var(--line-2)); background: color-mix(in oklab, var(--bad) 7%, var(--surface)); }
+.fr-step[aria-pressed="true"] { border-color: var(--money); box-shadow: 0 0 0 3px color-mix(in oklab, var(--money) 26%, transparent); }
+.fr-step.bad[aria-pressed="true"] { border-color: var(--bad); box-shadow: 0 0 0 3px color-mix(in oklab, var(--bad) 26%, transparent); }
+.fr-n { display: flex; align-items: center; gap: 6px; color: var(--muted); font: 600 0.84rem var(--mono); }
+.fr-n .ico { flex: none; width: 17px; height: 17px; color: var(--brand-ink); }
+.bad > .fr-n .ico { color: var(--bad); }
+.fr-code { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
+.fr-code code { overflow: hidden; font-variant-ligatures: none; padding: 0; border: 0; background: none; color: inherit; font: 0.82rem/1.4 var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+[aria-pressed="true"] .fr-code code { white-space: normal; overflow-wrap: anywhere; }
+.fr-code small { color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.fr-code small b { color: var(--text); font-weight: 650; }
+.fr-code em { margin-left: 7px; padding: 0 7px; border-radius: 99px; background: var(--surface-3); color: var(--text); font-style: normal; font-weight: 650; }
+.fr-sum { display: flex; min-width: 0; flex-direction: column; gap: 5px; }
+.fr-money { font-size: 0.86rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.fr-track { position: relative; height: 12px; border-radius: 4px; background: var(--surface-3); }
+.fr-track::after { content: ""; position: absolute; left: var(--line); top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: var(--gold-ink); }
+.fr-bar { display: block; height: 100%; border-radius: 4px; background: var(--money); transition: width 0.5s; }
+.bad .fr-bar { background: var(--bad); }
+.fr-bar.fr-over { border-radius: 4px 0 0 4px; clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 25%, 100% 50%, calc(100% - 5px) 75%, 100% 100%, 0 100%); }      /* it goes on, far outside */
+.fr-none, .fr-text { background: none; border: 1.5px dashed var(--line-2); }
+.fr-none { opacity: 0.6; }
+.fr-text { background: repeating-linear-gradient(135deg, var(--surface-3) 0 4px, transparent 4px 8px); }
+.fr-none::after, .fr-text::after { opacity: 0.45; }
+.fr-none + *, .fr-money:has(+ .fr-none), .fr-money:has(+ .fr-text) { color: var(--muted); font-weight: 500; }
+.fr .pg-say { min-height: 66px; }
+.fr-below { min-width: 0; }
+.fr-title { margin: 0 0 7px; color: var(--muted); font-size: 0.85rem; }
+.fr-title b { color: var(--text); font-family: var(--mono); }
+.fr-table { max-width: 100%; overflow-x: auto; border: 1.5px solid var(--line-2); border-radius: 12px; background: var(--surface); scrollbar-width: thin; }
+.fr-table table { width: 100%; margin: 0; border-collapse: collapse; font: 0.8rem/1.4 var(--mono); }
+.fr-table th, .fr-table td { padding: 5px 13px; border: 0; border-bottom: 1px solid var(--line); background: none; font-size: 1em; text-align: left; white-space: nowrap; }
+.fr-table th { color: var(--muted); font-weight: 600; }
+.fr-table tr:last-child td { border-bottom: 0; }
+.fr-table .new { background: color-mix(in oklab, var(--money) 14%, transparent); }
+.fr-table th.new { color: var(--text); }
+.fr-table .fr-nan { color: var(--bad); font-weight: 650; }
+.fr-table .fr-gap td { color: var(--muted); font-family: var(--sans); }
+@container (max-width: 560px) {
+  .fr-step { grid-template-columns: 40px minmax(0, 1fr); }
+  .fr-sum { grid-column: 2; }
+}
+
 /* 2.C: the player's own classes as a family */
 .fa { --kin: light-dark(#7446d6, #b79aff); --way: light-dark(#0b7d8a, #48cbd8); }
 .fa .tl-name { margin: 0; }

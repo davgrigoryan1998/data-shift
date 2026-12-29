@@ -11,6 +11,9 @@ python-dotenv>=1.0
 duckdb>=1.1
 pyarrow>=17
 
+# Tables in Python (Task 2.D)
+pandas>=2.2
+
 # Your cloud storage (Level 11): Amazon's library for S3
 boto3>=1.35
 

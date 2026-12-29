@@ -2,6 +2,7 @@ from ..checks import level2 as checks
 from ._md import md
 from .level2_bigfile import BIGFILE_TASK
 from .level2_classes import CLASSES_TASK
+from .level2_pandas import PANDAS_TASK
 
 LEVEL = {
     "id": 2,
@@ -759,6 +760,7 @@ LEVEL = {
         },
         BIGFILE_TASK,
         CLASSES_TASK,
+        PANDAS_TASK,
         # ------------------------------------------------------------------ 2.7
         {
             "id": "2.7",

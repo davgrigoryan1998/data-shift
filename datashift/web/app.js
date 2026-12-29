@@ -616,12 +616,12 @@
   const followed = (m) => m.status === "done" && !(m.short && !m.short.built);     // with the short way, nobody did the steps
   // The page draws itself again after every answer. A picture with the player's own data stays the same one: it keeps its height, so nothing jumps, and the view that was chosen.
   const pictures = {};
-  function livePicture(el, m, cls, path) {
+  function livePicture(el, m, cls, path, runs) {        // runs: it starts the player's own script, so it's a POST
     const box = el.querySelector(cls), old = pictures[m.id + cls];
     if (!box) return;
     if (old) { box.replaceWith(old); old.again(); return; }
     pictures[m.id + cls] = box;
-    box.follow(() => api("/api/missions/" + m.id + "/" + path));
+    box.follow(() => runs ? api("/api/missions/" + m.id + "/" + path, {}) : api("/api/missions/" + m.id + "/" + path));
   }
   function guideEl(m, toc) {
     const el = md(m.body);
@@ -638,6 +638,7 @@
     el.querySelectorAll(".lk").forEach((_, n) => livePicture(el, m, ".lk-" + n, "locks"));
     livePicture(el, m, ".fa", "family");
     livePicture(el, m, ".gt", "team");
+    [".fr-priya", ".fr-own"].forEach((cls) => livePicture(el, m, cls, "frames", true));
     let ticked = m.time.ticked;
     if (!ticked) {
       try { ticked = JSON.parse(localStorage.getItem(stepKey(m.id)) || "[]"); } catch (e) { ticked = []; }

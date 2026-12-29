@@ -30,7 +30,7 @@ from .sqlerrors import Advice, tokens
 MOST = 200_000          # letters. A longer text loses its beginning, because the end says what happened
 SHOP = ROOT.parent / "fan-shop-pipeline"        # the player's repository in Level 10
 DBT = ROOT / "dbt"
-COURSE = ("faker", "psycopg", "dotenv", "duckdb", "pyarrow", "boto3", "requests", "confluent_kafka", "fastapi", "uvicorn")        # they stand in requirements.txt
+COURSE = ("faker", "psycopg", "dotenv", "duckdb", "pyarrow", "pandas", "boto3", "requests", "confluent_kafka", "fastapi", "uvicorn")        # they stand in requirements.txt
 OURS = {"datashift", "tests"}                   # folders of the game. An error in there isn't the player's mistake
 LIBRARY = re.compile(r"site-packages|dist-packages|[\\/]Lib[\\/]|[\\/]lib[\\/]python|^<frozen|[\\/]Scripts[\\/]|[\\/]bin[\\/]|[\\/]spark[\\/]python[\\/]")
 
@@ -351,7 +351,8 @@ def _tell(answer: dict, stop: Stop, code: str, tables) -> int:
     if len(frame.code) == 1 and (signs := _signs(stop.said, source, frame.line)):
         frame.code.append(signs)
     alone = "answer.py"         # a library can have a file with the same name, so only this one keeps it
-    error = "\n".join(["Traceback (most recent call last):", *(row for i, f in enumerate(stop.frames) for row in (f'  File "{alone if i == at else "library"}", line {f.line}, in {f.name or "?"}', *f.code)), stop.said, *stop.more])
+    library = lambda path: "library/pandas/x.py" if re.search(r"[\\/]pandas[\\/]", path) else "library"            # noqa: E731 - pandas has rules of its own
+    error = "\n".join(["Traceback (most recent call last):", *(row for i, f in enumerate(stop.frames) for row in (f'  File "{alone if i == at else library(f.path)}", line {f.line}, in {f.name or "?"}', *f.code)), stop.said, *stop.more])
     answer["why"] = pyerrors.explain(source, error, alone, _seen(source, error, alone, mine, stop) if mine and not code and stop.values else None)
     if answer["why"] and missing:
         own = _own_module(missing[1], mine, answer["kind"]) if mine else None

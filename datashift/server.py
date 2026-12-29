@@ -255,6 +255,11 @@ def watch_script(mid: str):
     return _call(game.watch_script, mid)
 
 
+@app.post("/api/missions/{mid}/frames")              # it also runs the player's code
+def script_tables(mid: str):
+    return _call(game.script_tables, mid)
+
+
 @app.get("/api/doctor")
 def doctor():
     from .checks.doctor import diagnose

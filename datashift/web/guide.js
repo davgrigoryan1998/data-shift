@@ -1354,6 +1354,78 @@
     return box;
   }
 
+  // ------------------------------------------------------------ ```frames: the rows and the money in every table of a pandas script, line after line
+  //   priya or own: whose script it is
+  function scriptTables(who) {
+    const wait = el("p", "muted small", "The game runs the script on a copy of your files. The first time, this takes a few seconds …"), box = el("div", "tl fr fr-" + who, wait);
+    const mine = who === "own", euros = (x) => "€" + x.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), count = (n) => NUMBER.format(n) + (n === 1 ? " row" : " rows");
+    const marked = (text) => text.split("`").map((part, n) => n % 2 ? el("code", null, part) : part);
+    let last = "", chosen = null;
+
+    // A few rows of one table. New columns have a colour, and so do the empty places.
+    function sheet(s) {
+      const head = el("tr", null, ...s.columns.map((c) => el("th", s.new.includes(c) ? "new" : "", c)));
+      const rows = s.head.map((r) => el("tr", null, ...r.map((v, i) => el("td", (v === null ? "fr-nan" : "") + (s.new.includes(s.columns[i]) ? " new" : ""), v === null ? "NaN" : v))));
+      if (s.rows > 5) rows.splice(3, 0, el("tr", "fr-gap", ...s.columns.map((_, i) => el("td", null, i ? "" : "… " + count(s.rows - 4)))));
+      const table = el("table", null, el("thead", null, head), el("tbody", null, ...rows)), pane = el("div", "fr-table", table);
+      pane.tabIndex = 0;
+      pane.setAttribute("role", "region");
+      pane.setAttribute("aria-label", "The table " + s.name + " after line " + s.line);
+      return pane;
+    }
+
+    box.follow = (load) => live(box, async () => {
+      let all;
+      try { all = await load(); } catch (e) { if (!last) wait.textContent = e.message; return; }
+      const got = all.missing ? null : all[who], mark = JSON.stringify([all.missing, got]);
+      if (mark === last) return;
+      last = mark;
+      const name = el("p", "tl-name", mine ? "Your script, line by line" : "Priya's script, line by line");
+      const say = (cls, ...text) => box.replaceChildren(name, el("p", cls, ...text));
+      if (all.missing) return say("muted small", ...marked(all.missing));
+      if (!got) return say("muted small", "As soon as there's a file ", el("code", null, "pipelines/goodwill.py"), ", you see here what every line of it does.");
+      if (!got.steps.length && got.why) { const p = el("p", "tl-note"); verdict(p, { bad: true, note: got.why }); return box.replaceChildren(name, p); }
+      if (!got.steps.length) return say("muted small", "Your script runs, but it doesn't make a table yet.");
+
+      const total = all.total, most = total * 1.3, list = el("ol", "fr-steps"), below = el("div", "fr-below"), note = el("p", "tl-note");
+      list.style.setProperty("--line", 100 / 1.3 + "%");
+      const words = el("div", "pg-say", note);
+      words.setAttribute("aria-live", "polite");
+      const buttons = got.steps.map((s, i) => {
+        const more = s.before ? s.rows - s.before.rows : 0, over = typeof s.money === "number" && s.money > most;
+        const bar = el("i", "fr-bar" + (over ? " fr-over" : ""));
+        bar.style.width = typeof s.money === "number" ? Math.min(100, Math.max(0, s.money / most * 100)) + "%" : "0";
+        bar.style.transitionDelay = i * 90 + "ms";
+        const track = el("span", "fr-track" + (s.money === null ? " fr-none" : s.money === "text" ? " fr-text" : ""), bar);
+        const money = el("span", "fr-money", s.money === null ? "no money in this table" : s.money === "text" ? "the amounts are still text" : euros(s.money));
+        const b = el("button", "fr-step" + (s.bad ? " bad" : ""), el("span", "fr-n", ICON(s.bad ? "x" : "check"), el("span", null, String(s.line))),
+          el("span", "fr-code", el("code", null, s.code), el("small", null, el("b", null, s.name), " · " + count(s.rows), more && !(s.rows < 40 && s.before.rows > 100) ? el("em", null, (more > 0 ? "+" : "−") + NUMBER.format(Math.abs(more))) : null)),
+          el("span", "fr-sum", money, track));
+        b.type = "button";
+        b.setAttribute("aria-label", "Line " + s.line + (s.bad ? ", a problem" : "") + ": " + s.name + ", " + count(s.rows) + ", " + money.textContent);
+        b.addEventListener("click", () => { chosen = s.line + s.name; press(i); });
+        list.append(el("li", null, b));
+        return b;
+      });
+      const press = (i) => {
+        const s = got.steps[i];
+        buttons.forEach((b, n) => b.setAttribute("aria-pressed", String(n === i)));
+        verdict(note, { bad: s.bad, note: s.say });
+        below.replaceChildren(el("p", "fr-title", el("b", null, s.name), " after line " + s.line), sheet(s));
+      };
+      const parts = [name, el("p", "fr-legend muted small", el("i", "fr-mark"), "Support's total: " + euros(total)), list, words, below];
+      if (got.end !== "done") {
+        const stop = el("p", "tl-note");
+        verdict(stop, { bad: true, note: got.own_stop ? "Then your own check stops the script. That's its job, so look for the first red line above." : got.why });
+        parts.splice(3, 0, stop);
+      }
+      box.replaceChildren(...parts);
+      const again = got.steps.findIndex((s) => s.line + s.name === chosen), bad = got.steps.findIndex((s) => s.bad);
+      press(again >= 0 ? again : bad >= 0 ? bad : got.steps.length - 1);
+    });
+    return box;
+  }
+
   // ------------------------------------------------------------ dress a rendered guide
   const CALLOUTS = [
     { cls: "see", icon: "eye", test: (p) => /^You should see/.test(p.textContent) && p.firstElementChild && p.firstElementChild.tagName === "EM" },
@@ -1376,6 +1448,7 @@
     root.querySelectorAll('pre.code[data-lang="copies"]').forEach((pre) => pre.replaceWith(copies(pre.textContent)));
     root.querySelectorAll('pre.code[data-lang="team"]').forEach((pre) => pre.replaceWith(team()));
     root.querySelectorAll('pre.code[data-lang="family"]').forEach((pre) => pre.replaceWith(family()));
+    root.querySelectorAll('pre.code[data-lang="frames"]').forEach((pre) => pre.replaceWith(scriptTables(pre.textContent.trim())));
     root.querySelectorAll('pre.code[data-lang="funnel"]').forEach((pre) => pre.replaceWith(funnel()));
     root.querySelectorAll('pre.code[data-lang="abtest"]').forEach((pre) => pre.replaceWith(AB[pre.textContent.trim()]()));
     root.querySelectorAll("pre.code").forEach((pre) => {

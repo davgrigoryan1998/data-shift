@@ -278,6 +278,17 @@ REVIEW = {
          "options": ["It turns the text into a `Decimal`", "It stops with a `TypeError` in this line", "Nothing, because it doesn't check type hints", "It leaves the field empty, and shows a warning"],
          "answer": 2, "explain": "Type hints are for people and for VS Code. The error comes later, when somebody wants to add it up. A dataclass only makes sure that no field is forgotten."},
     ],
+    "2.D": [
+        {"id": "a", "q": "`a.merge(b, on=\"player\", how=\"left\")` gives you more rows than `a` had. Why?",
+         "options": ["`how=\"left\"` adds a row for every player that's missing in `b`", "`merge` always puts the rows of both tables below each other", "Some players are in `b` more than once", "`a` has empty places in the column `player`"],
+         "answer": 2, "interview": True, "explain": "Every row of `a` comes once for each row that fits in `b`. In SQL, it's the same with a `JOIN`. `validate=\"many_to_one\"` stops the script when that happens, and counting the rows before and after finds it, too."},
+        {"id": "b", "q": "A file has the player number `004817`. After `read_csv`, it's `4817.0`. What do you do?",
+         "options": ["Read the column as text, with `dtype=str`", "Turn it back with `.astype(int)`", "Multiply it by 1, so that pandas looks at it again", "Take the number out of the file, because it isn't valid"],
+         "answer": 0, "explain": "The zeros are already gone, so nobody can bring them back later for sure. The `.0` is there because some rows were empty. IDs aren't numbers: nobody adds them up."},
+        {"id": "c", "q": "`t[(t[\"country\"] == \"MT\") & (t[\"amount\"] > 5)]`: what do the two pairs of round brackets do?",
+         "options": ["They make a list out of the two columns", "They're only there to make it easier to read", "They make a copy, so that `t` can't change", "Without them, Python would do `&` before `==` and `>`"],
+         "answer": 3, "explain": "`&` is stronger than `==` and `>`, so Python would first try `\"MT\" & t[\"amount\"]`. The words `and` and `or` don't work here, because a column has more than one answer."},
+    ],
     "2.7": [
         {"id": "a", "q": "Two questions decide a good partition key. Which two?",
          "options": ["Is it unique? Is it text?", "Do queries filter on it? How many folders would it create?", "Is it the primary key? Is it indexed?", "Is it short? Is it sorted?"],

@@ -367,6 +367,22 @@ ONCALL = [
                  "Without `@dataclass`, objects can't have fields of their own"],
      "answer": 2,
      "explain": "What stands right under `class` exists once, for all objects. That's fine for a fixed value like a share, but not for a list that grows. Make it in `__init__`: `self.errors = []`. Then every object gets a list of its own."},
+    {"id": "oc-pandas-copy", "after": "2.D", "difficulty": 2, "npc": "priya", "title": "The test bets are still there",
+     "text": md("""
+        My script should set the stake of all test bets to 0. It runs to the end, but the sum is the same as before:
+
+        ```python
+        bets = pd.read_csv("bets.csv")
+        bets[bets["player"] == "test"]["stake"] = 0
+        print(bets["stake"].sum())
+        ```
+
+        There's only a yellow text about a `ChainedAssignmentError`. What's wrong?
+     """),
+     "options": ["`==` compares texts only if both are in capital letters", "`bets[…]` gives back a new table, and only this copy gets the 0", "`sum()` still uses the numbers that are in the file",
+                 "A stake can't be 0, so pandas leaves the old number there"],
+     "answer": 1,
+     "explain": "Two pairs of brackets are two steps: the first one makes a copy, and the second one changes it. Do it in one step: `bets.loc[bets[\"player\"] == \"test\", \"stake\"] = 0`. And read the warnings: this one says exactly that."},
     {"id": "oc-watermark-clock", "after": "3.3", "difficulty": 2, "npc": "lena", "title": "A few bets never arrive",
      "text": md("""
         Once or twice a day, a bet exists in the app but never reaches the warehouse. The pipeline does this:

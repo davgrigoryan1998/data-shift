@@ -30,6 +30,8 @@ PORTFOLIO = {
             "files": ["pipelines/app_crashes.py"]},
     "2.C": {"title": "One program for four suppliers", "text": "Replaced three copied scripts with one Python program: a dataclass for the records, a base class with the business rules, and a small class for each supplier's file format. It uncovered almost €1,000 of wrong payments a month, and a new supplier now takes about 15 lines.",
             "files": ["pipelines/studio_fees.py"]},
+    "2.D": {"title": "A pandas report that checks itself", "text": "Rebuilt a monthly report whose total was only €10 wrong, and found four silent mistakes behind it: repeated export rows, doubled join keys, lost groups, and a country code (NA) read as empty. The new script compares its total with the source and refuses to write a wrong report.",
+            "files": ["pipelines/goodwill.py"]},
     "3.2": {"title": "A Postgres → DuckDB ingestion pipeline", "text": "Loaded the bets table into a local warehouse with load metadata (_loaded_at, _batch_id) and a run log with watermarks.",
             "files": ["pipelines/ingest_bets.py"]},
     "3.3": {"title": "Incremental loads with upserts", "text": "Loaded only changed rows using an updated_at watermark taken from the data, and upserted them so re-runs are safe.",
