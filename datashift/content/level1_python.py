@@ -572,11 +572,11 @@ PYTHON_TASKS = [
 
             **How to read it:** `print` shows a value on the screen, and then the value is gone. The function gave nothing back, so `anna` and `ben` stand for `None`. That's Python's word for "nothing here".
 
-            A person needs `print`. The rest of your program needs `return`. Put `return result` back.
+            A person needs `print`. The rest of your program needs `return`.
 
             ## Step 3. Let chance decide
 
-            A fake player needs a country, and it should come by chance. Delete everything in the file, and type:
+            A fake player needs a country, and it should come by chance. You don't need the code from steps 1 and 2 anymore. Delete everything in the file, and type:
 
             ```python
             import random
@@ -593,9 +593,27 @@ PYTHON_TASKS = [
 
             - `import random` opens a toolbox that comes with Python. Imports go at the top of the file.
             - `random.choice(…)` takes one value out of a list. All of them have the same chance.
-            - `random.choices(…, weights=…)` gives some values a better chance, here Malta. It always gives back a **list**, even for one value, so `[0]` takes that value out.
+            - `random.choices(…, weights=…)` gives some values a better chance, here Malta. More about it below.
             - `random.uniform(1, 730)` is any number between 1 and 730, with decimals.
             - Names in CAPITALS are a habit. They say: this is a setting, and the script never changes it.
+
+            **The line with the weights, piece by piece.** Read it from the inside to the outside:
+
+            **First,** `random.choices(COUNTRIES, weights=WEIGHTS)` puts your two lists next to each other, the first with the first, the second with the second. Imagine a bag with 100 balls. Python takes one out without looking:
+
+            | country | weight | balls in the bag |
+            |---|---|---|
+            | Malta | 50 | 50 of 100 |
+            | Estonia | 25 | 25 of 100 |
+            | Finland | 15 | 15 of 100 |
+            | Ireland | 10 | 10 of 100 |
+
+            **Then** `[0]` takes the country out of a list. `random.choices` can pick many values at once, so it always gives back a **list**, even for one value: `['Malta']`. You want only the text `Malta`, and that's the first value, like `bets[0]` in task 1.P2.
+            **At the end,** `print(…)` shows it.
+
+            **See it for yourself:** delete the `[0]`, and run the file. Now the second line has square brackets, like `['Malta']`. You can leave it like this. Only in your own function, in step 5, you'll need the `[0]`.
+
+            **Don't mix them up:** `choice` without an s gives you one value, and all have the same chance. `choices` with an s knows weights, and gives you a list.
 
             Never call one of your own files `random.py`. `import random` would open *your* file, and not the toolbox.
 

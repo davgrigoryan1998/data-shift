@@ -205,7 +205,7 @@ def _players(text: str) -> dict[int, See]:
     moments = len(MOMENT.findall(run.out)) >= 2
     return {
         1: See(True, "Your function gives back `30.0` and `26.0`.") if "30.0 26.0" in run.out or chance or make else wait(f"{now} The goal is `30.0 26.0`."),
-        2: See(True, "`None None`: that's what is left without a `return`. Now put `return result` back.") if "None None" in run.out else once(wait("Your function still gives its result back. Change `return result` to `print(result)`.")),
+        2: See(True, "`None None`: that's what is left without a `return`.") if "None None" in run.out else once(wait("Your function still gives its result back. Change `return result` to `print(result)`.")),
         3: See(True, "Chance decides now.") if chance else wait(f"{now} There's no `random.choices` in your file yet."),
         4: See(True, "Two moments in UTC, and 30 days between them.") if moments or make else wait(f"{now} The goal is two moments with a date and a time."),
         5: five, 6: six,
