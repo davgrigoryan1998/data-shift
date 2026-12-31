@@ -716,6 +716,18 @@ PYTHON_TASKS = [
             5 player5 Malta 2026-06-25
             ```
 
+            **Why does the date look different now?** In step 5, it was `datetime.datetime(2025, 10, 17, …)`. It's still the same kind of value, and only the way Python shows it has changed:
+
+            | what you print | what you see |
+            |---|---|
+            | the whole tuple: `player` | `(7, 'player7', 'Malta', datetime.datetime(2025, 10, 17, 6, 2, …))` |
+            | only the sign-up: `player[3]` | `2025-10-17 06:02:41.318204+00:00` |
+            | only its day: `player[3].date()` | `2025-10-17` |
+
+            - Inside a tuple or a list, Python shows every value the way you'd write it in code. That's why the texts have quotes there, too.
+            - `.date()` keeps the day and drops the time.
+            - The order is year, month, day. So nobody mixes up the day and the month, and the dates are easy to sort.
+
             Your file has two functions now, and one calls the other. To see how Python jumps between them: [Watch your own script run](#my-film).
 
             **What are the last two lines for?** They mean: "run `main()`, but only when somebody starts *this* file". Another script can import your file to use `make_player`, and then the five lines don't appear. Almost every script at work ends like this.

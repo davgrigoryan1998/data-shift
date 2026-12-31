@@ -191,6 +191,15 @@ class GuideTest(unittest.TestCase):
         run(name, whole + "\n" + once)
         self.assertEqual([label for label, _ in failed(task.make_players({}))], ["Nothing appears on the screen when another program imports the file"])
 
+    def test_the_three_forms_of_a_date(self):
+        """Step 6 says how the same moment looks in a tuple, alone, and as a day."""
+        said = run("x.py", "from datetime import datetime, timezone\nplayer = (7, 'player7', 'Malta', datetime(2025, 10, 17, 6, 2, 41, 318204, tzinfo=timezone.utc))\n"
+                           "print(player)\nprint(player[3])\nprint(player[3].date())").splitlines()
+        self.assertTrue(said[0].startswith("(7, 'player7', 'Malta', datetime.datetime(2025, 10, 17, 6, 2, "))
+        self.sees("1.P3", "`(7, 'player7', 'Malta', datetime.datetime(2025, 10, 17, 6, 2, …))`")
+        for line in said[1:]:
+            self.sees("1.P3", f"| `{line}` |")
+
     def test_the_answer_about_the_silent_file(self):
         only = "def payout(stake, odds):\n    return round(stake * odds, 2)\n"
         self.assertEqual(run("x.py", only), "")
