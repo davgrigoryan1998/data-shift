@@ -11,6 +11,7 @@ import time
 
 from . import back, game
 from .content import LEVELS, MISSIONS
+from .content.places import ASKED
 from .content.shortcuts import SHORTCUTS
 from .content.times import MINUTES
 from .game import LOCK, GameError, load, save
@@ -89,6 +90,13 @@ def pace(s: dict) -> float:
     return min(PACE[1], max(PACE[0], sum(x["took"] for x in seen) / sum(x["about"] for x in seen)))
 
 
+def behind(s: dict, mid: str) -> list[int]:
+    """The steps that are really done: ticked, and no question in them is still open."""
+    answered = s["questions"].get(mid, {}).get("answered", {})
+    waiting = set() if mid in s["completed"] else {n for q, n in ASKED.get(mid, {}).items() if q not in answered}
+    return [n for n in s["plan"]["steps"].get(mid) or [] if n not in waiting]
+
+
 def _part(s: dict, m: dict) -> float:
     """How much of an open task is behind you, from 0 to 1."""
     mid = m["id"]
@@ -96,7 +104,7 @@ def _part(s: dict, m: dict) -> float:
         return s["boss"].get(mid, {}).get("phase", 0) / len(m["phases"])
     if "puzzle" in m:
         return s["puzzle"].get(mid, {}).get("round", 0) / len(m["puzzle"])
-    return len(s["plan"]["steps"].get(mid, [])) / STEPS[mid] if STEPS[mid] else 0
+    return len(behind(s, mid)) / STEPS[mid] if STEPS[mid] else 0
 
 
 def _left(s: dict, m: dict, speed: float) -> float:
@@ -116,7 +124,7 @@ def of_task(s: dict, m: dict, speed: float | None = None) -> dict:
     speed = pace(s) if speed is None else speed
     done = mid in s["completed"]
     ticked = s["plan"]["steps"].get(mid)
-    return {"about": _round(MINUTES[mid] * speed), "left": 0 if done else _round(_left(s, m, speed)), "ticked": ticked, "steps": STEPS[mid],
+    return {"about": _round(MINUTES[mid] * speed), "left": 0 if done else _round(_left(s, m, speed)), "ticked": ticked, "behind": behind(s, mid), "steps": STEPS[mid],
             "took": round(s["plan"]["tasks"].get(mid, 0) / 60) or None if done else None}
 
 
@@ -286,8 +294,8 @@ def fit(minutes: int) -> list[dict]:
 
 def _what(s: dict, m: dict, need: float, left: float, whole: bool, begun: bool) -> str:
     """The part of a task that fits: all of it, or some steps."""
-    n, ticked = STEPS[m["id"]], s["plan"]["steps"].get(m["id"], [])
-    todo = [i for i in range(1, n + 1) if i not in ticked]
+    n, over = STEPS[m["id"]], behind(s, m["id"])
+    todo = [i for i in range(1, n + 1) if i not in over]
     if whole:
         return "Finish it" if begun else "The whole task"
     if todo:

@@ -117,7 +117,7 @@
       const ticked = m.time.ticked || [];
       if (!ticked.length) return null;
       const steps = [...m.body.matchAll(/^## Step (\d+)\. *(.+)$/gm)].map((x) => ({ n: +x[1], title: x[2] }));
-      return steps.find((x) => !ticked.includes(x.n)) || null;
+      return steps.find((x) => !m.time.behind.includes(x.n)) || null;
     }
 
     function nowEl(nxt) {

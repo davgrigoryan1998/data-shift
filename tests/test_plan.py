@@ -160,6 +160,21 @@ class StepsTest(PlanCase):
         self.assertEqual(plan.steps("1.P1", [])["time"]["left"], before["left"])
         self.assertEqual(self.time_of("1.P1")["ticked"], [])
 
+    def test_an_open_question_keeps_a_step_open(self):
+        """The player ran the script of step 6, and the game said "Step 6 is done" above a question without an answer."""
+        self.finish("1.P1", "1.P2")
+        t = plan.steps("1.P3", [1, 2, 3, 4])["time"]
+        self.assertEqual((t["ticked"], t["behind"]), ([1, 2, 3, 4], [3, 4]))       # there's a question in step 1, and one in step 2
+        before = t["left"]
+        for qid in ("silent", "none"):
+            q = next(q for q in MISSIONS["1.P3"]["questions"] if q["id"] == qid)
+            self.assertTrue(game.answer_question("1.P3", qid, q["answer"])["correct"])
+        t = self.time_of("1.P3")
+        self.assertEqual(t["behind"], [1, 2, 3, 4])
+        self.assertLessEqual(t["left"], before)
+        self.finish("1.P3")
+        self.assertEqual(self.time_of("1.P3")["behind"], [1, 2, 3, 4])
+
     def test_a_locked_task_has_no_ticks(self):
         with self.assertRaises(GameError):
             plan.steps("1.P2", [1])
@@ -313,6 +328,9 @@ class FitTest(PlanCase):
         tasks = lambda minutes: [x for x in plan.fit(minutes) if x["kind"] == "task"]
         self.assertRegex(tasks(30)[0]["text"], r"^Steps 1 to [2-5]$")       # there are eight, for 55 minutes
         plan.steps("1.P1", [1, 2, 3])
+        self.assertRegex(tasks(30)[0]["text"], r"^Steps 3 to ")             # the question in step 3 is still open
+        for q in MISSIONS["1.P1"]["questions"]:
+            game.answer_question("1.P1", q["id"], q["answer"])
         got = tasks(30)
         self.assertEqual((len(got), got[0]["id"]), (1, "1.P1"))
         self.assertRegex(got[0]["text"], r"^Steps 4 to [5-7]$")

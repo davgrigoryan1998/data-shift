@@ -461,7 +461,7 @@
   // A task with a short way also says how long that one takes.
   function ticketText(m) {
     const ticked = m.time.ticked || [];
-    const step = Array.from({ length: m.time.steps }, (_, i) => i + 1).find((n) => !ticked.includes(n));
+    const step = Array.from({ length: m.time.steps }, (_, i) => i + 1).find((n) => !m.time.behind.includes(n));
     return (ticked.length && step ? "Step " + step + " of " + m.time.steps : "Task " + m.id + " · " + TYPES[m.type].label) + " · " + plan.taskText(m).toLowerCase()
       + (m.short && !ticked.length ? ", or " + plan.mins(m.short.minutes) + " if you know it" : "");
   }
@@ -635,7 +635,7 @@
     const good = (s) => { if (!s.saw) s.tick.before(s.saw = h("p", { class: "saw saw-good" }, ICON("eye"), h("span", null, ticks(my.good[s.n])))); };
     const show = (got) => {
       const fresh = steps.filter((s) => got.steps[s.n] && got.steps[s.n].done && !s.on() && !my.no.has(s.n));
-      fresh.forEach((s) => { my.good[s.n] = got.steps[s.n].text; s.set(); s.node.classList.add("just-seen"); });
+      fresh.forEach((s) => { my.good[s.n] = got.steps[s.n].text; s.set(); if (s.done()) s.node.classList.add("just-seen"); });
       if (fresh.length) save();
       steps.forEach((s) => { if (my.good[s.n] && s.on()) good(s); else if (s.saw) { s.saw.remove(); s.saw = null; } });
       const past = Math.max(0, ...steps.filter((s) => s.on()).map((s) => s.n));
@@ -707,16 +707,26 @@
       const badge = h("span", { class: "gstep-n", "aria-hidden": "true" });
       const label = h("span");
       const tick = h("button", { type: "button", class: "step-tick" }, h("span", { class: "tickbox", "aria-hidden": "true" }, ICON("check")), label);
-      entry.done = () => followed(m) || ticked.includes(p.n);
+      const asked = (m.questions || []).filter((q) => q.step === p.n);
+      const worked = () => followed(m) || ticked.includes(p.n);        // the player's work is there, but maybe a question is still open
+      const open = m.status === "done" ? 0 : asked.filter((q) => q.given === undefined).length;
+      entry.done = () => worked() && !open;
       const paint = () => {
-        const on = entry.done();
+        const on = entry.done(), waits = worked() && !on;
         p.node.classList.toggle("done", on);
+        tick.classList.toggle("waits", waits);
         badge.replaceChildren(...numbered(p.n, on));
         tick.setAttribute("aria-pressed", String(on));
-        label.textContent = on ? "Step " + p.n + " is done" : "I've done step " + p.n;
+        label.textContent = on ? "Step " + p.n + " is done" : waits ? (open > 1 ? "Now answer the " + open + " questions" : "Now answer the question") : "I've done step " + p.n;
         if (entry.paint) entry.paint();
       };
       tick.addEventListener("click", () => {
+        if (worked() && open) {        // the work is done already: the button leads to the question
+          const q = $(".question:not(.answered)", p.node), field = $("input, .option", q);
+          q.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "center" });
+          if (field) field.focus({ preventScroll: true });
+          return;
+        }
         const off = ticked.includes(p.n);
         ticked = off ? ticked.filter((n) => n !== p.n) : [...ticked, p.n];
         paint();
@@ -726,11 +736,10 @@
       p.node.id = "step-" + p.n;
       if (m.short && !m.short.shown && m.short.steps.some((x) => x.n === p.n)) $("h3", p.node).append(h("span", { class: "badge b-active" }, "Missing in your last try"));
       p.node.prepend(badge);
-      const asked = (m.questions || []).filter((q) => q.step === p.n);
       if (asked.length) p.node.append(stepQuestions(m, asked));
       if (m.status !== "done") p.node.append(tick);
       p.node.classList.toggle("last", p === steps[steps.length - 1]);
-      seen.push({ n: p.n, node: p.node, tick, on: entry.done, set: () => { ticked = [...ticked, p.n]; paint(); } });
+      seen.push({ n: p.n, node: p.node, tick, on: worked, done: entry.done, set: () => { ticked = [...ticked, p.n]; paint(); } });
       paint();
     });
     if (m.sees && m.status === "open") work = watchWork(m, el, seen, () => saveSteps(m, ticked));
