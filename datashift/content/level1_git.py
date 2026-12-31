@@ -162,7 +162,7 @@ GIT_TASK = {
         git log --oneline -3
         ```
 
-        *You should see* your two commits at the top, each with a short code and your message. The branch has done its job, so you can delete it. The commits stay:
+        `--oneline` means one line for each commit, and `-3` means only the last three. *You should see* your two commits at the top, each with a short code and your message. The branch has done its job, so you can delete it. The commits stay:
 
         ```
         git branch -d try/bets-by-country

@@ -384,6 +384,8 @@ LEVEL = {
                 ```
 
                 - `os.environ` is a dictionary, like a bet in task 1.P2. It has your settings in it, and `os.environ["POSTGRES_DB"]` takes one of them out.
+                - `os.getenv("POSTGRES_PORT", "5432")` looks for a setting too, but it has a plan B: if there's no `POSTGRES_PORT`, it takes `5432`. It's the same idea as `.get(status, 0)` in task 1.P2.
+                - `psycopg.connect(host=…, port=…)` is one long call with one value in each line. A name in front, like `host=`, says which value it is. `localhost` means "this computer": your database runs right here.
                 - Without `connect_timeout`, a script can wait for minutes when the database isn't running, and it looks frozen.
                 - You'll copy this `connect()` into your later scripts too.
 
@@ -415,6 +417,9 @@ LEVEL = {
                 ```
 
                 - Three quotes `\'\'\'` start a text that goes over many lines. For Python, all this SQL is just a text. Only the database can read it.
+                - `--` starts a comment in SQL, like `#` in Python.
+                - After the name of each column comes its **type**: `integer` is a whole number, `text` is a text, and `timestamptz` is an exact moment, no matter which time zone you're in.
+                - `NOT NULL` means that this value can't be missing. **NULL** is the word for an empty value in SQL, a bit like `None` in Python. `UNIQUE` means that no value can be there twice.
                 - `DROP TABLE IF EXISTS` deletes the old table first. That's why you can run the script again and again without duplicates.
                 - `CASCADE` also removes things that depend on the table (you'll have those in task 1.5).
 
@@ -448,6 +453,7 @@ LEVEL = {
 
                 `fake.user_name()` invents a name like `jsmith`. Faker repeats itself sooner or later, so the player's number at the end keeps every name different.
 
+                - `f"player{player_id}@{fake.free_email_domain()}"` builds the email. `fake.free_email_domain()` gives the part after the `@`, like `gmail.com`.
                 - `min(now, …)` takes the earlier of two moments. Somebody who signed up yesterday can't have a change in 60 days, so the date never goes past this moment.
                 - `rows.append((…))` has two pairs of round brackets. The outer pair belongs to `append`, and the inner pair makes the tuple: one player.
 
@@ -487,6 +493,7 @@ LEVEL = {
                 ```
 
                 - `with connect() as conn:` opens the connection, and closes it at the end of the block, even after an error.
+                - `cur` is a **cursor**. Think of a waiter: the connection is the open door to the database, and the cursor carries your SQL inside and brings the answer back. `cur.execute(…)` sends one SQL command.
                 - `executemany` runs the same `INSERT` for every player in the list.
                 - The `%s` are **placeholders**: psycopg fills in the values safely. Never put values into SQL with an f-string.
 
@@ -710,6 +717,8 @@ LEVEL = {
 
                 - `REFERENCES players (player_id)` is the foreign key. A bet points to a player and a game, so those two tables must exist **before** `bets`.
                 - `CHECK (...)` is a rule the database checks on every insert.
+                - `DEFAULT 0` is the value that a column gets when nobody gives one. `settled_at` has no `NOT NULL`, because an open bet has no result yet.
+                - `numeric(10,2)` is a number with up to 10 digits, and 2 of them stand after the point.
                 - Money is `numeric`, never `float`: floats can't store 0.10 exactly, and over 100,000 bets the cents go missing.
 
                 ## Step 2. Make the games
@@ -762,6 +771,9 @@ LEVEL = {
                 ```
 
                 - **`game_id, name, category, min_stake = …`** takes a game apart: four values, four names, in the same order.
+                - **`random.lognormvariate(1.0, 0.9)`** is one more way to make a random number. Most of its numbers are small, around 3, and once in a while there's a big one. That's how real people bet. You don't have to remember the name.
+                - **`max(min_stake, …)`** takes the bigger of the two numbers. So a stake of 0.40 becomes 1.00 in a game that needs at least 1.00.
+                - **`None`** in an open bet means "no value yet". In the database it becomes an empty field, `NULL`.
                 - **Each `return` gives one row.** Its values are in the same order as the columns of `bets`. The first `return` that Python reaches ends the function.
                 - **`0.95 / odds` is how a betting company earns money.** With odds of 2, a fair game would win 50% of the time. Here it wins 47.5%. So players get back about 95% of what they stake, and Playline keeps about 5%. That share is called the **margin**.
                 - **A foreign key can't see time.** It checks that the player exists, not that they had already signed up when they placed the bet. That rule is your job, and it's why `placed` starts from `registered`.
@@ -993,6 +1005,20 @@ LEVEL = {
                 - Group by the **player's country**. Every country with players must appear, even with no bets (GGR `0`, bet_count `0`).
                 - Columns, exactly: `country`, `ggr` (rounded to 2 decimals), `bet_count`.
                 - Sorted by GGR, highest first.
+
+                ## One new tool: a query inside a query
+
+                For the time window, you need "the newest `placed_at` in the table". That's a question of its own, so it gets a small `SELECT` in round brackets, called a **subquery**. Postgres answers it first, and puts the answer in its place. Try it with players: who signed up in the last 7 days of your data?
+
+                ```sql
+                SELECT count(*) AS new_players
+                FROM players
+                WHERE registered_at > (SELECT max(registered_at) FROM players) - interval '7 days';
+                ```
+
+                *You should see* one small number, often around 10.
+
+                **How to read it:** first run only the part in the brackets, without them: `SELECT max(registered_at) FROM players`. It gives one moment. `interval '7 days'` is a length of time, like `timedelta(days=7)` in Python, and you can take it away from a moment. So the `WHERE` keeps everybody who signed up after "newest moment minus 7 days".
 
                 ## How to approach it
 
@@ -1267,6 +1293,20 @@ LEVEL = {
 
                 Now `args.players` is the number that comes after `--players`, or 5000 if nobody gives one. Use the options below: `args.players` instead of `1000`, and `args.bets + 1` instead of `100_001`.
 
+                **How to read it:** the parser is a list of the options that your script knows. Each `add_argument` adds one: its name, `type=int` for "this is a whole number", and `default` for "take this one if nobody says anything". `parse_args()` reads what stands behind the script's name in the terminal.
+
+                **Try it.** `argparse` writes a help text for you. In the VS Code terminal, in the project folder, with `(.venv)` at the start of the line:
+
+                ```
+                python generator/generate.py --help
+                ```
+
+                *You should see* your four options, and nothing goes into the database:
+
+                ```
+                usage: generate.py [-h] [--seed SEED] [--players PLAYERS] [--bets BETS] [--as-of AS_OF]
+                ```
+
                 ## Step 2. Fix the random numbers
 
                 Directly under `args = parser.parse_args()`, before anything random happens:
@@ -1305,6 +1345,8 @@ LEVEL = {
                        max(placed_at) AS last_bet
                 FROM bets;
                 ```
+
+                **How to read it:** `string_agg(username, ', ' …)` puts many texts into one, with a comma between them. Here it's the names of the first three players, from a small query of its own in round brackets, like in task 1.7.
 
                 Run the generator **again**, and then the query. All four values must be exactly the same. If not, find the first one in this list that changed:
 

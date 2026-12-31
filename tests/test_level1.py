@@ -170,6 +170,9 @@ class RealPostgresTest(unittest.TestCase):
         # 1.G: the report that goes on a branch, one row per country.
         self.assertEqual(len(self.ask(blocks("1.G", "sql")[0])), 8)
 
+        # 1.7: the example of a query in a query
+        self.assertTrue(0 <= self.ask(blocks("1.7", "sql")[-1])[0][0] <= 40)
+
         # 1.7: the old report runs, and the game doesn't accept it.
         save_query("1.7", content.OLD_QUERY.replace("```sql watch", "").replace("```", ""))
         self.assertEqual(self.ask((ROOT / "sql/1.7_ggr.sql").read_text())[0][0], "Malta")

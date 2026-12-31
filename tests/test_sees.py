@@ -229,6 +229,14 @@ class TryTest(unittest.TestCase):
         self.assertEqual(helpers.try_it(helpers.tries("1.5")[1]), "None")
 
 
+    def test_1_B(self):
+        """The help of the script shows the options, and it never gets as far as the database."""
+        put("generator/generate.py", helpers.generator("1.B"))
+        said = " ".join(helpers.try_it(["generator/generate.py", "--help"]).split())
+        shown = next(b for b in blocks("1.B") if b.startswith("usage: "))
+        self.assertTrue(said.startswith(" ".join(shown.split())), said)
+
+
 class GeneratorTest(Looks):
     """The game reads the generator, and never starts it."""
 

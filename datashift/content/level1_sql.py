@@ -414,6 +414,8 @@ WARMUP = [
             LIMIT 5;
             ```
 
+            *You should see:* five players with the fewest bets, and two numbers for each of them.
+
             Press **Watch it run** and follow Anna from the join to the count. In your own database, maybe every player has made a bet already. Then both columns are the same in DBeaver, and the mistake waits there until the first player without a bet arrives.
 
             ## Step 5. Prepare a step first: WITH
@@ -434,6 +436,8 @@ WARMUP = [
             ```
 
             *You should see:* one row per channel, usually with small numbers.
+
+            **How to read it:** Postgres runs the query in the brackets first, and keeps its result under the name `big_bets`. Below, `big_bets` works like a table, but only for this one query. Nothing is saved in your database.
 
             The part in `WITH` is called a **CTE** (common table expression).
 
