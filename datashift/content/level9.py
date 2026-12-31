@@ -215,6 +215,8 @@ LEVEL = {
                 LIMIT 5;
                 ```
 
+                `recursive := true` also gives every field of an item its own column. Without it, you'd get one column with the whole item in it.
+
                 *You should see* the columns `order_id`, `sku`, `quantity` and `unit_price`. An `sku` is the shop's short name for a product.
 
                 ## Step 5. Your turn
@@ -349,6 +351,8 @@ LEVEL = {
                 print("Reading from", args.input)
                 ```
 
+                `type=Path` turns the text from the command into a path, so `args.input / "rates.csv"` is a file in that folder. `required=True` means that the program doesn't start without this option. `mkdir` makes the output folder, also if the folder above it is missing (`parents=True`).
+
                 Always use `args.input` and `args.output` for your paths. The checks use other folders than you do.
 
                 ## If you don't know where to start
@@ -371,7 +375,26 @@ LEVEL = {
                 | writing a file with `COPY … TO` | 2.3 |
                 | plain Python with dictionaries | 1.P2 and 1.P3 |
 
-                The exchange rate of the weekend is new. The article **The last known value** in your knowledge base shows two ways to do it. It opens when you finish this task, so here's the short version: DuckDB has a join for it, called `ASOF JOIN`. In plain Python, take the newest rate that isn't after the day of the order.
+                The exchange rate of the weekend is new: you need the **last known value**. DuckDB has a join for that, the `ASOF JOIN`. Try it with something small. A coffee costs 2.50 from 4 May, and 2.80 from 8 May. What did Ana pay on 6 May, and Ben on 10 May? Start `duckdb` in the terminal, and paste this:
+
+                ```sql
+                WITH prices(day, coffee) AS (
+                    VALUES (DATE '2026-05-04', 2.50), (DATE '2026-05-08', 2.80)
+                ),
+                guests(name, day) AS (
+                    VALUES ('Ana', DATE '2026-05-06'), ('Ben', DATE '2026-05-10')
+                )
+                SELECT g.name, g.day, p.coffee
+                FROM guests g
+                ASOF LEFT JOIN prices p ON p.day <= g.day
+                ORDER BY g.name;
+                ```
+
+                *You should see* 2.50 for Ana and 2.80 for Ben, although there's no price for these two days.
+
+                **How to read it:** `VALUES` makes a small table out of the values that you write down. Then, for each guest, the join takes only the **newest** price that isn't after their day. Your rates also have a currency, so your join needs a second condition. Type `.quit` to leave DuckDB.
+
+                In plain Python, it's the same idea: take the newest rate that isn't after the day of the order.
 
                 ## Check yourself first
 

@@ -8,6 +8,8 @@ import sys
 import unittest
 from unittest import mock
 
+import duckdb
+
 from tests import helpers
 from tests.helpers import blocks, failed
 from tests.solutions9 import PLAIN, PLAIN_V2, WAREHOUSE
@@ -216,6 +218,8 @@ class GuideTest(Project):
 
     def test_the_first_lines_run(self):
         self.write(blocks("9.3", "python")[0])
+        coffee = duckdb.sql(blocks("9.3", "sql")[0].rstrip().rstrip(";")).fetchall()        # the last known value, on two guests
+        self.assertEqual([(name, float(price)) for name, _day, price in coffee], [("Ana", 2.5), ("Ben", 2.8)])
         command = blocks("9.3")[0].split()[1:]
         said = subprocess.run([sys.executable, *command], cwd=ROOT, capture_output=True, text=True)
         self.assertEqual((said.returncode, said.stdout.split()[:2]), (0, ["Reading", "from"]), said.stderr)

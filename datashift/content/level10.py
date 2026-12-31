@@ -246,6 +246,8 @@ LEVEL = {
 
                 The first time, a window opens, and you sign in to GitHub there. *You should see* this line at the end: `branch 'main' set up to track 'origin/main'`.
 
+                **How to read it:** `git remote add` tells Git where the shared copy is, and gives it the name `origin`. `git push -u` sends your commits there, and remembers the place. From then on, `git push` alone is enough.
+
                 If Git says `remote origin already exists`, use `git remote set-url origin` with the address instead of the first line.
 
                 Reload the page on GitHub. Your README is there, and the diagram is a real picture now.
@@ -407,6 +409,13 @@ LEVEL = {
                 | `run(folder, order(), …)` | writes the orders into a file and runs your pipeline |
                 | `table(folder, "daily_sales.csv")` | reads a result |
 
+                **Do you want to know how they work?** These are the new pieces:
+
+                - `**changes` collects everything that you write as `name=value` in the brackets, and makes a dictionary out of it. `{**normal, **changes}` puts two dictionaries together, and the second one wins. So `order(status="new")` is the normal order with another status.
+                - `*orders` collects all the other values into a list. So you can give `run` one order, or five.
+                - `Path(__file__)` is this file itself. `.parent` is its folder, and `.parent.parent` is the one above it, where your `pipeline.py` is. A `/` between a path and a name goes one step deeper.
+                - `subprocess.run` starts another program, here your pipeline, and waits until it's done. Then `returncode` is its exit code, `stdout` is what it printed, and `stderr` has its error messages.
+
                 ## Step 3. The first real test
 
                 Add this at the end of the file:
@@ -549,7 +558,9 @@ LEVEL = {
                     assert table(tmp_path, "daily_sales.csv")[0]["orders"] == 1
                 ```
 
-                `parametrize` runs the same test once for each value. *You should see* two more tests than before.
+                `parametrize` runs the same test once for each value. The `@` in front means that this line belongs to the function below it, and gives it something extra.
+
+                *You should see* two more tests than before.
 
                 ## Step 2. Test the numbers
 
@@ -915,7 +926,7 @@ LEVEL = {
                 print("Wrote site/index.html")
                 ```
 
-                In this text, `{{` and `}}` stand for normal curly brackets, because single ones are for Python.
+                In this text, `{{` and `}}` stand for normal curly brackets, because single ones are for Python. `€{total:,.2f}` writes the money with two decimals and a comma after every three digits.
 
                 **Your turn:** Maya also wants to see the categories. Read `category_sales.csv`, and show this table **above** the days, with a small title.
 
@@ -970,6 +981,7 @@ LEVEL = {
                 | `permissions:` | What this job is allowed to do, and nothing more |
                 | `upload-pages-artifact` | Pack the folder `site` |
                 | `deploy-pages` | Put it on the internet |
+                | `id: deploy` and `${{ … }}` | The step gets a name, so another line can ask it for the address of your page. That's where the link on GitHub comes from |
 
                 If your pipeline stops because of broken data, the job stops too, and the old page stays online. That's your work from 9.4.
 
