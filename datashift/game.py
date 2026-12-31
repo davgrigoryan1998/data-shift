@@ -15,7 +15,7 @@ from .content.oncall import ONCALL
 from .content.places import ASKED
 from .content.portfolio import PORTFOLIO
 from .paths import BACKUP_DIR, ROOT, SAVE_DIR, SAVE_FILE
-from . import blueprint, experiment, forget, frames, invites, locks, memory, mydata, promo, reports, revenue, streaks, studios, teamwork, visits, watchown, watchsql
+from . import blueprint, experiment, forget, frames, invites, locks, memory, mydata, parts, promo, reports, revenue, streaks, studios, teamwork, visits, watchown, watchsql
 from .watch import examples, film
 
 LOCK = threading.RLock()
@@ -24,7 +24,7 @@ LOCK = threading.RLock()
 RANKS = [
     (0, "Data Intern"), (150, "Junior Data Engineer"), (750, "Data Engineer"), (1450, "Data Engineer II"),
     (2600, "Senior Data Engineer"), (4000, "Staff Data Engineer"), (6000, "Principal Data Engineer"),
-    (7600, "Data Architect"), (11100, "Head of Data"),
+    (7600, "Data Architect"), (11250, "Head of Data"),
 ]
 SKILLS = ["Foundations", "Tools", "SQL", "Python", "Storage", "Ingestion", "Modeling", "Reliability"]
 START_COFFEE = 3
@@ -604,6 +604,16 @@ def open_windows(mid: str) -> dict:
     with LOCK:
         _require_open(load(), m)
     return locks.picture()
+
+
+def table_parts(mid: str) -> dict:
+    """The parts of the player's table, and which of them a query opens, for the live picture in the guide of 3.P."""
+    m = _mission(mid)
+    if "```parts" not in m.get("body", ""):
+        raise GameError("This task has no picture of parts.")
+    with LOCK:
+        _require_open(load(), m)
+    return parts.picture()
 
 
 def promo_tables(mid: str) -> dict:

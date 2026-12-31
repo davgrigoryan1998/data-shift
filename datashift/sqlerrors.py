@@ -919,6 +919,31 @@ class Case:
         return Advice("There was an error earlier in this transaction. Until its end, Postgres refuses everything, also a simple `SELECT`.",
                       "Write `ROLLBACK;`, and start again from `BEGIN;`. The real reason is the first error, further up.")
 
+    def no_part(self, t: str) -> Advice:
+        key = re.search(r"\((\w+)\) = \((.+?)\)", self.detail or self.text)
+        return Advice(f"`{t}` is split into parts, and none of them takes this row" + (f": there's no part for `{key[1]}` = `{key[2]}`." if key else "."),
+                      f"Make the missing part first: `CREATE TABLE … PARTITION OF {t} FOR VALUES FROM (…) TO (…);`. Then try the row again.")
+
+    def part_overlaps(self, new: str, old: str) -> Advice:
+        return Advice(f"Some values of `{new}` already belong to `{old}`. Two parts can't share a value.",
+                      f"Is `{old}` the same month, with another name? Then you don't need the new one. If not, compare the dates: the `TO` of one part is the `FROM` of the next one, and a missing `+00` moves a border by some hours.")
+
+    def part_backwards(self) -> Advice:
+        return Advice("This part ends before it starts, so no row could ever go into it.", "Look at both dates. For December, the end is in January of the **next** year.")
+
+    def key_without_split(self) -> Advice:
+        lost = re.search(r'lacks column "([^"]+)"', self.detail or self.text)
+        column = f"`{lost[1]}`" if lost else "the column that splits the table"
+        return Advice(f"This table is split into parts, and each part only looks after its own rows. So {column} must be in the key, too.",
+                      f"Write it behind the first column: `PRIMARY KEY (…, {lost[1]})`." if lost else "Add it to the `PRIMARY KEY` or to the `UNIQUE`.")
+
+    def default_full(self, old: str) -> Advice:
+        return Advice(f"Rows for the new part are already in `{old}`, the part for everything that fits nowhere else. Postgres doesn't move them by itself.",
+                      f"In one transaction: take `{old}` out with `DETACH PARTITION`, make the new part, and insert the rows of `{old}` into the big table again.")
+
+    def not_split(self, t: str) -> Advice:
+        return Advice(f"`{t}` is an ordinary table in one piece, so it can't get parts.", "That's decided when a table is made: `CREATE TABLE … (…) PARTITION BY RANGE (…)`. Make a new one, and copy the rows into it.")
+
     def lock_wait(self) -> Advice:
         return Advice("Somebody else has this table or this row, and your statement didn't get it in time.",
                       "Look in `pg_stat_activity` for a connection that's `idle in transaction`. As soon as it's finished, run your statement again. It has changed nothing.")
@@ -1179,7 +1204,8 @@ class Case:
 
 # These rules read the message and its DETAIL, and that's enough. The query only makes the answer a little better.
 ALONE = {"time_zone", "union", "deadlock", "broken_off", "lock_wait", "cancelled", "not_in_order", "no_cast", "there_twice", "one_row_twice", "twice_already", "points_nowhere", "still_needed", "empty", "breaks_rule", "old_rows", "own_number", "first_of_each", "needed_by", "no_unique",
-         "two_keys", "other_type", "not_here", "not_alone"}
+         "two_keys", "other_type", "not_here", "not_alone",
+         "no_part", "part_overlaps", "part_backwards", "key_without_split", "default_full", "not_split"}
 # The words of PostgreSQL and of DuckDB -> what to do with them. The names in the groups are the arguments.
 RULES = [(re.compile(rule, re.I), call) for rule, call in (
     (r"unterminated (?:quoted string|string literal|quoted identifier)", "open_text"),
@@ -1253,6 +1279,12 @@ RULES = [(re.compile(rule, re.I), call) for rule, call in (
     (r"Function with name \"?(?P<f>\w+)\"? does not exist", "function"),
     (r"No function matches the given name and argument types '(?P<f>\w+)\((?P<given>.*?)\)'", "function"),
     (r"for the function call \"(?P<f>\w+)\((?P<given>.*?)\)\"", "function"),
+    (r"no partition of relation \"(?P<t>[^\"]+)\" found for row", "no_part"),
+    (r"partition \"(?P<new>[^\"]+)\" would overlap partition \"(?P<old>[^\"]+)\"", "part_overlaps"),
+    (r"empty range bound specified for partition", "part_backwards"),
+    (r"unique constraint on partitioned table must include all partitioning columns", "key_without_split"),
+    (r"updated partition constraint for default partition \"(?P<old>[^\"]+)\" would be violated", "default_full"),
+    (r"\"(?P<t>[^\"]+)\" is not partitioned", "not_split"),
     (r"deadlock detected", "deadlock"),
     (r"current transaction is aborted, commands ignored", "broken_off"),
     (r"canceling statement due to lock timeout|could not obtain lock on", "lock_wait"),

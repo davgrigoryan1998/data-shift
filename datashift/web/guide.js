@@ -666,6 +666,69 @@
     return box;
   }
 
+  // ------------------------------------------------------------ ```parts: the player's table and its months (3.P). "map" shows them, and "ask" also has questions: which months does Postgres open for them?
+  function parts(n, mode) {
+    const box = el("div", "tl pt pt-" + n, el("p", "muted small", "The game looks into your database …"));
+    const text = (s) => s.split("`").map((part, i) => i % 2 ? el("code", null, part) : part);
+    const size = (b) => b >= 1e6 ? (b / 1048576).toFixed(b < 1e7 ? 1 : 0) + " MB" : Math.round(b / 1024) + " kB";
+    const rows = (k) => NUMBER.format(k) + (k === 1 ? " row" : " rows");
+    const month = (m, long) => new Date(m + "-01T12:00:00Z").toLocaleDateString("en-GB", { month: long ? "long" : "short", timeZone: "UTC" });
+    const few = (k) => k < 1000 ? String(k) : Math.round(k / 1000) + "k";
+    let last = "", pressed = 0;
+
+    function draw(p) {
+      const out = [];
+      if (p.old) {
+        out.push(el("div", "pt-old", el("span", null, el("code", null, "log.page_views"), " · in one piece"), el("b", null, rows(p.old.rows) + ", " + size(p.old.bytes))));
+      }
+      if (p.new) {
+        const all = p.parts.reduce((s, x) => s + x.bytes, 0), sum = p.parts.reduce((s, x) => s + x.rows, 0), most = Math.max(1, ...p.parts.map((x) => x.rows));
+        const cols = p.parts.map((x) => {
+          const bar = el("i"), what = x.default ? "rest" : x.month ? month(x.month) : "?";
+          bar.style.height = Math.max(3, x.rows / most * 100) + "%";
+          const col = el("li", "pt-col" + (x.month ? "" : " pt-odd"), el("span", "pt-n", few(x.rows)), el("span", "pt-track", bar), el("span", "pt-month", what));
+          col.title = "log." + x.name + ": " + rows(x.rows) + ", " + size(x.bytes);
+          col.month = x;
+          return col;
+        });
+        const next = p.next ? el("li", "pt-col pt-next", el("span", "pt-n", "none"), el("span", "pt-track"), el("span", "pt-month", month(p.next))) : null;
+        const plot = el("ol", "pt-cols", ...cols, next);
+        out.push(el("div", "pt-new", el("div", "pt-head", el("span", null, el("code", null, "log.views"), " · " + p.parts.length + (p.parts.length === 1 ? " part" : " parts")), el("b", null, rows(sum) + ", " + size(all))),
+          p.parts.length ? plot : el("p", "muted small", "The table has no part yet, so it can't keep a row.")));
+        if (mode === "ask" && p.asks.length) {
+          const code = el("pre", "pt-sql"), count = el("strong", "pg-sum"), say = el("p", "tl-note"), told = el("div", "pg-say", count, say);
+          told.setAttribute("aria-live", "polite");
+          const pick = choose(p.asks.map((a) => ({ name: a.label })), (i) => {
+            const a = p.asks[i], open = cols.filter((c) => a.opens.includes(c.month.name));
+            pressed = i;
+            cols.forEach((c) => { c.classList.toggle("pt-read", open.includes(c)); c.classList.toggle("pt-shut", !open.includes(c)); });
+            code.textContent = a.query;
+            count.textContent = "Opens " + open.length + " of " + cols.length + ", and reads " + size(open.reduce((s, c) => s + c.month.table, 0));
+            verdict(say, { bad: open.length === cols.length && cols.length > 1, note: a.says });
+          });
+          if (pressed) pick.children[pressed].click();
+          out.splice(out.length - 1, 0, pick, code);
+          out.push(told);
+        } else if (p.next) {
+          out.push(el("p", "muted small", "There's no part for " + month(p.next, true) + " yet. A row from " + month(p.next, true) + " couldn't be saved."));
+        }
+      } else if (!p.note) out.push(el("p", "muted small", "There's no table log.views yet."));
+      if (p.note) { const bad = el("p", "tl-note bad"); bad.append(ICON("x"), el("span", null, ...text(p.note))); out.push(bad); }
+      return out;
+    }
+
+    box.follow = (load) => live(box, async () => {
+      let p;
+      try { p = await load(); } catch (e) { p = { error: e.message }; }
+      const now = JSON.stringify(p);
+      if (now === last) return;
+      last = now;
+      if (p.error) { const bad = el("p", "tl-note bad"); bad.append(ICON("x"), el("span", null, ...text(p.error))); box.replaceChildren(bad, el("p", "muted small", "The picture looks again whenever you come back to this page.")); return; }
+      box.replaceChildren(...draw(p));
+    });
+    return box;
+  }
+
   // ------------------------------------------------------------ ```locks: every window that works in the player's database, and who waits for whom.
   // The guide has this picture several times. Only the ones on the screen ask, about once in a second, because things change while the player types elsewhere.
   function locks(n) {
@@ -1714,6 +1777,7 @@
     root.querySelectorAll('pre.code[data-lang="tables"]').forEach((pre) => pre.replaceWith(tables()));
     root.querySelectorAll('pre.code[data-lang="players"]').forEach((pre) => pre.replaceWith(players(pre.textContent)));
     root.querySelectorAll('pre.code[data-lang="visits"]').forEach((pre) => pre.replaceWith(appVisits()));
+    root.querySelectorAll('pre.code[data-lang="parts"]').forEach((pre, n) => pre.replaceWith(parts(n, pre.textContent.trim())));
     root.querySelectorAll('pre.code[data-lang="locks"]').forEach((pre, n) => pre.replaceWith(locks(n)));
     root.querySelectorAll('pre.code[data-lang="streaks"]').forEach((pre) => pre.replaceWith(streaks()));
     root.querySelectorAll('pre.code[data-lang="forget"]').forEach((pre) => pre.replaceWith(forget(pre.textContent.trim())));

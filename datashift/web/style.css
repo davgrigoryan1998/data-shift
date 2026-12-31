@@ -798,6 +798,30 @@ a.task-row:hover { border-color: var(--line-2); transform: translateX(3px); }
 .vi-keys i { position: static; margin: 0; animation: none; }
 .vi-keys .vi-visit { width: 24px; height: 16px; border-radius: 5px; }
 
+/* a table and its months (3.P). A question lights the months up that Postgres opens */
+.pt { --c: var(--t-sql); }
+.pt-old, .pt-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 14px; font-size: 0.92rem; }
+.pt-old b, .pt-head b { font-variant-numeric: tabular-nums; }
+.pt-old { padding: 13px 15px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface-3); }
+.pt-new { display: flex; flex-direction: column; gap: 14px; padding: 13px 15px; border: 1.5px solid color-mix(in oklab, var(--c) 55%, var(--line)); border-radius: 12px; background: var(--surface); }
+.pt .pt-cols { display: flex; flex-direction: row; gap: 6px; max-width: none; margin: 0; padding: 0; list-style: none; }
+.pt .pt-col { display: flex; flex: 1 1 0; flex-direction: column; align-items: stretch; gap: 5px; min-width: 0; max-width: 92px; margin: 0; padding: 0; text-align: center; font-size: 0.8rem; font-variant-numeric: tabular-nums; transition: opacity 0.35s; }
+.pt-track { display: flex; align-items: flex-end; height: 112px; border-radius: 8px; background: var(--surface-3); overflow: hidden; }
+.pt-track i { width: 100%; border-radius: 8px; background: var(--c); transition: height 0.5s, background 0.35s; }
+.pt-n { color: var(--muted); }
+.pt-month { font-weight: 600; }
+.pt-odd .pt-track i { background: var(--bad); }
+.pt-next .pt-track { box-sizing: border-box; border: 2px dashed var(--line-2); background: none; }
+.pt-next .pt-month { color: var(--muted); font-weight: 400; }
+.pt-read .pt-track i { background: var(--brand); }
+.pt-shut { opacity: 0.38; }
+.pt .pt-sql { margin: 0; padding: 11px 14px; border-radius: 10px; background: var(--surface); font: 0.84rem/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .pt .pt-cols { gap: 3px; }
+  .pt .pt-col { font-size: 0.68rem; }
+  .pt-old, .pt-new { padding: 11px; }
+}
+
 /* who waits for whom (3.T): one card for each window. The one that holds the others up is at the top, and they hang below it */
 .lk { --open: var(--gold-ink); --wait: var(--t-sql); }
 .lk-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; }

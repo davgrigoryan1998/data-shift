@@ -33,6 +33,7 @@ class NoStage(Exception):
 
 class Stage:
     """A small database for the rehearsal. It lives for some seconds."""
+    SETUP = "CREATE SCHEMA wallet;" + wallets.CREATE
 
     def __enter__(self) -> Stage:
         import psycopg
@@ -45,7 +46,7 @@ class Stage:
         try:
             self.admin.execute(f"CREATE DATABASE {self.name}")
             self.db = self.connect()
-            self.db.execute("CREATE SCHEMA wallet;" + wallets.CREATE)
+            self.db.execute(self.SETUP)
         except psycopg.Error as exc:
             self.__exit__()
             raise NoStage(str(exc).strip().splitlines()[0]) from exc

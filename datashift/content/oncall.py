@@ -509,6 +509,21 @@ ONCALL = [
                  "A second `UPDATE` at the end, for the invoices that were sent twice"],
      "answer": 2,
      "explain": "Between the SELECT and the UPDATE, the second job finds the same invoice. With `FOR UPDATE`, the row belongs to the first one until its COMMIT, and `SKIP LOCKED` lets the second one take the next row and not wait."},
+    {"id": "oc-new-month", "after": "3.P", "difficulty": 2, "npc": "sam", "title": "00:01, and every login fails",
+     "text": md("""
+        It's 1 January, one minute after midnight. Nobody can log in any more, because the app can't save the login:
+
+        ```
+        ERROR: no partition of relation "logins" found for row
+          Detail: Partition key of the failing row contains (logged_in_at) = (2027-01-01 00:00:02+00).
+        ```
+
+        The table has twelve parts, from January to December 2026. What do I do first?
+     """),
+     "options": ["Start the database again, so that it reads the new year", "Drop the part for January 2026, because it has the same name as the new month",
+                 "Create the part for January 2027, and then find out why the job for it didn't run", "Write the logins of tonight with the date of yesterday, and move them tomorrow"],
+     "answer": 2,
+     "explain": "One `CREATE TABLE … PARTITION OF` and the logins work again. After that comes the real repair: a job that makes the parts months in advance, and an alert when one is missing."},
     {"id": "oc-clean-merge", "after": "3.G", "difficulty": 2, "npc": "jonas", "title": "Two good changes, one broken night",
      "text": md("""
         Yesterday, two pull requests were merged into the pipeline, one after the other. Both had a review, both were tested, and there was no conflict. At 03:00, the job stopped:

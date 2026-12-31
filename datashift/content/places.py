@@ -22,6 +22,7 @@ ASKED = {
     "3.2": {"watermark": 4, "twice": 7, "scale": 8},
     "3.E": {"order": 3, "date": 3, "every": 5},
     "3.T": {"lost": 3, "guilty": 5, "again": 6},
+    "3.P": {"size": 2, "edge": 4, "opens": 5, "default": 7},
     "3.G": {"both": 4, "clean": 5, "gone": 6, "force": 7},
     "4.3": {"bad_day": 3},
     "4.4": {"small": 6},

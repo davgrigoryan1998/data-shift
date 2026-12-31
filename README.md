@@ -137,7 +137,7 @@ Do you have an error message? Paste it into the box at the top of the same page,
   - It reads ads in English, and simple ones in Russian. The reader works with fixed rules, without AI, so press the marked words and check if it understood the ad.
 - **🗓️ Your plan.** Say how many hours you have in a normal week, and every level gets a date: when Level 1 is done, when job ads start to fit you, when the whole course is done.
   - You choose hours, not days. All dates count again from today, so a week without time only moves the plan, and there's nothing to catch up on.
-  - The whole course is about 110 hours of work. That number and the time of every task are guesses. After three finished tasks, the game uses your own speed.
+  - The whole course is about 111 hours of work. That number and the time of every task are guesses. After three finished tasks, the game uses your own speed.
   - **How much time do you have now?** On the home page, choose 15 minutes, 30 minutes, one hour or two, and the game picks what fits: review cards, an alert, and the next steps of your task. It remembers which steps you've ticked.
 - **📄 Portfolio.** On the Career page, the game writes `PORTFOLIO.md`: what you built, with links to your own code. Commit it with your work.
 
@@ -148,7 +148,7 @@ Do you have an error message? Paste it into the box at the top of the same page,
 | 0 | Onboarding | What a data engineer does, your tools | playable |
 | 1 | The First Database | Source systems, Postgres, Python from zero (first script to functions), SQL from zero (`SELECT` to `LEFT JOIN`), Git (commits and branches) | playable |
 | 2 | Storage and File Formats | CSV, JSON, Parquet, partitions, DuckDB, files that are bigger than the memory, Python classes, pandas, idempotency | playable |
-| 3 | Moving Data | Full and incremental loads into a DuckDB warehouse, watermarks, upserts, slow queries and indexes, transactions and locks, Git in a team (conflicts, lost commits), reconciliation, CDC | playable |
+| 3 | Moving Data | Full and incremental loads into a DuckDB warehouse, watermarks, upserts, slow queries and indexes, transactions and locks, partitioned tables, Git in a team (conflicts, lost commits), reconciliation, CDC | playable |
 | 4 | The Data Warehouse | How warehouses work and charge, window frames, cohort retention, comparing two versions of a report, app events in JSON (visits and a funnel), streaks in the player's own time zone, recursive queries (trees, circles and connected accounts), A/B tests, the numbers of a casino (NGR and RTP), marts | playable |
 | 5 | Data Modeling with dbt | dbt staging and marts, tests, one big sheet into tables with keys and rules (normal forms), star schema, history with snapshots (SCD type 2), seeds, data contracts | playable |
 | 6 | Automation with Airflow | Airflow in Docker, DAGs, schedules, retries, Linux on the command line (a server with a full disk), alerts, clearing failed runs | playable |
@@ -194,6 +194,7 @@ data-shift/
 - Task 2.D runs copies of your `pipelines/goodwill.py` in a temporary folder: the check on files of another month, and the picture in the guide on a copy of yours, again after every change. The picture stops after each line to look at the tables. All its players are made up.
 - Task 3.G makes a practice repository of its own: `data/night-report.git`, and your copy, the folder `night-report` next to `data-shift`. If it's already there, nothing is written over it. The check and the picture only read them, and your own project's history isn't touched.
 - Task 3.T writes two tables with made-up wallets into a new schema of your own database, `wallet`. Its live picture only reads who's connected, who has an open transaction and who waits. For the check, your job runs in a small empty database next to yours (`datashift_check_…`), which the game deletes some seconds later.
+- Task 3.P writes a table with a million made-up page views into another schema of its own, `log` (about 80 MB, and you drop it at the end). Its live picture reads the parts and asks Postgres for the plans of three queries. The check tries your two files in the same kind of small empty database as in 3.T.
 - Task 4.D writes a file of its own, `data/two_reports.duckdb`, and never touches your warehouse. Its check and its picture run your two files, `sql/4.D_new_report.sql` and `sql/4.D_compare.sql`, on a copy of the bets in the memory. There, they can't read or write any other file.
 - Task 4.F does the same with the events of an app: `data/app_taps.duckdb`, and your files `sql/4.F_events.sql`, `sql/4.F_visits.sql` and `sql/4.F_funnel.sql`. All its players are made up.
 - Task 4.S works the same way: `data/streaks.duckdb`, and your files `sql/4.S_days.sql`, `sql/4.S_streaks.sql` and `sql/4.S_calendar.sql`. All its players and bets are made up.
@@ -213,7 +214,7 @@ data-shift/
 - Level 11 starts an S3-compatible storage (RustFS) and Apache Spark in Docker, on your own computer only: all ports are bound to `127.0.0.1`. No account, no credit card, no bill. The checks only read, or try doors in a way that changes nothing.
 - Task 11.T builds a small Postgres in Docker with Terraform, on `127.0.0.1:5441`. The game only asks Terraform for a plan, on copies of your files in a temporary folder that it deletes at once. Your passwords and your state never leave the game's server. Only `python -m datashift.tools.late_change`, which you start yourself, changes something: two rights of the user `priya` on this small server.
 - Level 12 starts Apache Kafka and a website for it in Docker, also only on `127.0.0.1`. The partner's API is a small web server on your own computer, and it runs only while you want it to.
-- Level 12 also runs copies of your scripts against a small API and a small Kafka of the game's own. For the consumers, it makes an empty database next to yours (`datashift_check_…`) and deletes it some seconds later. Only these checks and the one of 3.T ever write anything to your Postgres, and your own tables are only read.
+- Level 12 also runs copies of your scripts against a small API and a small Kafka of the game's own. For the consumers, it makes an empty database next to yours (`datashift_check_…`) and deletes it some seconds later. Only these checks and the ones of 3.T and 3.P ever write anything to your Postgres, and your own tables are only read.
 - One tool does write to your database, and only when you run it: `python -m datashift.tools.app_activity` (Levels 3, 5 and 7) acts like Playline's app: bets come in and get settled, players sign up or move to another country.
 - `.env` and your saved progress are in `.gitignore`. Keep it that way.
 

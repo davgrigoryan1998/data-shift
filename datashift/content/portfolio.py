@@ -40,6 +40,8 @@ PORTFOLIO = {
             "files": ["sql/3.E_indexes.sql"]},
     "3.T": {"title": "A payout job that never pays twice", "text": "Rebuilt a job that pays bonuses into wallets in Postgres. It marks and pays them in one statement (UPDATE … RETURNING), so a crash, a second run or two jobs at the same time don't change the result. Also found and ended a forgotten transaction that had blocked a table.",
             "files": ["sql/3.T_pay_bonuses.sql"]},
+    "3.P": {"title": "A table that forgets on time", "text": "Split a table with a million page views into monthly partitions in Postgres. Old months are dropped in milliseconds instead of deleted row by row, queries about one week open one part, and a script that's safe to run twice prepares each new month.",
+            "files": ["sql/3.P_views.sql", "sql/3.P_new_month.sql"]},
     "3.4": {"title": "Daily KPIs from the warehouse", "text": "Clarified a vague request, then built daily settled GGR by UTC settlement date from the warehouse, matching the source.",
             "files": ["sql/3.4_daily.sql"]},
     "3.G": {"title": "Teamwork in one repository", "text": "Solved a merge conflict so that both changes survived, found a merge that was clean for Git but showed amounts 100 times too big, and recovered a lost commit with the reflog.",
