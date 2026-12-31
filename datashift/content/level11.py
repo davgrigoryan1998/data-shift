@@ -277,6 +277,8 @@ LEVEL = {
                 ```
 
                 - `boto3.client("s3", …)` is the connection. Without the line `endpoint_url`, it would go to the real Amazon.
+                - `page.get("Contents", [])` is the list of objects on this page. An empty bucket has no `Contents`, so then you get the empty list `[]`, and the loop has nothing to do.
+                - `rglob("*.parquet")` finds all files with this ending, also in the folders below. `relative_to(SOURCE)` cuts off the start of the path, so `data/app/events/…` becomes `events/…`. That's the key in the lake.
                 - `list_objects_v2` gives you at most 1,000 names at once. The **paginator** asks again until it has them all. Many people forget this, and then the code works in a test and fails with file number 1,001.
                 - `as_posix()` writes the path with `/`, also on Windows.
 
@@ -471,7 +473,9 @@ LEVEL = {
                 attempt("write to events/", lambda: priya.put_object(Bucket=BUCKET, Key="events/_test.txt", Body=b"hello"))
                 ```
 
-                `lambda:` puts an action into a small package, so that `attempt` can start it later, and catch the error. Run it:
+                `lambda:` puts an action into a small package, so that `attempt` can start it later, and catch the error. `ClientError` is what `boto3` raises when the lake says no, and `error.response` has the reason. The `b` in `b"hello"` makes bytes out of the text, because files are made of bytes.
+
+                Run it:
 
                 ```
                 python pipelines/try_reader.py
@@ -613,6 +617,8 @@ LEVEL = {
                 - `httpfs` is the part of DuckDB that reads over the network. The first time, it downloads 17 MB.
                 - `CREATE SECRET` tells DuckDB where the lake is, and which keys it should use. DuckDB forgets it when the script ends.
                 - `EXPLAIN ANALYZE` runs a query and tells you what it did. We take two numbers from it: how much came in over the network, and with how many requests (`#GET`).
+                - `re.search` looks for a pattern in this long text. `\\d+` stands for one or more digits, and `group(1)` is the part that the brackets in the pattern have found.
+                - `max(…)` around each column in question 1 has only one reason: DuckDB must really read all of them.
                 - Each question gets a new connection. Otherwise DuckDB would remember parts of the last answer, and the comparison wouldn't be fair.
 
                 ## Step 2. Your question
@@ -828,6 +834,10 @@ LEVEL = {
 
                 A **DataFrame** like `events` is a table. `groupBy` and `agg` do the same as `GROUP BY` in SQL, and `F` has the functions. `F.when(is_bet, 1)` means `CASE WHEN … THEN 1 END`.
 
+                - `getOrCreate` starts Spark, or takes the one that's running already.
+                - `F.col("event_type")` is a column, and `.alias("events")` gives the result a name, like `AS` in SQL.
+                - `.mode("overwrite")` replaces the result of the last run. Without it, the second run stops, because the folder is there already. With `"append"`, everything would be in there twice.
+
                 **Your part:** two more columns, one line each:
 
                 - `staked`: the sum of `amount`, but only for bets. Deposits have an amount, too, and they don't belong here.
@@ -988,6 +998,8 @@ LEVEL = {
                 - **steps:** `lag` gets the time of the event before, for each player.
                 - **numbered:** a pause of more than 30 minutes counts as 1. The running count gives each visit a number.
                 - **visits:** one row per visit, with its first and last event.
+
+                At the end, `timestampdiff(MINUTE, …)` counts the full minutes between two moments.
 
                 ```
                 docker compose run --rm spark play_sessions.py

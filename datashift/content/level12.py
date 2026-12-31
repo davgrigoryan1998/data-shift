@@ -237,6 +237,7 @@ LEVEL = {
                 - `params` is the part of the address after the `?`. `{"limit": 100}` becomes `?limit=100`.
                 - `timeout=10`: if there's no answer after ten seconds, stop with an error. Without this, a script can hang for hours, and nobody notices.
                 - `raise_for_status()` turns a "no" (`4…` or `5…`) into an error. Without it, your script would go on with the text of the error, as if it was data.
+                - `matches += page["data"]` adds all matches of this page to the end of the list.
                 - We save one JSON object per line, exactly as we got it. This format is called **JSON Lines**. If we find a mistake in our own code later, we still have the original.
 
                 **Your part:** the `break` at the end always leaves the loop after the first page. Change this. `page["next_cursor"]` is the text from step 3, or `None` on the last page. If there's a next page, put the text into `params["cursor"]`, and the loop asks again.
@@ -425,6 +426,7 @@ LEVEL = {
                 - `matches` is a dictionary with the ID as the key. So there's always only one version of each match.
                 - `elif answer.status_code < 500`: here come the good answers, and also `401` and `404`. For those, `raise_for_status()` stops the script at once.
                 - `new_file.replace(TARGET)`: we first write a second file, and then swap them in one moment. If the script breaks in the middle, the old file is still complete.
+                - `raise SystemExit(…)` prints the text and ends the script with an error, like `sys.exit` in 9.4.
 
                 **Your parts:**
 
@@ -658,6 +660,7 @@ LEVEL = {
                 - `group.id` is the name on the bookmark. Kafka remembers for each **group** how far it has read.
                 - `auto.offset.reset` is only for a group without a bookmark: `earliest` starts at the first line, and `latest` waits for new ones.
                 - `poll(1.0)` waits up to one second for the next message. `None` means: nothing yet.
+                - Kafka knows nothing about JSON or text. A message is only bytes, and `.decode()` makes text out of them.
 
                 Run it **twice**. Each time, it takes some seconds until Kafka has given it its partitions:
 
@@ -827,6 +830,7 @@ LEVEL = {
                 ```
 
                 - `consume(200, timeout=1.0)` gives you up to 200 messages at once. Saving them together is much faster than one by one.
+                - `except KeyboardInterrupt` catches your `Ctrl+C`, so the program ends without a long error. The lines below `finally` run in every case, also when the program stops with an error. There, the consumer says goodbye to Kafka.
                 - `%(stake)s` takes the value with the name `stake` from each bet. Never put values into the SQL yourself.
                 - `"enable.auto.commit": False`: normally, the library moves the bookmark by itself, every five seconds. It doesn't know if your database was quick enough. So we switch this off.
 
@@ -1027,6 +1031,8 @@ LEVEL = {
 
                 - `readStream` and `writeStream`, and not `read` and `write`.
                 - `from_json` turns the text of the message into columns.
+                - `dropDuplicatesWithinWatermark` keeps each `bet_id` once. Spark can't remember all bets forever, so it only remembers them for as long as the watermark says.
+                - `F.window` makes a column called `window`, with a `start` and an `end`. That's why the line below your part takes `window.start`.
                 - `maxOffsetsPerTrigger`: take 2,000 messages at a time. So the watermark moves in small steps, as it would on a live evening.
                 - `outputMode("append")`: write a window once, when it's closed, and never touch it again.
                 - `checkpointLocation`: Spark's own bookmark. It also keeps the windows that are still open. After a crash, Spark goes on from here.
@@ -1083,6 +1089,8 @@ LEVEL = {
                 GROUP BY 1
                 ORDER BY 1;
                 ```
+
+                `date_bin` puts each time into its box of five minutes. The last value says where the counting starts. `GROUP BY 1` means: by the first column.
 
                 (DBeaver may show the times in your own time zone. The order is the same.) One line is different from Spark's. Some phones came back only in extra time, with bets from the **first half**. For Spark, this window was closed long ago.
 
@@ -1240,6 +1248,8 @@ LEVEL = {
                                 except ValueError as problem:
                                     put_aside(message, problem)
                     ```
+
+                    **How to read it:** `raise ValueError(…)` says "this bet is broken", and the loop catches it with `except ValueError`. Half a message lands there too: the error of `json.loads` is a special kind of `ValueError`. All other errors still stop the program, and that's good. If the database is down, no bet is broken.
 
                     **Your parts:**
 

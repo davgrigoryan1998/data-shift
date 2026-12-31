@@ -120,6 +120,7 @@ TERRAFORM_TASK = {
         - Terraform itself knows no Docker and no Postgres. For each of them, it needs a helper, a **provider**. There's one for nearly everything: Amazon, Google, Snowflake, GitHub.
         - A **variable** gets its value from outside. Terraform reads `terraform.tfvars` by itself. `sensitive` means: don't show it on the screen.
         - A **resource** is one thing that should exist. First comes its kind, and then a name that only this file uses: `docker_volume` and `data`.
+        - `~> 4.7` means: version 4.7 or a newer one, but not 5. A new first number often means that old files don't work anymore.
         - The volume is the **disk**. The container is the server that uses it. If the container goes, the disk stays.
         - `docker_volume.data.name` is a **reference**: "the name of that disk". So Terraform knows that it has to build the disk first. The order in the file doesn't matter.
 
