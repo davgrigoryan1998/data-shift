@@ -111,7 +111,7 @@ SERVER_TASK = {
 
         ## Step 3. Who fills the disk?
 
-        `du` measures files and folders. Sort them by size, and take the last six:
+        `du` measures files and folders. Sort them by size, and take the last six. The `|` hands the result of one command to the next one. You'll see how that works in step 4:
 
         ```bash
         du -ah . | sort -h | tail -6
@@ -166,7 +166,7 @@ SERVER_TASK = {
 
         ## Step 4. A question for the log
 
-        Sam wanted to know which part of the app has so many errors. For that, nobody needs a new program. The app writes a log every day, and the answer is in there. The newest one is the last in the list, so put its name into a variable, and look at its first lines:
+        Sam wanted to know which part of the app has so many errors. For that, nobody needs a new program. The app writes a log every day, and the answer is in there. The newest one is the last in the list, so put its name into a variable, and look at its first lines. `$( … )` runs the command inside, and gives you what it says. `head -3` shows the first three lines, and `wc -l` counts all of them:
 
         ```bash
         log=$(ls logs/app/*.log | tail -1)
@@ -284,7 +284,9 @@ SERVER_TASK = {
         head -1 export.sh | cat -A
         ```
 
-        *You should see* `#!/bin/bash^M$`. The first line of a script says which program runs it. The `$` is the end of the line, and that's fine. The `^M` isn't: **Windows ends a line with two invisible letters, and Linux with one.** Sam changed the script on a Windows laptop. So now Linux looks for a program that's called `bash^M`, and there isn't one. Remove this letter at the end of every line:
+        *You should see* `#!/bin/bash^M$`. The first line of a script says which program runs it. The `$` is the end of the line, and that's fine. The `^M` isn't: **Windows ends a line with two invisible letters, and Linux with one.** Sam changed the script on a Windows laptop. So now Linux looks for a program that's called `bash^M`, and there isn't one.
+
+        **Remove this letter at the end of every line.** `sed` changes text, and `-i` does it in the file itself. `s/old/new/` replaces the old text with the new one. Here, the old text is `\\r$`, a `^M` at the end of a line, and the new one is empty:
 
         ```bash
         sed -i 's/\\r$//' export.sh
@@ -302,7 +304,7 @@ SERVER_TASK = {
 
         *You should see* `done: 0 bets`, and `0`. Every program ends with a number, its **exit code**: `0` means "everything went well", and each other number means "something was wrong". Airflow, cron and GitHub Actions look only at this number. A Bash script goes on after a mistake, and its own number is the one of its last command. Here, that's `echo`, and `echo` always works.
 
-        One line changes that. Write it into the second line of the script, and ask again:
+        One line changes that. `sed` can also put it into the script: `2i` means "insert this as line 2". Then ask again:
 
         ```bash
         sed -i '2i set -euo pipefail' export.sh
@@ -313,7 +315,7 @@ SERVER_TASK = {
 
         *You should see* no `done` this time, and `1`. **How to read it:** `-e` stops the script at the first command that fails. `-u` stops it at a variable that doesn't exist, for example one with a typing mistake. `-o pipefail` also notices a mistake in the middle of a pipe.
 
-        Remove the empty file from your experiment. Then make all three days again. Put **your** days into the loop:
+        Remove the empty file from your experiment. Then make all three days again. Put **your** days into the loop. It takes one day after the other, calls it `day`, and runs everything between `do` and `done` with it. As in `$log`, the `$` gives you the value:
 
         ```bash
         rm out/bets_2030-01-01.csv
@@ -345,7 +347,7 @@ SERVER_TASK = {
         find logs/app -name "*.log" -mtime +7
         ```
 
-        *You should see* 12 files. `-mtime +7` means: changed more than 7 full days ago. When a `find` shows the right files, you can let it do something with them. With `-exec gzip {} +` at its end, it gives all of them to `gzip`, which makes a file about five times smaller and calls it `.log.gz`.
+        *You should see* 12 files. `-mtime +7` means: changed more than 7 full days ago. When a `find` shows the right files, you can let it do something with them. With `-exec gzip {} +` at its end, it gives all of them to `gzip` (the `{}` stands for the files that it has found), which makes a file about five times smaller and calls it `.log.gz`.
 
         **Now you:** don't type that on the server. A script belongs in Git, so write it on your own computer. In VS Code, create a folder `server` in your project, and in it `clean_logs.sh`:
 

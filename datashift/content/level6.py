@@ -180,7 +180,7 @@ LEVEL = {
                 RUN python -m venv /home/airflow/dbt-venv && /home/airflow/dbt-venv/bin/pip install --no-cache-dir dbt-duckdb
                 ```
 
-                **How to read it:** `FROM` is the image you start with. Each `RUN` is a command that Docker runs once, while it builds your image. The result stays in the image, so your tools are already there every time the container starts.
+                **How to read it:** `FROM` is the image you start with. Each `RUN` is a command that Docker runs once, while it builds your image. The result stays in the image, so your tools are already there every time the container starts. `--no-cache-dir` tells pip not to keep the downloaded files, so the image stays smaller. `&&` means "and then, if that worked": first make the virtual environment, then install dbt in it.
 
                 Now create two empty folders inside `airflow`: `dags`, for your pipelines, and `logs`. Airflow will write its logs there, so you and the game can read them.
 
@@ -212,6 +212,7 @@ LEVEL = {
                 - `AIRFLOW__CORE__LOAD_EXAMPLES: "false"` hides Airflow's example pipelines, so you see only yours. `PYTHONUNBUFFERED: "1"` lets it write every log line immediately, and not in big blocks.
                 - `POSTGRES_HOST: db`: for a container, `localhost` is the container itself. Your database is another container, and its address is the name of its service: `db`. There it always listens on port 5432.
                 - `.:/opt/project` puts your whole project folder inside the container, so Airflow can run your scripts and your dbt project.
+                - `depends_on: db` starts the database first, and then Airflow.
 
                 Save the file. Before you start anything, let Docker read it. In the VS Code terminal, in the project folder:
 
@@ -325,7 +326,7 @@ LEVEL = {
                     parser.add_argument("--batch-id", help="the id for this load, for example an Airflow run id")
                 ```
 
-                Then change the line that makes the batch id. It should use yours if there is one, and make its own if there isn't:
+                Then change the line that makes the batch id. It should use yours if there is one, and make its own if there isn't. That's what `or` does here: it takes the left value, and only if that's empty, the right one:
 
                 ```python
                     batch_id = args.batch_id or datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
@@ -382,6 +383,8 @@ LEVEL = {
 
                 - Each `BashOperator` is one task: a command, and the folder where it runs (`cwd`). They're the commands that you've typed until now.
                 - `{{ run_id }}` is a template. Airflow puts the real run id there, just before the command starts.
+                - Only the dbt command has an `f` in front, because Python fills in `{DBT}`. The first command has none, so Python leaves `{{ run_id }}` alone, and Airflow can fill it in.
+                - `--profiles-dir .` tells dbt that `profiles.yml` is in this folder. The dot means "here".
                 - `--target-path target/airflow` gives Airflow's dbt its own folder. dbt keeps its working files in `dbt/target`. Airflow's dbt runs on Linux and yours on Windows, and one can crash on the other one's files.
                 - `dbt build` also takes the snapshot of the players from Task 5.H. So from now on, Airflow remembers every hour who moved, without you.
                 - `default_args` counts for every task: if it fails, try 2 more times, with a minute in between.
@@ -632,7 +635,7 @@ LEVEL = {
                                             "run_id": ti.run_id, "try_number": ti.try_number}) + "\\n")
                 ```
 
-                `context` is a dictionary with everything Airflow knows about the run. `ti` is the **task instance**: this task, in this run.
+                `context` is a dictionary with everything Airflow knows about the run. `ti` is the **task instance**: this task, in this run. `json.dumps` turns a dictionary into one line of JSON text, and `"\\n"` ends the line. The `"a"` in `open` means *append*: each alert is added at the end of the file. With `"w"`, it would replace all the older ones.
 
                 Airflow doesn't know your function yet. Add it to `default_args`, so it counts for all four tasks:
 
