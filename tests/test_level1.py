@@ -203,7 +203,7 @@ class RealPostgresTest(unittest.TestCase):
     def test_same_seed_same_data(self):
         """1.B, with the mistakes that its table of clues describes."""
         right = helpers.generator("1.B")
-        command = blocks("1.B")[0].split()[2:]
+        command = next(b for b in blocks("1.B") if b.startswith("python generator") and "--seed" in b).split()[2:]
         look = blocks("1.B", "sql")[0]
 
         def changed(code: str) -> list[str]:
