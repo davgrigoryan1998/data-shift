@@ -691,6 +691,42 @@ a.task-row:hover { border-color: var(--line-2); transform: translateX(3px); }
 .sq-key .sq-extra { background: var(--t-lore); }
 @media (prefers-reduced-motion: reduce) { .sq-map rect { transition: none; } }
 
+/* what's in the player's own database (1.3 and 1.5). Its map has the boxes of 5.N, and every table has one colour, also at the numbers that point to it */
+.db { gap: 18px; }
+.db .tl-name { margin: 0 0 6px; }
+.db .er-players { --c: var(--t-sql); } .er-bets { --c: var(--t-field); } .db .er-games { --c: var(--t-puzzle); } .er-transactions { --c: var(--t-lore); }
+.db-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 30px; }
+.db-bars, .db-kept { display: grid; gap: 6px; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.db-bar { display: grid; grid-template-columns: 86px minmax(0, 1fr) 46px; gap: 10px; align-items: center; }
+.db-kept .db-bar { grid-template-columns: 140px minmax(0, 1fr) 74px; }
+.db-bar b { text-align: right; }
+.db-track { position: relative; height: 14px; border-radius: 5px; background: var(--surface-3); overflow: hidden; }
+.db-track i { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 5px; background: var(--t-sql); transition: width 0.5s, left 0.5s; }
+.db-zero::after { content: ""; position: absolute; top: 0; bottom: 0; left: calc(50% - 1px); width: 2px; background: var(--muted); }
+.db-zero i { background: var(--brand); } .db-zero i.db-minus { background: var(--bad); }
+.db-months { display: flex; align-items: flex-end; gap: 3px; height: 74px; border-bottom: 1px solid var(--line-2); }
+.db-months i { flex: 1; min-width: 0; border-radius: 4px 4px 0 0; background: var(--t-sql); transition: height 0.5s; }
+.db-ends { display: flex; justify-content: space-between; margin-top: 4px; color: var(--muted); font-size: 0.8rem; }
+.db-one { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding-top: 16px; border-top: 1px solid var(--line); }
+.db-cards { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr); gap: 12px; align-items: center; align-self: stretch; }
+.db-players .db-cards { grid-template-columns: minmax(0, 420px); }
+.db-card { overflow: hidden; padding: 12px 0 7px; border: 1px solid color-mix(in oklab, var(--c) 50%, var(--line)); border-radius: 13px; background: var(--surface); box-shadow: inset 0 4px 0 var(--c); }
+.db-card strong { display: block; padding: 0 13px 5px; font-size: 0.95rem; }
+.db-field { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; padding: 3px 13px; font-size: 0.88rem; }
+.db-field .er-mono { color: var(--muted); }
+.db-field b { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.db-link { background: color-mix(in oklab, var(--c) 20%, var(--surface)); }
+.db-link .er-mono { color: var(--text); }
+.db-says { margin: 0; font-weight: 600; }
+@media (max-width: 640px) {
+  .db-two, .db-cards { grid-template-columns: minmax(0, 1fr); }
+  .db-card.er-bets { order: -1; }
+  .db-kept .db-bar { grid-template-columns: 118px minmax(0, 1fr) 66px; font-size: 0.84rem; }
+  .db-bets .db-cards { gap: 9px; }
+  .er-map.db-map > .er-bets { order: 1; } .er-map.db-map > .er-players { order: 2; } .er-map.db-map > .er-games { order: 3; } .er-map.db-map > .er-transactions { order: 4; }
+}
+@media (prefers-reduced-motion: reduce) { .db-track i, .db-months i { transition: none; } }
+
 /* the player's own tables: a map with keys, and eight accidents. Every table has one colour, also at the columns of the sheet */
 .er { --c: var(--line-2); gap: 18px; }
 .er .tl-name { margin: 0; }

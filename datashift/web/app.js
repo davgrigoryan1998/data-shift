@@ -679,6 +679,8 @@
     el.querySelectorAll(".can-watch").forEach((box, n) => FILM.attach(box, m.id + "/" + n, () => api("/api/missions/" + m.id + "/watch/" + n)));
     livePicture(el, m, ".mm", "memory");
     livePicture(el, m, ".er", "tables");
+    el.querySelectorAll(".db").forEach((box) => { box.one = () => api("/api/missions/" + m.id + "/one-row"); });
+    livePicture(el, m, ".db", "mydata");
     livePicture(el, m, ".sq", "players");
     livePicture(el, m, ".vi", "visits");
     livePicture(el, m, ".fu", "visits");

@@ -330,90 +330,172 @@
     return box;
   }
 
+  // ------------------------------------------------------------ tables as boxes, with a line from every foreign key to its primary key (5.N and 1.5)
+  const erParts = (s) => s.split(/(?<=_)/).flatMap((part, i) => i ? [document.createElement("wbr"), part] : [part]);      // a narrow box breaks a name after its _
+  const erMono = (s) => el("span", "er-mono", ...erParts(s));
+  // A guide gives every <ul> dots and a margin, so these lists are made of <div>s.
+  const erItem = (cls, ...kids) => { const e = el("div", cls, ...kids); e.setAttribute("role", "listitem"); return e; };
+  const erList = (cls, ...kids) => { const e = el("div", cls, ...kids); e.setAttribute("role", "list"); return e; };
+  function erBox(name, t) {
+    if (!t) return el("div", "er-box er-none", el("strong", null, ...erParts(name)), el("small", null, "not there yet"));
+    const rows = t.columns.map((c) => {
+      const row = erItem("er-col" + (c.copy ? " er-copy" : ""), c.key ? ICON("key", "er-key") : c.to ? ICON("arrow") : el("i"), erMono(c.name), c.copy ? el("small", null, "a copy") : null);
+      row.dataset.column = c.name;
+      if (c.key || c.to) row.title = [c.key && "primary key", c.to && "points to " + c.to].filter(Boolean).join(", ");
+      return row;
+    });
+    return el("div", "er-box er-" + name + (t.app ? " er-app" : ""), el("strong", null, ...erParts(name)), el("small", null, NUMBER.format(t.rows) + (t.rows === 1 ? " row" : " rows") + (t.app ? ", from the app" : "")), erList("er-cols", ...rows));
+  }
+  // places: the names of the boxes, in the order of the grid. lines: the ones that were there the last time, so only new ones are drawn slowly
+  function erMap(places, tables, lines) {
+    const by = Object.fromEntries(tables.map((t) => [t.name, t]));
+    const boxes = Object.fromEntries(places.map((n) => [n, erBox(n, by[n])]));
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), wrap = el("div", "er-map", ...places.map((n) => boxes[n]), svg);
+    svg.setAttribute("aria-hidden", "true");
+    const links = tables.flatMap((t) => t.columns.filter((c) => c.to && boxes[c.to] && c.to !== t.name).map((c) => ({ from: t.name, column: c.name, to: c.to })));
+    function draw() {
+      const area = wrap.getBoundingClientRect();
+      if (!area.width) return;
+      const at = (e) => { const r = e.getBoundingClientRect(); return { l: r.left - area.left, r: r.right - area.left, t: r.top - area.top, b: r.bottom - area.top, x: (r.left + r.right) / 2 - area.left, y: (r.top + r.bottom) / 2 - area.top }; };
+      svg.setAttribute("viewBox", "0 0 " + area.width + " " + area.height);
+      svg.replaceChildren(...links.flatMap((link) => {
+        const a = at(boxes[link.from]), b = at(boxes[link.to]), row = at(boxes[link.from].querySelector('[data-column="' + link.column + '"]'));
+        const head = boxes[link.to].querySelector(".er-col"), goal = head ? at(head) : b;
+        let d, foot, bar;
+        if (b.l >= a.r || b.r <= a.l) {                     // side by side, or across
+          const way = b.l >= a.r ? 1 : -1, x1 = way > 0 ? a.r : a.l, x2 = way > 0 ? b.l : b.r, m = (x1 + x2) / 2;
+          d = "M" + x1 + " " + row.y + "C" + m + " " + row.y + " " + m + " " + goal.y + " " + x2 + " " + goal.y;
+          foot = [-5, 0, 5].map((n) => "M" + x1 + " " + (row.y + n) + "L" + (x1 + way * 9) + " " + row.y).join("");
+          bar = "M" + (x2 - way * 7) + " " + (goal.y - 5) + "v10";
+        } else {                                            // one above the other
+          const way = b.t >= a.b ? 1 : -1, y1 = way > 0 ? a.b : a.t, y2 = way > 0 ? b.t : b.b, x = (Math.max(a.l, b.l) + Math.min(a.r, b.r)) / 2;
+          d = "M" + x + " " + y1 + "L" + x + " " + y2;
+          foot = [-5, 0, 5].map((n) => "M" + (x + n) + " " + y1 + "L" + x + " " + (y1 + way * 9)).join("");
+          bar = "M" + (x - 5) + " " + (y2 - way * 7) + "h10";
+        }
+        const id = link.from + "." + link.column, fresh = !lines.has(id);
+        return [[d, "er-line" + (fresh ? " er-fresh" : "")], [foot + bar, "er-end"]].map(([way, cls]) => {
+          const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          path.setAttribute("d", way);
+          path.setAttribute("class", cls);
+          path.setAttribute("pathLength", "1");
+          return path;
+        });
+      }));
+      setTimeout(() => links.forEach((link) => lines.add(link.from + "." + link.column)), 900);
+    }
+    new ResizeObserver(draw).observe(wrap);
+    return [wrap, links.length ? el("p", "small muted er-legend", "A line goes from a foreign key to its primary key. The end with three small lines means \"many\", and the end with one line across means \"one\".") : null];
+  }
+
+  // ------------------------------------------------------------ ```mydata: what's in the player's own database (1.3: "players", 1.5: "bets"), and one row of it, chosen by chance
+  function myData(which) {
+    const box = el("div", "tl db db-" + which, el("p", "muted small", "The game looks into your database …")), lines = new Set();
+    const text = (s) => s.split("`").map((part, i) => i % 2 ? el("code", null, part) : part);
+    const problem = (s) => { const note = el("p", "tl-note bad"); note.append(ICON("x"), el("span", null, ...text(s))); return note; };
+    const name = (...kids) => el("p", "tl-name", ...kids);
+
+    // One row. In a bet, the two numbers that point somewhere have the colour of the table that they point to.
+    const cards = el("div", "db-cards"), say = el("div", "db-says"), next = el("button", "btn", which === "bets" ? "Take another bet" : "Show another player");
+    say.setAttribute("aria-live", "polite");
+    next.type = "button";
+    const TABLE = { player: "players", bet: "bets", game: "games" };
+    function card(kind, fields) {
+      return el("div", "db-card er-" + TABLE[kind], el("strong", null, kind === "bet" ? "One bet" : kind === "game" ? "Its game" : which === "bets" ? "Its player" : "One player"), erList("db-fields", ...fields.map(([column, value]) => {
+        const to = which === "bets" && column === "player_id" ? " db-link er-players" : which === "bets" && column === "game_id" ? " db-link er-games" : "";
+        return erItem("db-field" + to, erMono(column), el("b", null, value));
+      })));
+    }
+    async function take() {
+      next.disabled = true;
+      let row;
+      try { row = await box.one(); } catch (e) { row = { error: e.message }; }
+      next.disabled = false;
+      if (row.error) { cards.replaceChildren(); say.replaceChildren(problem(row.error)); return; }
+      cards.replaceChildren(...["player", "bet", "game"].filter((k) => row[k]).map((k) => card(k, row[k])));
+      say.replaceChildren(...text(row.says));
+    }
+    next.addEventListener("click", take);
+
+    const bars = (rows) => {
+      const most = Math.max(...rows.map((r) => r.n));
+      return erList("db-bars", ...rows.map((r) => {
+        const bar = el("i");
+        bar.style.width = r.n / most * 100 + "%";
+        return erItem("db-bar", el("span", null, r.name), el("span", "db-track", bar), el("b", null, NUMBER.format(r.n)));
+      }));
+    };
+    function months(rows) {
+      const most = Math.max(...rows.map((r) => r.n)), when = (m) => new Date(m + "-01T12:00:00").toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+      const plot = el("div", "db-months", ...rows.map((r) => { const bar = el("i"); bar.style.height = Math.max(2, r.n / most * 100) + "%"; bar.title = when(r.name) + ": " + r.n; return bar; }));
+      plot.setAttribute("role", "img");
+      plot.setAttribute("aria-label", "Sign-ups in " + rows.length + " months, between " + Math.min(...rows.map((r) => r.n)) + " and " + most + " in a month");
+      return [plot, el("div", "db-ends", el("span", null, when(rows[0].name)), el("span", null, when(rows[rows.length - 1].name)))];
+    }
+    const euro = (n) => (n < 0 ? "−€" : "€") + Math.abs(n).toFixed(2);
+    function kept(rows) {
+      return erList("db-kept", ...rows.map((r) => {
+        const bar = el("i", r.pct < 0 ? "db-minus" : null), wide = Math.min(50, Math.abs(r.pct));      // the middle of the track is zero, and its ends are 50 euros
+        bar.style.width = wide + "%";
+        bar.style.left = (r.pct < 0 ? 50 - wide : 50) + "%";
+        return erItem("db-bar", el("span", null, "after " + NUMBER.format(r.bets) + " bets"), el("span", "db-track db-zero", bar), el("b", null, euro(r.pct)));
+      }));
+    }
+    const pictures = {
+      players: (p) => [name(el("code", null, "players"), " has " + NUMBER.format(p.rows) + (p.rows === 1 ? " row. " : " rows. ") + p.says.split("`")[0], ...text(p.says).slice(1)),
+        el("div", "db-two", el("div", null, name("How many are from each country"), bars(p.countries)), el("div", null, name("How they found Playline"), bars(p.channels))),
+        el("div", null, name("How many signed up in each month"), ...months(p.months))],
+      bets: (p) => {
+        const [map, legend] = erMap(["players", "bets", "games", "transactions"], p.tables, lines);
+        map.classList.add("db-map");
+        return [name("Your four tables"), map, legend];
+      },
+    };
+    const below = { bets: (p) => p.kept.length ? [el("div", null, name("What Playline keeps of every €100 that players bet"), kept(p.kept))] : [] };
+
+    let last = "";
+    box.follow = (load) => live(box, async () => {
+      let p;
+      try { p = await load(); } catch (e) { p = { error: e.message }; }
+      const now = JSON.stringify(p);
+      if (now === last) return;
+      last = now;
+      if (p.error) { box.replaceChildren(problem(p.error), el("p", "muted small", "The picture looks again whenever you come back to this page.")); return; }
+      box.replaceChildren(...pictures[which](p).filter(Boolean), el("div", "db-one", cards, say, next), ...(below[which] ? below[which](p) : []));
+      take();
+    });
+    return box;
+  }
+
   // ------------------------------------------------------------ ```tables: the player's own tables with their keys, and the accidents that they refuse
   // The six boxes always have the same places, so every line only goes to a neighbour. On a phone, there are two of them side by side.
   const PLACES = ["managers", "campaigns", "campaign_games", "players", "bonuses", "games"];
   function tables() {
-    const wait = el("p", "muted small", "The game reads your tables …"), box = el("div", "tl er", wait), SVG = "http://www.w3.org/2000/svg";
+    const wait = el("p", "muted small", "The game reads your tables …"), box = el("div", "tl er", wait);
     const text = (s) => s.split("`").map((part, i) => i % 2 ? el("code", null, part) : part);
-    const parts = (s) => s.split(/(?<=_)/).flatMap((part, i) => i ? [document.createElement("wbr"), part] : [part]);      // a narrow box breaks a name after its _
-    const mono = (s) => el("span", "er-mono", ...parts(s));
-    // A guide gives every <ul> dots and a margin, so these lists are made of <div>s.
-    const item = (cls, ...kids) => { const e = el("div", cls, ...kids); e.setAttribute("role", "listitem"); return e; };
-    const list = (cls, ...kids) => { const e = el("div", cls, ...kids); e.setAttribute("role", "list"); return e; };
     const safe = new Set();             // accidents that were impossible the last time, so only the new ones jump
     const lines = new Set();
     let last = "", seen = false;
 
     function sheet(p) {
       const chips = p.sheet.map((c) => {
-        const chip = item("er-chip" + (c.home ? " er-" + c.home : ""), mono(c.name), el("small", null, c.home ? "→ " + c.home : NUMBER.format(c.values) + " different"));
+        const chip = erItem("er-chip" + (c.home ? " er-" + c.home : ""), erMono(c.name), el("small", null, c.home ? "→ " + c.home : NUMBER.format(c.values) + " different"));
         chip.title = c.home ? "It lives in the table " + c.home + " now" : "Only the sheet has it: " + NUMBER.format(c.values) + " different values in " + NUMBER.format(p.rows) + " rows";
         return chip;
       });
       const left = p.sheet.filter((c) => !c.home).length;
-      return [el("p", "tl-name", el("code", null, "promo.sheet"), " has " + NUMBER.format(p.rows) + " rows. " + (left ? left + " of its " + p.sheet.length + " columns still need a place." : "Every column has its place now.")), list("er-chips", ...chips)];
-    }
-    function table(name, t) {
-      if (!t) return el("div", "er-box er-none", el("strong", null, ...parts(name)), el("small", null, "not there yet"));
-      const rows = t.columns.map((c) => {
-        const row = item("er-col" + (c.copy ? " er-copy" : ""), c.key ? ICON("key", "er-key") : c.to ? ICON("arrow") : el("i"), mono(c.name), c.copy ? el("small", null, "a copy") : null);
-        row.dataset.column = c.name;
-        if (c.key || c.to) row.title = [c.key && "primary key", c.to && "points to " + c.to].filter(Boolean).join(", ");
-        return row;
-      });
-      return el("div", "er-box er-" + name + (t.app ? " er-app" : ""), el("strong", null, ...parts(name)), el("small", null, NUMBER.format(t.rows) + (t.rows === 1 ? " row" : " rows") + (t.app ? ", from the app" : "")), list("er-cols", ...rows));
-    }
-    function map(p) {
-      const by = Object.fromEntries(p.tables.map((t) => [t.name, t]));
-      const boxes = Object.fromEntries(PLACES.map((n) => [n, table(n, by[n])]));
-      const svg = document.createElementNS(SVG, "svg"), wrap = el("div", "er-map", ...PLACES.map((n) => boxes[n]), svg);
-      svg.setAttribute("aria-hidden", "true");
-      const links = p.tables.flatMap((t) => t.columns.filter((c) => c.to && boxes[c.to] && c.to !== t.name).map((c) => ({ from: t.name, column: c.name, to: c.to })));
-      function draw() {
-        const area = wrap.getBoundingClientRect();
-        if (!area.width) return;
-        const at = (e) => { const r = e.getBoundingClientRect(); return { l: r.left - area.left, r: r.right - area.left, t: r.top - area.top, b: r.bottom - area.top, x: (r.left + r.right) / 2 - area.left, y: (r.top + r.bottom) / 2 - area.top }; };
-        svg.setAttribute("viewBox", "0 0 " + area.width + " " + area.height);
-        svg.replaceChildren(...links.flatMap((link) => {
-          const a = at(boxes[link.from]), b = at(boxes[link.to]), row = at(boxes[link.from].querySelector('[data-column="' + link.column + '"]'));
-          const head = boxes[link.to].querySelector(".er-col"), goal = head ? at(head) : b;
-          let d, foot, bar;
-          if (b.l >= a.r || b.r <= a.l) {                     // side by side, or across
-            const way = b.l >= a.r ? 1 : -1, x1 = way > 0 ? a.r : a.l, x2 = way > 0 ? b.l : b.r, m = (x1 + x2) / 2;
-            d = "M" + x1 + " " + row.y + "C" + m + " " + row.y + " " + m + " " + goal.y + " " + x2 + " " + goal.y;
-            foot = [-5, 0, 5].map((n) => "M" + x1 + " " + (row.y + n) + "L" + (x1 + way * 9) + " " + row.y).join("");
-            bar = "M" + (x2 - way * 7) + " " + (goal.y - 5) + "v10";
-          } else {                                            // one above the other
-            const way = b.t >= a.b ? 1 : -1, y1 = way > 0 ? a.b : a.t, y2 = way > 0 ? b.t : b.b, x = (Math.max(a.l, b.l) + Math.min(a.r, b.r)) / 2;
-            d = "M" + x + " " + y1 + "L" + x + " " + y2;
-            foot = [-5, 0, 5].map((n) => "M" + (x + n) + " " + y1 + "L" + x + " " + (y1 + way * 9)).join("");
-            bar = "M" + (x - 5) + " " + (y2 - way * 7) + "h10";
-          }
-          const id = link.from + "." + link.column, fresh = !lines.has(id);
-          return [[d, "er-line" + (fresh ? " er-fresh" : "")], [foot + bar, "er-end"]].map(([way, cls]) => {
-            const path = document.createElementNS(SVG, "path");
-            path.setAttribute("d", way);
-            path.setAttribute("class", cls);
-            path.setAttribute("pathLength", "1");
-            return path;
-          });
-        }));
-        setTimeout(() => links.forEach((link) => lines.add(link.from + "." + link.column)), 900);
-      }
-      new ResizeObserver(draw).observe(wrap);
-      return [wrap, links.length ? el("p", "small muted er-legend", "A line goes from a foreign key to its primary key. The end with three small lines means \"many\", and the end with one line across means \"one\".") : null];
+      return [el("p", "tl-name", el("code", null, "promo.sheet"), " has " + NUMBER.format(p.rows) + " rows. " + (left ? left + " of its " + p.sheet.length + " columns still need a place." : "Every column has its place now.")), erList("er-chips", ...chips)];
     }
     function accidents(p) {
       const done = p.accidents.filter((a) => a.state === "safe").length;
       const tiles = p.accidents.map((a) => {
         const ok = a.state === "safe", fresh = ok && seen && !safe.has(a.id);
-        return item("er-acc er-" + a.state + (fresh ? " er-new" : ""), ICON(ok ? "shield" : "x"), el("div", null, el("strong", null, a.title), el("small", null, ...text(a.why))));
+        return erItem("er-acc er-" + a.state + (fresh ? " er-new" : ""), ICON(ok ? "shield" : "x"), el("div", null, el("strong", null, a.title), el("small", null, ...text(a.why))));
       });
       safe.clear();
       p.accidents.forEach((a) => { if (a.state === "safe") safe.add(a.id); });
       const say = el("p", "pg-sum", done === p.accidents.length ? "None of the eight accidents can happen" : done ? done + " of 8 accidents are impossible now" : "All eight accidents can happen");
-      return [say, list("er-accs", ...tiles), ...p.strict.map((s) => { const note = el("p", "tl-note bad"); note.append(ICON("x"), el("span", null, "Too strict: ", ...text(s))); return note; })];
+      return [say, erList("er-accs", ...tiles), ...p.strict.map((s) => { const note = el("p", "tl-note bad"); note.append(ICON("x"), el("span", null, "Too strict: ", ...text(s))); return note; })];
     }
 
     box.follow = (load) => {
@@ -431,7 +513,7 @@
         }
         const live = el("div", "er-live", ...accidents(p));
         live.setAttribute("aria-live", "polite");
-        box.replaceChildren(...sheet(p), ...map(p).filter(Boolean), live);
+        box.replaceChildren(...sheet(p), ...erMap(PLACES, p.tables, lines).filter(Boolean), live);
         seen = true;
       };
       live(box, look);
@@ -1628,6 +1710,7 @@
     root.querySelectorAll('pre.code[data-lang="pages"]').forEach((pre) => pre.replaceWith(pages(pre.textContent)));
     root.querySelectorAll('pre.code[data-lang="pipe"]').forEach((pre) => pre.replaceWith(pipe(pre.textContent)));
     root.querySelectorAll('pre.code[data-lang="memory"]').forEach((pre) => pre.replaceWith(memory(pre.textContent)));
+    root.querySelectorAll('pre.code[data-lang="mydata"]').forEach((pre) => pre.replaceWith(myData(pre.textContent.trim())));
     root.querySelectorAll('pre.code[data-lang="tables"]').forEach((pre) => pre.replaceWith(tables()));
     root.querySelectorAll('pre.code[data-lang="players"]').forEach((pre) => pre.replaceWith(players(pre.textContent)));
     root.querySelectorAll('pre.code[data-lang="visits"]').forEach((pre) => pre.replaceWith(appVisits()));

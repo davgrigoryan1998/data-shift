@@ -520,6 +520,16 @@ LEVEL = {
 
                 *You should see:* 8 countries, Malta at the top with about 300 players, Brazil at the bottom with about 30.
 
+                The game looks into the same table, and draws what your script has made:
+
+                ```mydata
+                players
+                ```
+
+                **How to read it:** the countries are uneven, because of your `WEIGHTS`. The channels have no weights, so they're nearly the same. The months go up and down a little, and that's only chance. (The first and the last bar can be shorter, because they're often only a part of a month.)
+
+                **Try it:** run your script once more, and come back to this window. Every player is a new person, and the picture still has nearly the same shape. That's what weights do: chance decides about one player, and you decide about all of them together.
+
                 ## Step 8. Run the checks
 
                 Press **Run checks**. Every check tells you what it looked at, and what to fix if it failed.
@@ -879,6 +889,16 @@ LEVEL = {
                 ```
 
                 *You should see:* your game number 1 at the top, with many more bets than the games at the bottom.
+
+                The game looks into the same four tables, and draws them with your foreign keys:
+
+                ```mydata
+                bets
+                ```
+
+                **How to read it:** a bet only knows two numbers, `player_id` and `game_id`. The names are in the other tables. Press **Take another bet** a few times, and follow the numbers with the same colour. In task 1.S3, you'll do this in SQL, for all bets at once. It's called a **join**.
+
+                The bars at the end show how Playline earns money. After 10 bets, luck decides, and Playline can even lose. After all of them, about €5 of every €100 stay. That's the margin from step 3. So a number that comes from only a few bets says very little.
 
                 ## Step 8. Try to break it
 

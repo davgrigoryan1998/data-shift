@@ -15,7 +15,7 @@ from .content.oncall import ONCALL
 from .content.places import ASKED
 from .content.portfolio import PORTFOLIO
 from .paths import BACKUP_DIR, ROOT, SAVE_DIR, SAVE_FILE
-from . import blueprint, experiment, forget, frames, invites, locks, memory, promo, reports, revenue, streaks, studios, teamwork, visits, watchown, watchsql
+from . import blueprint, experiment, forget, frames, invites, locks, memory, mydata, promo, reports, revenue, streaks, studios, teamwork, visits, watchown, watchsql
 from .watch import examples, film
 
 LOCK = threading.RLock()
@@ -532,6 +532,16 @@ def money_flow(mid: str) -> dict:
     with LOCK:
         _require_open(load(), m)
     return revenue.picture()
+
+
+def my_data(mid: str, one: bool = False) -> dict:
+    """What's in the player's own database, or one row of it, for the picture in the guides of 1.3 and 1.5."""
+    m = _mission(mid)
+    if not (view := re.search(r"^```mydata\n(\w+)", m.get("body", ""), re.M)):
+        raise GameError("This task has no picture of your database.")
+    with LOCK:
+        _require_open(load(), m)
+    return (mydata.one if one else mydata.picture)(view[1])
 
 
 def class_family(mid: str) -> dict:

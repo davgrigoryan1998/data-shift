@@ -245,6 +245,16 @@ def report_players(mid: str):
     return _call(game.report_players, mid)
 
 
+@app.get("/api/missions/{mid}/mydata")
+def my_data(mid: str):
+    return _call(game.my_data, mid)
+
+
+@app.get("/api/missions/{mid}/one-row")
+def one_row(mid: str):
+    return _call(game.my_data, mid, True)
+
+
 @app.get("/api/missions/{mid}/tables")
 def promo_tables(mid: str):
     return _call(game.promo_tables, mid)
