@@ -199,7 +199,7 @@ LEVEL = {
 
                 *You should see:* `Found 100,000 bets in Postgres`, or however many you made in task 1.5. The first run takes a little longer, because DuckDB downloads its Postgres add-on.
 
-                **How to read it:** `con.execute(…)` sends the query, and `fetchone()` brings back the first row of the answer. A row is like a list, so `[0]` takes its first value. Here, that's the only one. And `def connect(path=":memory:")` means: whoever calls `connect()` without a path gets `":memory:"`.
+                **How to read it:** `con.execute(…)` sends the query, and `fetchone()` brings back the first row of the answer. A row is like a list, so `[0]` takes its first value. Here, that's the only one. And `def connect(path=":memory:")` means: whoever calls `connect()` without a path gets `":memory:"`. In `{bets:,}`, the `:,` puts a comma after every three digits, so 100000 becomes 100,000.
 
                 *Do you see `Connection refused`?* The database is stopped. Open Docker Desktop, run `docker compose up -d` in the terminal and try again.
 

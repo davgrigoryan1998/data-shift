@@ -1609,7 +1609,21 @@
     { cls: "read", icon: "lesson", test: (p) => /^How to read it/.test(p.textContent) && p.firstElementChild && p.firstElementChild.tagName === "STRONG" },
   ];
 
+  // "Run it. You should see …": the result gets a paragraph of its own, so it gets its box, too
+  function apart(p) {
+    const see = [...p.children].find((e) => e.tagName === "EM" && /^You should see/.test(e.textContent));
+    if (!see) return;
+    let before = "";
+    for (let n = p.firstChild; n !== see; n = n.nextSibling) before += n.textContent;
+    if (!/[.!?…]\)?\s*$/.test(before)) return;      // in the middle of a sentence, or right at the start
+    const rest = el("p");
+    while (see.nextSibling) rest.append(see.nextSibling);
+    rest.prepend(see);
+    p.after(rest);
+  }
+
   function dress(root) {
+    [...root.children].forEach((p) => { if (p.tagName === "P") apart(p); });
     root.querySelectorAll('pre.code[data-lang="timeline"]').forEach((pre) => pre.replaceWith(timeline(pre.textContent)));
     root.querySelectorAll('pre.code[data-lang="pages"]').forEach((pre) => pre.replaceWith(pages(pre.textContent)));
     root.querySelectorAll('pre.code[data-lang="pipe"]').forEach((pre) => pre.replaceWith(pipe(pre.textContent)));
@@ -1648,7 +1662,8 @@
         });
         bar.append(btn);
       }
-      const box = el("div", "code-box" + (kind.cls ? " " + kind.cls : "") + ("watch" in pre.dataset ? " can-watch" : ""));
+      const typed = kind.cls === "is-terminal" || /^(sql|python)$/.test(pre.dataset.lang || "");   // the next thing to do, and not a result
+      const box = el("div", "code-box" + (kind.cls ? " " + kind.cls : "") + (typed ? " to-type" : "") + ("watch" in pre.dataset ? " can-watch" : ""));
       pre.replaceWith(box);
       box.append(bar, pre);
     });
@@ -1662,7 +1677,7 @@
       p.replaceWith(el("div", "callout " + kind.cls, ICON(kind.icon), body));
       body.append(p);
       // "You should see something like this:" belongs together with the block or the list after it
-      if (/:$/.test(p.textContent.trim()) && next && (next.matches(".code-box, ul, ol, .table-wrap"))) body.append(next);
+      if (/:$/.test(p.textContent.trim()) && next && next.matches(".code-box, ul, ol, .table-wrap") && !(kind.cls === "see" && next.matches(".to-type"))) body.append(next);
     });
     return root;
   }

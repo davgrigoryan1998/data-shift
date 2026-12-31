@@ -177,6 +177,8 @@ LEVEL = {
                 4. Do the same for `games`.
                 5. Print how many rows each table has, and close the connection.
 
+                Without the two extra columns, the copy is one short line of SQL: `CREATE OR REPLACE TABLE raw.players AS SELECT * FROM pg.public.players`. There's no `?` in it, so it needs no list of values behind it either.
+
                 ## Step 2. Run it, twice
 
                 In the VS Code terminal, in the project folder, with `(.venv)` at the start of the line:
@@ -466,9 +468,9 @@ LEVEL = {
                 **Your turn.** Change the file, one small step at a time, and run it after each one:
 
                 1. Add months 2 and 3.
-                2. Turn the three counts into percentages of `players`, with 2 decimals.
+                2. Turn the three counts into percentages of `players`, with 2 decimals: `round(100 * … / …, 2)`. The `FILTER` belongs to the `count` in front of it, so the division comes after the bracket of the `FILTER`.
                 3. Show the cohort as text, with `strftime(c.cohort_month, '%Y-%m')`, and give all columns the names from the table at the top.
-                4. Leave out the cohorts that are too young. Somebody who signed up last month has no month 3 yet, and a 0 there would be unfair. So month 3 of the cohort mustn't be later than the newest `active_month`.
+                4. Leave out the cohorts that are too young. Somebody who signed up last month has no month 3 yet, and a 0 there would be unfair. So month 3 of the cohort mustn't be later than the newest `active_month`. This is a `WHERE`, between the join and the `GROUP BY`. The newest month is a small query of its own in brackets, like the newest day in task 4.3.
 
                 *You should see* the percentages go down from month 1 to month 3, in most of the rows. That's normal: some people always leave.
 

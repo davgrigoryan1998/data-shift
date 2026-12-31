@@ -74,7 +74,7 @@ DIFF_TASK = {
         ASSISTANT
         ```
 
-        **How to read it:** first, it puts the bets of the website and of the app together. Then it gives each bet the country of its player, takes the bets of November, and makes one row for each player. `CREATE OR REPLACE TABLE … AS` saves the result as the table `new_report`. If the table is there already, it's made again, so you can run the file as often as you like.
+        **How to read it:** first, it puts the bets of the website and of the app together. Then it gives each bet the country of its player, takes the bets of November (`BETWEEN a AND b` means: from a to b, and both ends are included), and makes one row for each player. `CREATE OR REPLACE TABLE … AS` saves the result as the table `new_report`. If the table is there already, it's made again, so you can run the file as often as you like.
 
         Does something in it look wrong to you? Maybe, maybe not. Run it at the DuckDB prompt:
 

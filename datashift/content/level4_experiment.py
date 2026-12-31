@@ -54,6 +54,8 @@ EXPERIMENT_TASK = {
         FROM first_report;
         ```
 
+        DuckDB lets you leave out the `SELECT *`.
+
         *You should see* two rows: 43.1 percent for A, and 47.5 for B. Priya hasn't made a mistake. That's what the statistics page of the app says.
 
         ## Step 2. Count before you compare
@@ -273,6 +275,9 @@ EXPERIMENT_TASK = {
         - `random.shuffle(cards)` mixes a list. It changes the list itself, and gives nothing back.
         - `everybody[:len(a)]` takes the first players, as many as there were in A. The second group is **everybody else**. A slice can also start in the middle, and go on to the end: `cards[10:]`.
         - `abs` throws the minus away. If chance could make B 3 points worse or 3 points better, both count.
+        - `[came_back for variant, _, came_back in rows if variant == "A"]` makes a new list in one line. It goes through all rows, keeps the ones of group A, and takes only `came_back` from each. The `_` is a name for a value that you don't need, here the system. In `for _ in range(1000)`, it's the number of the round.
+        - `with duckdb.connect(…) as con:` closes the file by itself at the end, like `with open(…)`.
+        - `{…:+.1f}` shows one digit after the point, and always a plus or a minus.
 
         Leave DuckDB with `.quit` first, because only one program at a time may have the file open. Then run the script in the VS Code terminal. It needs a few seconds:
 

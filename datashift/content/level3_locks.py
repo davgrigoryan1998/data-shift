@@ -221,7 +221,7 @@ LOCK_TASK = {
         WHERE state LIKE 'idle in transaction%';
         ```
 
-        **How to read it:** `pg_stat_activity` has one row for each connection. `idle in transaction` means: it does nothing, but its transaction is open.
+        **How to read it:** `pg_stat_activity` has one row for each connection. `idle in transaction` means: it does nothing, but its transaction is open. `LIKE` compares a text with a pattern, and the `%` stands for any text, also for none. So it finds everything that starts with these words.
 
         *You should see* one row with the name A and its `pid`, the number of the connection.
 

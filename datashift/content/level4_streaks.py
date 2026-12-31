@@ -303,6 +303,7 @@ STREAK_TASK = {
         ```
 
         - `generate_series` makes a row for every step from the first value to the last one. The last day is 8 November.
+        - `AS t(d)` gives names to its result: the table is `t`, and its only column is `d`. DuckDB makes times out of the days, so the `CAST` turns them back into dates.
         - `dayname(day)` gives the name of the weekday, like `Monday`.
         - `hours` counts the hours from midnight to the next midnight in Helsinki. Here, `AT TIME ZONE` goes the other way: it takes a time on the clock in the kitchen, and gives you the moment.
 

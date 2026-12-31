@@ -282,7 +282,11 @@ PANDAS_TASK = {
         '''))
         ```
 
-        *You should see* the same ten rows. So you don't have to choose one of the two forever:
+        *You should see* the same ten rows.
+
+        **How to read it:** `USING (player)` is short for `ON players.player = credits.player`, and the 1 in `GROUP BY 1` means "the first column of the `SELECT`".
+
+        So you don't have to choose one of the two forever:
 
         | you want | pandas | SQL |
         |---|---|---|

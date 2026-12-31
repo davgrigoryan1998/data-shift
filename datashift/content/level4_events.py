@@ -329,7 +329,7 @@ EVENTS_TASK = {
         ORDER BY version, name;
         ```
 
-        Compare the names in 4.9 with the names in 5.0.
+        `LIKE 'deposit%'` finds every name that starts with `deposit`. Compare the names in 4.9 with the names in 5.0.
 
         *You should see* that one of them is new, and it's there 310 times.
 
