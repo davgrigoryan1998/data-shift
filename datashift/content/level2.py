@@ -199,6 +199,8 @@ LEVEL = {
 
                 *You should see:* `Found 100,000 bets in Postgres`, or however many you made in task 1.5. The first run takes a little longer, because DuckDB downloads its Postgres add-on.
 
+                **How to read it:** `con.execute(…)` sends the query, and `fetchone()` brings back the first row of the answer. A row is like a list, so `[0]` takes its first value. Here, that's the only one. And `def connect(path=":memory:")` means: whoever calls `connect()` without a path gets `":memory:"`.
+
                 *Do you see `Connection refused`?* The database is stopped. Open Docker Desktop, run `docker compose up -d` in the terminal and try again.
 
                 ## Step 3. Write the two files
@@ -707,21 +709,110 @@ LEVEL = {
                 GROUP BY schema_version;
                 ```
 
-                *You should see* two rows, one for each version. Now write two more queries yourself. How many `round_id`s appear more than once? How many lines have `"test": true`? (In SQL: `WHERE test`.)
+                *You should see* two rows, one for each version. `union_by_name = true` puts the fields of both versions into one table. If a line doesn't have a field, DuckDB writes NULL there.
 
-                Then answer the questions below. They ask exactly what you just counted, so do it before you write any cleaning code.
+                That matters for `test`. Only the test rounds have this field, so ask for it like this:
+
+                ```sql
+                SELECT test, count(*) AS lines
+                FROM read_json('inbox/spinforge_rounds_2026-11-29.jsonl', union_by_name = true)
+                GROUP BY test;
+                ```
+
+                *You should see* two rows again: a few lines with `true`, and thousands with `NULL`. So how do you keep the real rounds?
+
+                | you write | what stays |
+                |---|---|
+                | `WHERE test` | only the test rounds |
+                | `WHERE NOT test` | **nothing**: NULL means "unknown", and the opposite of unknown is still unknown |
+                | `WHERE test IS NOT TRUE` | the real rounds: everything that isn't `true`, and NULL too |
+
+                **Your turn.** Two numbers are still missing, and each one needs a query of yours:
+
+                - **How many `round_id`s are there more than once?** First, make a list of them with `GROUP BY` and `HAVING`, like in task 1.S2. Then put that query into a `WITH` block, and count its rows.
+                - **How many real rounds are there?** `count(DISTINCT round_id)` counts every different `round_id` only once, however often it's there. Keep only the real rounds, with the `WHERE` from the table.
+
+                Then answer the questions. They ask exactly what you've just counted, so do it before you write any cleaning code.
 
                 ## Step 3. Map both versions to one shape
 
-                For each column of the clean table, decide where it comes from in version 1 and in version 2, and in which unit.
+                Look at one line of each version, side by side:
+
+                ```sql
+                SET TimeZone = 'UTC';
+                SELECT schema_version, ts, player.id, player_id, bet.amount, bet_cents
+                FROM read_json('inbox/spinforge_rounds_2026-11-29.jsonl', union_by_name = true)
+                WHERE round_id IN ('SF-20261129-000001', 'SF-20261129-001699');
+                ```
+
+                *You should see:*
+
+                | schema_version | ts | id | player_id | amount | bet_cents |
+                |---|---|---|---|---|---|
+                | 1 | 2026-11-29 00:00:02+00 | 1391 | NULL | 0.60 | NULL |
+                | 2 | 2026-11-29 13:01:13+00 | NULL | 1501 | NULL | 220 |
+
+                **How to read it:**
+
+                - `player.id` takes the field `id` out of the object `player`. The point goes one step inside.
+                - Each version fills its own columns and leaves the others empty. So for each column of the clean table, there are two places to look.
+                - In the file, the second time is `14:01:13+01:00`. DuckDB knows what `+01:00` means, and with `SET TimeZone = 'UTC'` it shows the same moment in UTC.
+
+                `coalesce` puts two such columns together: it takes the first value that isn't empty. You know it from task 1.S3. Try it with the player and the stake:
+
+                ```sql
+                SELECT round_id,
+                       coalesce(player.id, player_id) AS player_id,
+                       CAST(
+                           coalesce(CAST(bet.amount AS DECIMAL(10,2)), bet_cents / 100)
+                           AS DECIMAL(10,2)) AS stake
+                FROM read_json('inbox/spinforge_rounds_2026-11-29.jsonl', union_by_name = true)
+                WHERE round_id IN ('SF-20261129-000001', 'SF-20261129-001699');
+                ```
+
+                *You should see* two complete rows, with the stakes `0.60` and `2.20`.
+
+                **How to read the stake, from the inside out:** `CAST(x AS type)` turns a value into another type.
+
+                1. `bet.amount` is text (`"0.60"`), so the inner `CAST` makes a number with 2 decimals out of it.
+                2. `bet_cents / 100` turns cents into euros.
+                3. `coalesce` takes the one that isn't empty.
+                4. The outer `CAST` gives the whole column the type that the clean table asks for.
 
                 ## Step 4. Clean
 
-                Write `pipelines/clean_feed.py`. It removes test rounds, keeps one row per `round_id`, converts times to UTC and cents to euros, and writes `data/lake/provider_rounds.parquet`. Run it in the VS Code terminal, in the project folder, with `(.venv)` at the start of the line:
+                Create `pipelines/clean_feed.py`. The frame is the same as in task 2.3, and the query is yours:
+
+                ```python
+                import duckdb
+
+                con = duckdb.connect()
+                con.execute("SET TimeZone = 'UTC'")
+                con.execute('''
+                    COPY (
+                        -- your query goes here
+                    )
+                    TO 'data/lake/provider_rounds.parquet' (FORMAT parquet)
+                ''')
+                print("Wrote data/lake/provider_rounds.parquet")
+                ```
+
+                **Your turn.** Build the query at the DuckDB prompt first, one small step at a time. Put a `LIMIT 5` at its end while you try things out:
+
+                1. Start with the query from step 3, but without its `WHERE`. The clean table needs all rounds, not two.
+                2. Add `ts AS played_at` and `schema_version`. They have the same name in both versions.
+                3. Add `game_code`. It works like `player_id`: look at a line of each version to find the two places.
+                4. Add `win`. It works like the stake, with one difference: a lost round of version 1 has no win at all, so both places are empty. `coalesce` can take a third value, for this case: `0`.
+                5. Take out the test rounds, with the `WHERE` from step 2.
+                6. Take out the repeated lines. SpinForge sent exactly the same line twice, so `SELECT DISTINCT` at the start is enough: it keeps every different row once. If the two lines could be different, you'd number them with `ROW_NUMBER()`, like in task 1.8, and keep number 1.
+
+                Then put the query into the script, without the `LIMIT` and without the `;` at its end. Run it in the VS Code terminal, in the project folder, with `(.venv)` at the start of the line:
 
                 ```
                 python pipelines/clean_feed.py
                 ```
+
+                *You should see* `Wrote data/lake/provider_rounds.parquet`.
 
                 ## Step 5. Compare with your target
 
@@ -901,6 +992,39 @@ LEVEL = {
                     `python pipelines/partition_bets.py --month {{month}}`
 
                     Every other month's files must stay exactly as they are. Be careful with `OVERWRITE`: it empties the **whole** folder you write to.
+
+                    **The option** works like in task 1.B. These lines come before your `COPY`, and the imports go to the top:
+
+                    ```python
+                    import argparse
+                    import os
+                    import shutil
+
+                    parser = argparse.ArgumentParser()
+                    parser.add_argument("--month")      # for example 2026-10
+                    args = parser.parse_args()
+                    ```
+
+                    This option has no `default`. So without `--month`, `args.month` is `None`, and an `if args.month:` tells you if somebody asked for one month.
+
+                    **With a month**, first empty the folder of this month, and only this one:
+
+                    ```python
+                    folder = f"data/lake/bets/placed_month={args.month}"
+                    shutil.rmtree(folder, ignore_errors=True)    # deletes the folder with everything in it
+                    os.makedirs(folder)                          # makes it again, empty
+                    ```
+
+                    `shutil.rmtree` doesn't use the recycle bin, so look twice at the name of the folder. `ignore_errors=True` means: if there's no such folder, just go on.
+
+                    **Your turn.** Then write one file into it, with a second `COPY`. It's like your old one, with four differences:
+
+                    - It reads only the bets of this month: `WHERE strftime(placed_at, '%Y-%m') = '{args.month}'`.
+                    - It writes to one file, `'{folder}/data_0.parquet'`, with only `(FORMAT parquet)`. There's nothing to split, and the folder is empty already.
+                    - It doesn't need the column `placed_month`: the name of the folder says it.
+                    - There are `{…}` in the text, so it starts with an `f`: `con.execute(f'''`.
+
+                    **Without a month**, your old `COPY` runs as before. It goes into the `else:`.
                  """),
                  "check": checks.incident_backfill, "costs_heart": True},
                 {"title": "Post-incident review", "quiz": True,

@@ -92,6 +92,8 @@ CLASSES_TASK = {
 
         **How to read it:** `class` makes a new kind of thing, like a form with empty boxes. Here, it has four boxes, and they're called **fields**. Behind each colon stands a **type hint**: it says what belongs into the box. `Round(…)` fills in one form, and that's an **object**. `@dataclass` stands above it, and saves you some boring code.
 
+        **Why `Decimal` and not a normal number?** Try `print(0.1 + 0.2)` in Python: it says `0.30000000000000004`. Normal numbers with a point (`float`) are only almost exact. That's fine for a temperature, but not for money. A `Decimal` counts exactly, like you on paper. Write the number in quotes, `Decimal("2.50")`, so Python never makes a `float` out of it first.
+
         Run it:
 
         ```
@@ -219,6 +221,7 @@ CLASSES_TASK = {
         - `name` and `share` stand right under `class`, so they're the same for all objects of this class. The parent leaves them empty, and every child writes its own.
         - `rounds` in the parent only raises an error. It says to the next developer: this part is your job.
         - `rounds` in the child gives back one `Round` after the other, with `yield` like in task 2.P. `-> Iterator[Round]` in the parent is the type hint for exactly that.
+        - `csv.DictReader` reads a CSV file line by line, and makes a dictionary of each one. The names come from the first line of the file, so `row["bet_cents"]` is the value in the column `bet_cents`. It's always text, and `Decimal(…)` makes a number out of it.
         - `row["state"] == "cancelled"` is a question, and its answer is `True` or `False`.
 
         Run the file. *You should see* `1290.44`. The old script said 1,698.06. So the accountant was right!

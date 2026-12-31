@@ -224,6 +224,8 @@ BIGFILE_TASK = {
         - `logging` is the `print` of professionals. It writes the time, and how serious it is: `INFO` is news, `WARNING` means "strange, but I can go on", and `ERROR` means "I can't do my job". So at 3 at night, somebody can search a long log for `ERROR`.
         - `enumerate` counts the lines, so the warning can say which one it is.
         - `count` is a small trick: this generator gives events to the loop, so it writes its two numbers into a dictionary that `main` can see, too.
+        - `count["all"] += 1` is short for `count["all"] = count["all"] + 1`.
+        - `basicConfig` says once what every message looks like: `%(asctime)s` is the time, `%(levelname)s` is the level, and `%(message)s` is your text. In your text, each `%s` is a gap, and the values behind the comma fill the gaps from left to right.
 
         Run it on the small server again (press the arrow key **↑** in the terminal, and the command comes back). *You should see* 37 warnings, and then:
 
@@ -255,6 +257,8 @@ BIGFILE_TASK = {
             for version in sorted(starts):
                 writer.writerow([version, starts[version], …])      # the other three are yours
         ```
+
+        **How to read it:** `"w"` means "write": it makes a new file, or empties the old one. The `writer` puts the commas between the values, and each `writerow` is one line of the file. `newline=""` belongs to it: without it, Windows puts an empty line after every row.
 
         Run it on the small server, and open the file in VS Code. *You should see* four versions. Most phones have 4.1.0, so it has about 116,000 starts. Is Sam's new version really faster? And does it crash more often?
 

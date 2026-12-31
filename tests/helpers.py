@@ -95,13 +95,13 @@ def arrow(con, sql: str):
     return res.fetch_arrow_table() if hasattr(res, "fetch_arrow_table") else res.to_arrow_table()
 
 
-def run_in_root(con, sql: str) -> None:
+def run_in_root(con, sql: str) -> list:
     """Run SQL with relative paths resolved from the temporary project folder, like a player's script would."""
     import os
     cwd = os.getcwd()
     os.chdir(ROOT)
     try:
-        con.execute(sql)
+        return con.execute(sql).fetchall()
     finally:
         os.chdir(cwd)
 
@@ -113,6 +113,17 @@ def blocks(mid: str, lang: str = "", phase: int = 0) -> list[str]:
     text = MISSIONS[mid]["phases"][phase - 1]["text"] if phase else MISSIONS[mid]["body"]
     found = re.findall(r"^( *)```(\w*)(?: watch)?\n(.*?)^ *```", text, re.S | re.M)
     return [re.sub(f"^{pad}", "", code, flags=re.M) for pad, kind, code in found if kind == lang]
+
+
+def clean_feed() -> str:
+    """pipelines/clean_feed.py after 2.6: the query of step 3, changed like step 4 says, in the guide's frame."""
+    query = blocks("2.6", "sql")[3].strip().rstrip(";")
+    query = query[:query.index("\nWHERE")] + "\nWHERE test IS NOT TRUE"
+    query = query.replace("SELECT round_id,", "SELECT DISTINCT round_id, ts AS played_at, schema_version, coalesce(game.code, game_code) AS game_code,\n"
+                          "       CAST(coalesce(CAST(win.amount AS DECIMAL(10,2)), win_cents / 100, 0) AS DECIMAL(10,2)) AS win,")
+    frame = blocks("2.6", "python")[0]
+    assert "-- your query goes here" in frame
+    return frame.replace("-- your query goes here", query)
 
 
 def tries(mid: str) -> list[list[str]]:

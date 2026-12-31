@@ -96,6 +96,26 @@ class Level2Test(unittest.TestCase):
         self.assertTrue(any("test rounds" in f for f in failed))
         self.assertTrue(any("Money" in f for f in failed))
 
+    def test_the_guide_of_the_partner_feed(self):
+        """2.6: what the guide shows is what DuckDB says, and its steps lead to a table that passes."""
+        ask = lambda sql: helpers.run_in_root(self.src, sql)
+        versions, flag, both, tidy, _ = helpers.blocks("2.6", "sql")
+        self.assertEqual(len(ask(versions)), 2)
+        self.assertEqual({t for t, _ in ask(flag)}, {True, None})
+        rows = {r[0]: r for r in ask(both.split(";", 1)[1])}
+        self.assertEqual([rows[1][2:], rows[2][2:]], [(1391, None, "0.60", None), (None, 1501, None, 220)])
+        self.assertEqual({(p, str(s)) for _, p, s in ask(tidy)}, {(1391, "0.60"), (1501, "2.20")})
+        source = "FROM read_json('inbox/spinforge_rounds_2026-11-29.jsonl', union_by_name = true)"
+        self.assertEqual(ask(f"SELECT count(*) {source} WHERE NOT test"), [(0,)])
+        self.assertEqual(ask(f"SELECT count(DISTINCT round_id) {source} WHERE test IS NOT TRUE"), [(level2.feed_real_rounds(),)])
+        self.assertEqual(ask(f"WITH twice AS (SELECT round_id {source} GROUP BY round_id HAVING count(*) > 1) SELECT count(*) FROM twice"),
+                         [(level2.feed_repeated_ids(),)])
+        (ROOT / "pipelines/clean_feed.py").write_text(helpers.clean_feed(), encoding="utf-8")
+        said = helpers.try_it(["pipelines/clean_feed.py"])
+        self.assertIn("Wrote data/lake/provider_rounds.parquet", said)
+        rep = level2.clean_feed({})
+        self.assertTrue(rep.passed, [c for c in rep.items if not c["ok"]])
+
     def test_incident_backfill_one_month(self):
         helpers.run_in_root(self.src, PART)
         r1 = level2.incident_match({})

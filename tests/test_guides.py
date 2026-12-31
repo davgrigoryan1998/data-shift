@@ -10,6 +10,7 @@ import os
 import re
 import subprocess
 import sys
+import textwrap
 import time
 import unittest
 
@@ -148,12 +149,9 @@ class LakeTest(Guides):
         self.passes(level2.lake_monthly({}))
 
         # 2.6: count the versions, clean the feed, and compare with the number the game asks for.
-        versions, rows = blocks("2.6", "sql")
+        versions, _, _, _, rows = blocks("2.6", "sql")
         self.assertEqual(len(shell(versions)), 2)
-        solution = re.search(r"```sql\n(.*?)```", MISSIONS["2.6"]["hints"][-1]["text"], re.S).group(1)
-        solution = re.sub("… AS stake,.*", "CAST(coalesce(CAST(bet.amount AS DECIMAL(10,2)), bet_cents / 100) AS DECIMAL(10,2)) AS stake,", solution)
-        solution = re.sub("… AS win,.*", "CAST(coalesce(CAST(win.amount AS DECIMAL(10,2)), win_cents / 100, 0) AS DECIMAL(10,2)) AS win,", solution)
-        run(script("clean_feed.py", f"import duckdb\nduckdb.execute('''{solution}''')\n"))
+        run(script("clean_feed.py", helpers.clean_feed()))
         self.assertEqual(shell(rows), [(level2.feed_real_rounds(),)])
         self.passes(level2.clean_feed({}))
 
@@ -171,10 +169,13 @@ class LakeTest(Guides):
         import psycopg
         with psycopg.connect(**base.conn_params()) as conn:
             conn.execute(re.search(r"```sql\n(.*?)```", text, re.S).group(1))
-        one = good.replace("import duckdb\n", "import sys\nimport duckdb\nmonth = sys.argv[2]\n", 1).replace("con.execute('''", "con.execute(f'''")
-        one = one.replace("bets.parquet')", "bets.parquet')\n WHERE strftime(placed_at, '%Y-%m') = '{month}'").replace("*, strftime(placed_at, '%Y-%m') AS placed_month", "*")
-        one = one.replace("'data/lake/bets' (FORMAT parquet, PARTITION_BY (placed_month), OVERWRITE)", "'data/lake/bets/placed_month={month}/data_0.parquet' (FORMAT parquet)")
-        script("partition_bets.py", one)
+        option, folder = blocks("2.B", "python", phase=3)
+        copy = good[good.index("con.execute('''"):good.index("print(")]
+        month = copy.replace("con.execute('''", "con.execute(f'''").replace("*, strftime(placed_at, '%Y-%m') AS placed_month", "*")
+        month = month.replace("bets.parquet')", "bets.parquet')\n        WHERE strftime(placed_at, '%Y-%m') = '{args.month}'")
+        month = month.replace("'data/lake/bets' (FORMAT parquet, PARTITION_BY (placed_month), OVERWRITE)", "'{folder}/data_0.parquet' (FORMAT parquet)")
+        both = "if args.month:\n" + textwrap.indent(folder + month, "    ") + "else:\n" + textwrap.indent(copy, "    ")
+        script("partition_bets.py", option + good.replace(copy, both))
         run("pipelines/partition_bets.py", "--month", mark["month"])
         self.assertFalse(level2.incident_backfill({"mark": mark}).passed)  # the export is still the old one
         for command in re.findall(r"`python (pipelines/[^`]+)`", text):    # the guide's commands, in its order
