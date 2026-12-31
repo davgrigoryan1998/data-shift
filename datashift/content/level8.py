@@ -530,6 +530,10 @@ LEVEL = {
                 print(f"Launch page: {first_day} to {last_day}, GGR {euro(ggr)}")
                 ```
 
+                - `f"€{x:,.0f}"` shows the money without cents, with a comma after every three digits: `€1,235`. `{day:%d %b}` writes a date as `01 Dec`.
+                - `sum(m[1] for m in markets)` goes through all markets, and adds up the second value of each. `"".join(…)` glues many small texts together into one: here, one bar for each day.
+                - A day with a negative GGR would get a bar with a negative width. `max(0, …)` turns that into 0.
+                - In a text with an `f` in front, `{…}` is a place for a value. The design rules of the page need real brackets, so there they're written twice: `{{ … }}`. (This has nothing to do with the `{{ }}` of dbt.)
                 - `escape()` makes sure that a text from the database is shown as text. Without it, a name with `<` in it could break the page, or even run code in the reader's browser.
                 - The margin is calculated from the two sums. It isn't an average of 14 margins.
                 - The file goes to `data/`, which Git ignores. Company numbers don't belong in your repository.

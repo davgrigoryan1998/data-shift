@@ -75,6 +75,8 @@ FORGET_TASK = {
         WHERE player_id = 4217 OR text ILIKE '%nina.berger%';
         ```
 
+        `ILIKE` is like `LIKE`, but capital letters don't matter. A `%` stands for any text.
+
         *You should see* four tickets. Look at them closely, because each one is a different problem:
 
         - Two are from Nina herself. In one of them, she tells us her birthday and her phone number.
@@ -180,6 +182,9 @@ FORGET_TASK = {
 
         **How to read it:** the result first goes into a file with `.new` at the end of its name. Only when it's complete, `replace` puts it in the place of the old one. So if the script stops in the middle, nobody finds half a file.
 
+        - `query.format(file=…)` puts the path in the place of `{file}`. `as_posix()` writes it with `/`, also on Windows.
+        - `path.suffix` is the ending of the file, like `.csv`. It decides which kind of file is written.
+
         In `forget`, use it for the daily copies, below the warehouse:
 
         ```python
@@ -188,7 +193,7 @@ FORGET_TASK = {
                 rewrite(con, path, "SELECT * FROM '{file}' WHERE player_id <> $1", [player_id])
         ```
 
-        `$1` is the first value of the list, `$2` would be the second one. It's the same idea as `?`, but you can use a value more than once.
+        `glob("*.parquet")` finds all files with this ending in the folder. `$1` is the first value of the list, `$2` would be the second one. It's the same idea as `?`, but you can use a value more than once.
 
         **Your turn: the two exports.** They have no `player_id`, so you look for her address, `email`:
 

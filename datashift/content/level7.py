@@ -156,7 +156,7 @@ LEVEL = {
 
                 Keep everything else you already have in that file (descriptions, tests). Only the `_loads` entry is new.
 
-                **What it means:** the load log is older than 2 hours → WARN. Older than 6 hours → ERROR.
+                **What it means:** the load log is older than 2 hours → WARN. Older than 6 hours → ERROR. (`{count: 2, period: hour}` is the short way to write two YAML settings in one line.)
 
                 ## Step 2. Run the pipeline once
 
@@ -404,7 +404,7 @@ LEVEL = {
                 where status = 'won' and payout > 20 * stake
                 ```
 
-                A singular test passes when it returns **no rows**.
+                **How to read it:** `{{ config(…) }}` holds settings for this one file. dbt reads this line and takes it out, so it never reaches DuckDB. And a singular test passes when it returns **no rows**.
 
                 ## Step 3. Let the jackpots happen
 
