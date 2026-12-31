@@ -1,21 +1,23 @@
-"""The game sees your work: one line under the step that the player is on, in Level 1.
+"""The game sees your work: one line under the step that the player is on, in Level 1 and in the first tasks of Level 2.
 
 A beginner loses the most time with small things: the file is in another folder, it isn't saved, the script says something else. So the game looks while
 they work, and says what's there. When the result of a step is really there, the step gets its tick by itself.
 
 It only looks. The practice scripts run like in the checks, and only when the file has changed. The generator writes into the database, so the game reads
-its text and never starts it. Git and the database are only asked. What the game can't see (a terminal, a query in DBeaver) gets no tick from it."""
+its text and never starts it. The scripts of Level 2 write files, so the game doesn't start them either: it looks at the files. Git and the database are only asked. What the game can't see (a terminal, a query in DBeaver) gets no tick from it."""
 from __future__ import annotations
 
 import ast
+import os
 import re
+import shutil
 import threading
 import time
 from pathlib import Path
 from typing import Callable, NamedTuple
 
 from . import pyerrors
-from .checks import git_task, python_task as scripts
+from .checks import git_task, level2, python_task as scripts
 from .checks.base import DatabaseError, Report, answers, conn_params, connect, other_letters, read_env, rows, scalar
 from .checks.git_task import COMPOSE, GENERATOR, git
 from .paths import ROOT
@@ -470,6 +472,195 @@ def _saved_with_git() -> dict[int, See]:
     return out
 
 
+# ---------------------------------------------------------------- Level 2: the scripts that write files, and the files
+
+EXPORT, PARTITION, CLEAN = "pipelines/export_bets.py", "pipelines/partition_bets.py", "pipelines/clean_feed.py"
+MONTHLY = "sql/2.4_lake_monthly.sql"
+QUIET = 2.0         # seconds. The game opens a data file only when nobody has written into it for so long: on Windows, an open file can't be replaced
+FEED_COLUMNS = ("round_id", "played_at", "player_id", "game_code", "stake", "win", "schema_version")
+
+
+class Busy(Exception):
+    """The player's script is writing right now."""
+
+
+def _files_say(key: str, paths: list[Path], read: Callable):
+    """What `read` finds in the player's data files. It opens them only when they are new, and only when they are finished."""
+    try:
+        stats = [(p.as_posix(), s.st_mtime_ns, s.st_size) for p in paths for s in (p.stat(),)]
+    except OSError:
+        raise Busy from None
+    if KEPT.get(key, (None,))[0] != stats:
+        if time.time() - max(s[1] for s in stats) / 1e9 < QUIET:
+            raise Busy
+        try:
+            KEPT[key] = (stats, read())
+        except Exception:  # noqa: BLE001 - half a file, or one that disappears at this moment
+            raise Busy from None
+    return KEPT[key][1]
+
+
+def _parquet(path: Path) -> tuple[int, list[str]]:
+    """How many rows a Parquet file has, and its columns. Both stand at its end, so the game doesn't read the data."""
+    import pyarrow.parquet as pq
+    with path.open("rb") as f:
+        meta = pq.read_metadata(f)
+    return meta.num_rows, meta.schema.to_arrow_schema().names
+
+
+def _csv(path: Path) -> tuple[int, str, str]:
+    """How many rows a CSV has (without its header), its first line and its second one."""
+    with path.open("rb") as f:
+        first, second = (f.readline().decode("utf-8-sig", "replace").strip() for _ in range(2))
+        f.seek(0)
+        lines = sum(block.count(b"\n") for block in iter(lambda: f.read(1 << 20), b""))
+    return lines - 1, first, second
+
+
+def _bare_sql(text: str) -> str:
+    return re.sub(r"--[^\n]*", "", text)
+
+
+def _export() -> dict[int, See]:
+    text, problem = _file(EXPORT)
+    tree, problem = (None, problem) if problem else _tree(text, "export_bets.py")
+    if problem:
+        return _all((1, 2, 3), problem)
+    code, main, out = ast.unparse(tree), _function(tree, "main"), {}
+    out[1] = See(True, "Your file has a `connect()` that reads from Postgres.") if _function(tree, "connect") and "ATTACH" in code else wait(f"`{EXPORT}` is there, but it has no function `connect()` yet.")
+    try:
+        bets = _counts("bets")[0]["bets"]
+        problem = None if bets else odd("Your database has no bets. Run `python generator/generate.py` first.")
+    except Off as exc:
+        bets, problem = None, odd(str(exc))
+    out[2] = wait("There's no function `main` in your file yet.") if not main else odd("`main()` is there, but nothing starts it. The last two lines of the step are missing.") if not _starts(tree) \
+        else problem or once(wait(f"Your database has {bets:,} bets. Run the script: does it find the same number? Then tick this step yourself."))
+
+    csv, parquet = level2.RAW_CSV, level2.RAW_PARQUET
+    missing = [p for p in (csv, parquet) if not p.is_file()]
+    if not main or "COPY" not in ast.unparse(main):
+        out[3] = wait("`main()` doesn't write a file yet.")
+    elif missing:
+        out[3] = problem or wait(f"The lines are in `main()`. There's no `{level2._rel(missing[0])}` yet, so run the script again.")
+    else:
+        try:
+            (n, first, second), (m, _) = _files_say("export", [csv, parquet], lambda: (_csv(csv), _parquet(parquet)))
+        except Busy:
+            out[3] = wait("Your script is writing the files right now.")
+            return out
+        if sorted(first.lower().split(",")) != sorted(level2.BET_COLS):
+            out[3] = odd("The first line of `bets.csv` isn't the header with the nine columns. Is `HEADER` in the brackets?")
+        elif second and not re.search(r"T[\d:.]+(?:Z|[+-]\d\d)", second):
+            out[3] = odd("The times in `bets.csv` have no time zone. Is the `TIMESTAMPFORMAT` in the brackets, with `%z` at its end?")
+        elif n != m or bets and n != bets:
+            out[3] = odd(f"`bets.csv` has {n:,} bets, `bets.parquet` has {m:,}" + (f", and your database has {bets:,}" if bets else "") + ". Run the script again.")
+        else:
+            out[3] = See(True, f"Both files are there, with {n:,} bets in each of them.")
+            out[2] = See(True, "Your script finds the bets.")
+    return out
+
+
+def _duckdb_app() -> bool:
+    """Is DuckDB's terminal app installed? The game may be older than the installation, and then it doesn't have the new PATH. So it looks into winget's folder too."""
+    home = os.environ.get("LOCALAPPDATA")
+    return bool(shutil.which("duckdb") or home and next(Path(home, "Microsoft/WinGet/Packages").glob("DuckDB.cli*/duckdb.exe"), None))
+
+
+def _own_query(text: str, name: str) -> tuple[str, See | None]:
+    """The query that the player writes into a frame with COPY, and what's still wrong with it."""
+    copy = re.search(r"COPY\s*\((.*)\)\s*TO\b", _bare_sql(text), re.S | re.I)
+    if not copy:
+        return "", odd(f"`{name}` has no `COPY ( … ) TO` that writes the file.")
+    query = copy.group(1)
+    if not re.search(r"\bselect\b", query, re.I):
+        return query, wait("The frame is there. Your query is still missing: it goes between the brackets of `COPY`.")
+    if ";" in query:
+        return query, odd("There's a `;` inside the brackets of `COPY`. Your query ends without it there.")
+    if re.search(r"\blimit\s+\d", query, re.I):
+        return query, odd("Your query still has a `LIMIT`, so most rows stay behind.")
+    return query, None
+
+
+def _partition() -> dict[int, See]:
+    out = {1: See(True, "DuckDB's terminal is installed.") if _duckdb_app() else once(wait("The game doesn't find `duckdb` on your computer yet. (It opens in your terminal? Then tick this step yourself.)"))}
+    text, problem = _file(PARTITION)
+    if not problem:
+        problem = _tree(text, "partition_bets.py")[1]
+    if not problem:
+        query, problem = _own_query(text, PARTITION)
+        lost = [] if "*" in query else [c for c in level2.BET_COLS if not re.search(rf"\b{c}\b", query, re.I)]
+        problem = problem or (
+            odd("Your query has no column `placed_month` yet.") if not re.search(r"\bplaced_month\b", query, re.I) else
+            odd(f"The lake needs every column of the bet, and your query leaves out `{lost[0]}`.") if lost else
+            odd("The line with `SET TimeZone = 'UTC'` is missing, so some bets would go into the wrong month.") if not re.search(r"SET\s+TimeZone", _bare_sql(text), re.I) else None)
+    out[3] = problem or See(True, "The script is there, with your query.")
+
+    folder = level2.BETS_DIR
+    try:
+        files = [p for p in folder.rglob("*.parquet") if p.is_file()] if folder.is_dir() else []
+    except OSError:             # the script is emptying the folder
+        out[4] = wait("Your script is writing the files right now.")
+        return out
+    if not files:
+        out[4] = wait("There's nothing in `data/lake/bets` yet.")
+        return out
+    months = {p.parent.name for p in files}
+    if strange := next((m for m in sorted(months) if not level2.PART_RE.match(m)), None):
+        where = "directly in `data/lake/bets`, not in a month folder" if strange == "bets" else f"in a folder `{strange}`. The names must look like `placed_month=2026-03`"
+        out[4] = odd(f"There are Parquet files {where}.")
+        return out
+    try:
+        n = _files_say("lake", files, lambda: sum(_parquet(p)[0] for p in files))
+        raw = _files_say("raw", [level2.RAW_PARQUET], lambda: _parquet(level2.RAW_PARQUET)[0]) if level2.RAW_PARQUET.is_file() else n
+    except Busy:
+        out[4] = wait("Your script is writing the files right now.")
+        return out
+    what = f"{len(months)} month folder{'' if len(months) == 1 else 's'} with {n:,} bets"
+    out[4] = See(True, f"{what}: as many as in `bets.parquet`.") if n == raw else odd(f"{what}, but `bets.parquet` has {raw:,}. " + (
+        "Some bets are there twice. Is `OVERWRITE` in the brackets?" if n > raw else "Run the script again."))
+    return out
+
+
+def _monthly() -> dict[int, See]:
+    text, problem = _file(MONTHLY)
+    if problem:
+        return {3: problem}
+    sql = _bare_sql(text)
+
+    def has(word: str) -> bool:
+        return bool(re.search(rf"\b{word}\b", sql, re.I))
+    if not has("select"):
+        return {3: odd(f"`{MONTHLY}` is there, but there's no `SELECT` in it.")}
+    if "data/lake/bets" not in sql.replace("\\", "/"):
+        return {3: odd("Your query doesn't read `data/lake/bets`. The report should come from the lake, not from Postgres.")}
+    # In the order of the guide's list
+    todo = [text for ok, text in (
+        (has("status"), "Your query still takes all bets. Keep only the settled ones, with a `WHERE` on `status`."),
+        (has("ggr"), "There's no column `ggr` yet."),
+        (has("margin_pct"), "There's no column `margin_pct` yet."),
+        (has("round"), "The numbers aren't rounded to 2 decimals yet."),
+        (has("settled_bets"), "`count(*)` needs the name `settled_bets`."),
+        (has("month"), "`placed_month` needs the name `month`."),
+    ) if not ok]
+    return {3: wait(todo[0]) if todo else See(True, "All four columns are there. **Run checks** says if the numbers are right.")}
+
+
+def _feed() -> dict[int, See]:
+    text, problem = _file(CLEAN)
+    problem = problem or _tree(text, "clean_feed.py")[1] or _own_query(text, CLEAN)[1]
+    if problem:
+        return {4: problem}
+    if not level2.FEED_OUT.is_file():
+        return {4: wait("Your query is in the script. There's no `data/lake/provider_rounds.parquet` yet, so run it.")}
+    try:
+        n, names = _files_say("feed", [level2.FEED_OUT], lambda: _parquet(level2.FEED_OUT))
+    except Busy:
+        return {4: wait("Your script is writing the file right now.")}
+    if missing := [c for c in FEED_COLUMNS if c not in [x.lower() for x in names]]:
+        return {4: odd(f"`provider_rounds.parquet` has no column `{missing[0]}` yet.")}
+    return {4: See(True, "`provider_rounds.parquet` is there, with all seven columns.") if n else odd("`provider_rounds.parquet` is there, but it has no rows. Look at your `WHERE`: `NOT test` keeps nothing.")}
+
+
 # {task: (how to look, how many seconds until the page asks again, the files and folders whose names must be exactly right)}
 TASKS: dict[str, tuple] = {
     "1.2": (_database, 8),
@@ -482,6 +673,10 @@ TASKS: dict[str, tuple] = {
     "1.S3": (lambda: _query("sql/1.S3_deposits_per_player.sql", 6), 4, "sql/1.S3_deposits_per_player.sql"),
     "1.G": (_saved_with_git, 5, GENERATOR, "practice", "sql"),
     "1.8": (lambda: _query("sql/1.8_top_players.sql", 5), 4, "sql/1.8_top_players.sql"),
+    "2.2": (_export, 5, EXPORT, "data"),
+    "2.3": (_partition, 4, PARTITION, "data"),
+    "2.4": (_monthly, 4, MONTHLY),
+    "2.6": (_feed, 4, CLEAN, "data"),
 }
 
 

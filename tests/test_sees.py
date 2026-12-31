@@ -49,7 +49,7 @@ class ContentTest(unittest.TestCase):
     def test_the_steps_are_really_there(self):
         """Every number that the game looks at is a step of the guide, and says something about it."""
         helpers.fresh_root()
-        with mock.patch.object(ready, "_db", return_value=(False, "off", None)):
+        with mock.patch.object(ready, "_db", return_value=(False, "off", None)), mock.patch.object(sees, "_duckdb_app", return_value=False):
             for mid in sees.TASKS:
                 got = sees.look(mid)
                 with self.subTest(mid):

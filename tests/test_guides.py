@@ -14,6 +14,7 @@ import sys
 import textwrap
 import time
 import unittest
+from unittest import mock
 
 import duckdb
 import psycopg
@@ -22,7 +23,7 @@ from tests import helpers, test_level5 as l5
 from tests.helpers import DBT_EXE, REPO, blocks, failed
 from tests.test_level4 import COHORTS, MART
 from tests.test_level7 import VOLUME
-from datashift import plans
+from datashift import plans, sees
 from datashift.checks import base, level2, level3, level4, level5, level7
 from datashift.content import MISSIONS
 from datashift.paths import ROOT
@@ -94,12 +95,18 @@ class Guides(unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get("DATASHIFT_DOCKER") == "1", "set DATASHIFT_DOCKER=1 to run it (it needs Docker)")
 class LakeTest(Guides):
+    def sees(self, mid: str, *steps: int) -> None:
+        """What passes the checks has its ticks on the page too."""
+        with mock.patch.object(sees, "QUIET", -60), mock.patch.object(sees, "_duckdb_app", return_value=False):
+            self.assertEqual([n for n, s in sees.look(mid)["steps"].items() if s["done"]], list(steps), sees.look(mid))
+
     def test_level_2(self):
         # 2.2: the guide's three pieces, put where it says.
         top, main, copies = blocks("2.2", "python")
         export = top + main.replace('\n\n\nif __name__', "\n" + copies.rstrip() + '\n\n\nif __name__')
         self.assertIn("Found 100,000 bets in Postgres", run(script("export_bets.py", export)))
         self.passes(level2.export_files({}))
+        self.sees("2.2", 1, 2, 3)
         line = (ROOT / "data/lake/raw/bets.csv").read_text().splitlines()
         self.assertEqual(line[0], blocks("2.2")[1].splitlines()[0])  # the header the guide shows
         self.assertRegex(line[1], r"^1,\d+,\d+,[\d.]+,[\d.]+,\w+,\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00,")
@@ -125,6 +132,7 @@ class LakeTest(Guides):
         for _ in range(2):
             run(script("partition_bets.py", good))
         self.passes(level2.partitioned({}))
+        self.sees("2.3", 3, 4)
         months = len(list((ROOT / "data/lake/bets").iterdir()))
         self.assertIn(f"Total Files Read: {months}", shell(everything)[0][1])
         self.assertIn("Total Files Read: 1 ", shell(one_month)[0][1])
@@ -138,6 +146,7 @@ class LakeTest(Guides):
             f"round(100 * sum(stake - payout) / sum(stake), 2) AS margin_pct FROM {LAKE} "
             "WHERE status IN ('won', 'lost') GROUP BY placed_month ORDER BY placed_month;")
         self.passes(level2.lake_monthly({}))
+        self.sees("2.4", 3)
 
         # 2.6: count the versions, clean the feed, and compare with the number the game asks for.
         versions, _, _, _, rows = blocks("2.6", "sql")
@@ -145,6 +154,7 @@ class LakeTest(Guides):
         run(script("clean_feed.py", helpers.clean_feed()))
         self.assertEqual(shell(rows), [(level2.feed_real_rounds(),)])
         self.passes(level2.clean_feed({}))
+        self.sees("2.6", 4)
 
         # 2.B: run it, run it again, then Sam's fix and one month.
         run("pipelines/partition_bets.py")

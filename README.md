@@ -107,7 +107,7 @@ Every finished task unlocks a few **review cards**: short new questions about it
 
 ## The game sees your work
 
-In ten tasks of Level 1, a line under your next step says what the game sees while you work: "There's a file `bet.py`. Move it into the folder `practice`", "on your disk it's still empty", "4 games so far, so 16 more to go".
+In ten tasks of Level 1, and in 2.2, 2.3, 2.4 and 2.6, a line under your next step says what the game sees while you work: "There's a file `bet.py`. Move it into the folder `practice`", "on your disk it's still empty", "4 games so far, so 16 more to go", "24 month folders with 100,000 bets".
 
 - When the result of a step is there, the step gets its tick by itself. You can take a tick away, or set one yourself.
 - What the game can't see (your terminal, a query in DBeaver) gets no tick from it.
