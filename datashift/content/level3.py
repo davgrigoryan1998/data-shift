@@ -36,7 +36,7 @@ LEVEL = {
                 SELECT * FROM bets WHERE updated_at > :last_watermark
                 ```
 
-                After the run, the new watermark is the largest `updated_at` **in the rows you just loaded**, not the clock time. The clock and the data can disagree, and the data is what counts.
+                (`:last_watermark` stands for the value that you've saved.) After the run, the new watermark is the largest `updated_at` **in the rows you just loaded**, not the clock time. The clock and the data can disagree, and the data is what counts.
 
                 ## Upserts: insert or update
 
@@ -255,7 +255,10 @@ LEVEL = {
                     main()
                 ```
 
-                `argparse` reads the options you type after the script's name. You'll add a second mode in task 3.3.
+                **How to read it:**
+
+                - You know `argparse` from task 1.B. New is `action="store_true"`: this option has no value behind it. If you type `--full`, `args.full` is `True`, and if you don't, it's `False`. You'll add a second mode in task 3.3.
+                - `strftime` turns the time into text: year, month, day, a dash, and then hours, minutes and seconds. So every run gets its own `batch_id`, and they sort in the order of their time.
 
                 ## Step 6. Run it, twice
 
@@ -403,7 +406,12 @@ LEVEL = {
                 1. `DELETE` from `raw.bets` every bet whose `bet_id` is also in `changes`.
                 2. `INSERT` everything from `changes` into `raw.bets`.
 
-                Put them between `BEGIN` and `COMMIT`, so they're one transaction:
+                Two pieces of SQL are new here:
+
+                - **`IN` can take its list from another query.** `SELECT * FROM players WHERE player_id IN (SELECT player_id FROM bets)` finds all players with at least one bet. `DELETE FROM … WHERE …` takes the same kind of filter, and removes the rows that it finds.
+                - **`INSERT INTO a SELECT * FROM b`** adds every row of `b` to the table `a`.
+
+                Put your two statements between `BEGIN` and `COMMIT`, so they're one transaction:
 
                 ```python
                     con.execute("BEGIN")
@@ -422,7 +430,7 @@ LEVEL = {
                     parser.add_argument("--incremental", action="store_true", help="load only what changed")
                 ```
 
-                And a second branch, between `if args.full:` and `else:`. It looks like the first one, but it calls `incremental_load` and writes `"incremental"` in the log.
+                And a second branch, between `if args.full:` and `else:`. It starts with `elif args.incremental:` and looks like the first one, but it calls `incremental_load` and writes `"incremental"` in the log.
 
                 ## Step 5. Run it and look
 
@@ -542,7 +550,7 @@ LEVEL = {
                 Create `sql/3.4_daily.sql` in VS Code. Start from the query above, then:
 
                 1. Add `ggr`, rounded to 2 decimals.
-                2. Find the first of the 14 days. This gives you the start of the newest settlement day: `SELECT date_trunc('day', max(settled_at)) FROM raw.bets WHERE status IN ('won', 'lost')`. DuckDB can subtract days from it, with `- INTERVAL 13 DAY`. Put it in a `WITH` step, or directly in your `WHERE`.
+                2. Find the first of the 14 days. This gives you the start of the newest settlement day: `SELECT date_trunc('day', max(settled_at)) FROM raw.bets WHERE status IN ('won', 'lost')`. `date_trunc('day', …)` cuts off the hours and minutes, so it's midnight. DuckDB can subtract days from it, with `- INTERVAL 13 DAY`. Put it in a `WITH` step, or directly in your `WHERE`.
                 3. Keep only bets settled on or after that day. Sort from old to new, and remove the `LIMIT`.
 
                 Save the file and run it at the DuckDB prompt:
@@ -666,10 +674,101 @@ LEVEL = {
                  "text": "Imitate last night's settlement run. In the VS Code terminal, in the project folder, with `(.venv)` at the start of the line, run `python -m datashift.tools.app_activity --backdated`. Then run your normal incremental load, `python pipelines/ingest_bets.py --incremental`, and run the checks. The game compares every bet in the app with your warehouse.",
                  "check": checks.incident_confirm, "costs_heart": False},
                 {"title": "Catch it automatically",
-                 "text": "Write `pipelines/reconcile.py`. It compares the app and the warehouse (at least: counts per status, and the sum of payouts) and writes `data/state/reconcile.json` with `\"ok\": true` or `false` and the differences it found. Run it now, while the warehouse is still wrong: `python pipelines/reconcile.py`. Then open the report in VS Code. It must say `false`.",
+                 "text": md("""
+                    You'll write `pipelines/reconcile.py`. It asks the app and the warehouse the same question, compares the two answers, and writes a report: `data/state/reconcile.json`.
+
+                    **1. Ask both sides.** Create the file with this:
+
+                    ```python
+                    import json
+                    import os
+
+                    from ingest_bets import WAREHOUSE, connect
+
+
+                    def totals(con, table):
+                        rows = con.execute(f'''
+                            SELECT status, count(*), sum(payout)
+                            FROM {table}
+                            GROUP BY status
+                        ''').fetchall()
+                        result = {}
+                        for status, bets, payouts in rows:
+                            result[status] = {"bets": bets, "payouts": float(payouts)}
+                        return result
+
+
+                    con = connect(WAREHOUSE)
+                    app = totals(con, "pg.public.bets")
+                    warehouse = totals(con, "raw.bets")
+                    print(app)
+                    print(warehouse)
+                    ```
+
+                    - `from ingest_bets import …` takes `connect` out of your other script, so you don't have to copy it. The load doesn't start: that's what `if __name__ == "__main__":` is for.
+                    - `fetchall()` brings back all rows of the answer. The loop makes a dictionary of them, with one entry for each status.
+                    - `float(…)` makes a normal number out of the sum. JSON can't store the exact decimals of a database.
+
+                    Run it in the VS Code terminal, in the project folder, with `(.venv)` at the start of the line:
+
+                    ```
+                    python pipelines/reconcile.py
+                    ```
+
+                    *You should see* two lines, first the app, then the warehouse. Compare them: the warehouse has more bets with `open`, and fewer with `won` and `lost`.
+
+                    **2. Your turn: let the script compare.** Put this in the place of the two `print` lines, and fill in the `if`:
+
+                    ```python
+                    differences = []
+                    for status in ["open", "won", "lost", "cancelled"]:
+                        if …:
+                            differences.append({
+                                "status": status,
+                                "app": app.get(status),
+                                "warehouse": warehouse.get(status),
+                            })
+                    ```
+
+                    When is it a difference? When the two sides don't have the same entry for this status. `app.get(status)` gives you the entry of the app, or `None` if there's no such bet.
+
+                    **3. Write the report.** This goes to the end of the file:
+
+                    ```python
+                    report = {"ok": len(differences) == 0, "differences": differences}
+                    os.makedirs("data/state", exist_ok=True)
+                    with open("data/state/reconcile.json", "w", encoding="utf-8") as file:
+                        json.dump(report, file, indent=2)
+                    print("ok:", report["ok"])
+                    ```
+
+                    `len(differences) == 0` is a question, and its answer is `True` or `False`. `json.dump` writes a dictionary into a file, and `indent=2` puts every entry on its own line, so that people can read it.
+
+                    Run it now, while the warehouse is still wrong.
+
+                    *You should see* `ok: False`. Open the report in VS Code: it says `"ok": false`, and below it stands every status that doesn't match.
+                 """),
                  "check": checks.incident_reconcile, "costs_heart": True},
                 {"title": "Fix the pipeline",
-                 "text": "Change the incremental mode: besides `updated_at > watermark`, also re-read every bet that is **still open in the warehouse**, and upsert it. Run your incremental load (not a full reload!), then run `reconcile.py` again. Everything must match, and the report must say `\"ok\": true`.",
+                 "text": md("""
+                    Now change `incremental_load` in `pipelines/ingest_bets.py`, so that this can't happen again. Besides the bets with a new `updated_at`, it should also read every bet that is **still open in the warehouse**. If such a bet is settled now, the upsert replaces it. If it's still open, nothing changes.
+
+                    **Your turn.** You only need a second condition in the query that fills `changes`:
+
+                    - Put it behind `WHERE updated_at > ?`, with `OR`: a bet comes along if **at least one** of the two is true.
+                    - It's an `IN` with a query, like in the `DELETE` of task 3.3. This time, the query makes a list of all `bet_id`s in `raw.bets` with the status `open`.
+
+                    Then run your incremental load (not a full one!), and the comparison again:
+
+                    ```
+                    python pipelines/ingest_bets.py --incremental
+                    python pipelines/reconcile.py
+                    ```
+
+                    *You should see* more bets than the last time, and then `ok: True`.
+
+                    **What does it cost?** Postgres can't know which bets are open in *your* warehouse. So DuckDB reads the whole table of the app and compares. For 100,000 bets, that's a moment. With 100 million, you'd load only the changes every hour, and check the open bets once a night.
+                 """),
                  "check": checks.incident_repair, "costs_heart": True},
                 {"title": "Post-incident review", "quiz": True,
                  "text": "The numbers match the bank again. Time for the review."},

@@ -5,6 +5,7 @@ What the guides leave to the player is filled in here, once with the classic mis
 It starts throwaway Postgres containers, so it only runs when you ask for it: set DATASHIFT_DOCKER=1.
 The two classes don't need each other: run them side by side to save time.
 """
+import ast
 import json
 import os
 import re
@@ -31,16 +32,6 @@ UPSERT = '''    con.execute("BEGIN")
     con.execute("DELETE FROM raw.bets WHERE bet_id IN (SELECT bet_id FROM changes)")
     con.execute("INSERT INTO raw.bets SELECT * FROM changes")
     con.execute("COMMIT")
-'''
-RECONCILE = '''
-import json, os
-def counts(table):
-    return {s: [n, float(p)] for s, n, p in con.execute(f"SELECT status, count(*), sum(payout) FROM {table} GROUP BY status").fetchall()}
-con = connect(WAREHOUSE)
-app, wh = counts("pg.public.bets"), counts("raw.bets")
-diffs = {s: [app.get(s), wh.get(s)] for s in app.keys() | wh.keys() if app.get(s) != wh.get(s)}
-os.makedirs("data/state", exist_ok=True)
-json.dump({"ok": not diffs, "differences": diffs}, open("data/state/reconcile.json", "w"))
 '''
 
 
@@ -248,15 +239,24 @@ class WarehouseTest(Guides):
         run("pipelines/ingest_bets.py", "--incremental")
         first = level3.incident_confirm({})
         self.passes(first)
-        script("reconcile.py", "\n\n".join(blocks("3.2", "python")[:1]) + RECONCILE)
-        run("pipelines/reconcile.py")
+        ask, compare, write = blocks("3.B", "python", phase=2)
+        self.assertIn("if …:", compare)
+        both = [ast.literal_eval(line) for line in run(script("reconcile.py", ask)).splitlines() if line.startswith("{")]
+        self.assertGreater(both[1]["open"]["bets"], both[0]["open"]["bets"])
+        for status in ("won", "lost"):
+            self.assertLess(both[1][status]["bets"], both[0][status]["bets"])
+        prints = "print(app)\nprint(warehouse)\n"
+        self.assertIn(prints, ask)
+        compare = compare.replace("if …:", "if app.get(status) != warehouse.get(status):")
+        self.assertIn("ok: False", run(script("reconcile.py", ask.replace(prints, "\n" + compare + "\n" + write))))
         self.assertFalse(json.loads((ROOT / "data/state/reconcile.json").read_text())["ok"])
         second = level3.incident_reconcile({"mark": first.extra["mark"]})
         self.passes(second)
         script("ingest_bets.py", with_upsert(UPSERT).replace(
             "WHERE updated_at > ?", "WHERE updated_at > ? OR bet_id IN (SELECT bet_id FROM raw.bets WHERE status = 'open')"))
-        run("pipelines/ingest_bets.py", "--incremental")
-        run("pipelines/reconcile.py")
+        load, again = [line.split()[1:] for line in blocks("3.B", phase=3)[0].splitlines()]
+        self.assertGreater(int(re.search(r": ([\d,]+) bets", run(*load)).group(1).replace(",", "")), 700)
+        self.assertIn("ok: True", run(*again))
         self.passes(level3.incident_repair({"mark": second.extra["mark"]}))
 
     def slow_queries(self):
