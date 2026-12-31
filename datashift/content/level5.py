@@ -40,6 +40,8 @@ SEED_STEP = md("""
 
     **Your turn: the join.** Change `stg_players.sql`. Join the seed to the players where `code` is the player's country. The result still has one column called `country`: the name from the seed if the player has a code, and the old value if not. Task 1.S3 has both tools you need: a join that keeps rows without a match, and a function that returns the first value that isn't empty.
 
+    **One trap:** both tables have a column with the name `country`. So give each table a short name behind it, like `from {{ source('raw', 'players') }} p`, and write it before every column: `p.player_id`, `p.country`. Without that, DuckDB says `Ambiguous reference to column name "country"`: it doesn't know which one you mean. At the end, `as country` gives your new column its name.
+
     **Look before you check.** A failed check costs a trust point here, so test your work first. In the VS Code terminal, from the project folder:
 
     ```
@@ -91,7 +93,7 @@ CONTRACT_STEP = md("""
             data_type: timestamp with time zone
     ```
 
-    Your columns and types may be a little different: list exactly the columns that your `stg_players.sql` selects. Then, in the VS Code terminal, go into the `dbt` folder (`cd dbt`) and run `dbt build`. If a type is wrong, dbt stops and shows you a table:
+    Your columns and types may be a little different: list exactly the columns that your `stg_players.sql` selects. (`data_tests: [unique]` is the short way to write a list in one line.) Then, in the VS Code terminal, go into the `dbt` folder (`cd dbt`) and run `dbt build`. If a type is wrong, dbt stops and shows you a table:
 
     ```
     | column_name | definition_type | contract_type | mismatch_reason    |
@@ -278,7 +280,7 @@ LEVEL = {
                       +materialized: view
                 ```
 
-                The last four lines mean: build everything in the folder `staging` as a **view**. A view is a saved query, so it always shows the newest data.
+                The last four lines mean: build everything in the folder `staging` as a **view**. A view is a saved query, so it always shows the newest data. The `+` says that this line is a setting, and not the name of a folder.
 
                 **YAML is strict about spaces.** Every level is two spaces deeper than the one above it, and tabs aren't allowed. When dbt complains about a YAML file, look at the spaces first.
 
@@ -294,7 +296,7 @@ LEVEL = {
                       threads: 4
                 ```
 
-                `..` means "one folder up". dbt runs inside the `dbt` folder, and the warehouse is next to it, in `data`.
+                `..` means "one folder up". dbt runs inside the `dbt` folder, and the warehouse is next to it, in `data`. `dev` is the name of this connection. Teams often have a second one for the real warehouse, and `target` says which one dbt uses. With `threads: 4`, dbt builds up to four models at the same time.
 
                 ## Step 3. Tell dbt about the raw tables
 
@@ -331,6 +333,8 @@ LEVEL = {
                     updated_at
                 from {{ source('raw', 'bets') }}
                 ```
+
+                **How to read it:** `cast(stake as decimal(10, 2))` makes sure that money is a number with two digits after the point. `lower(status)` writes the status in small letters, so `Won` and `won` are the same.
 
                 There's no semicolon at the end. That's important: dbt puts your `SELECT` inside a bigger command.
 

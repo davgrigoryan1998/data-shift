@@ -177,7 +177,7 @@ HISTORY_TASK = {
         └───────────┴─────────┴────────────┴────────────┘
         ```
 
-        **How to read it:** the first version ends at the moment when the second one starts. `NULL` means "until now". dbt made the columns with `dbt_` in their names. Type `.quit`.
+        **How to read it:** the first version ends at the moment when the second one starts. `NULL` means "until now". dbt made the columns with `dbt_` in their names. `::date` is a short way to write `CAST(… AS DATE)`: it keeps the day, and throws the time away. Type `.quit`.
 
         ## Step 4. A table that's easy to join
 
@@ -219,7 +219,8 @@ HISTORY_TASK = {
 
         - `row_number()` counts the versions of each player, from the oldest one. Number 1 gets the early start.
         - `coalesce` puts a day far in the future where dbt has `NULL`. A comparison with `NULL` is never true, so a join would lose the version of today.
-        - `is_current` is true for the version of today.
+        - `timestamptz '2000-01-01'` is a fixed moment, written into the query. The type stands in front of the text.
+        - `dbt_valid_to is null as is_current` saves the answer to a question, true or false. It's true for the version of today.
 
         ## Step 5. Your turn: the report with a memory
 
@@ -248,11 +249,14 @@ HISTORY_TASK = {
         -- The report must have every bet exactly once.
         select m.bets as report, f.bets as fact
         from (select sum(bets) as bets from {{ ref('mart_country_month') }}) m
-        cross join (select count(*) as bets from {{ ref('fct_bets') }} where status <> 'cancelled') f
+        cross join (
+            select count(*) as bets from {{ ref('fct_bets') }}
+            where status <> 'cancelled'
+        ) f
         where m.bets is distinct from f.bets
         ```
 
-        It returns a row only if the two numbers are different, and then the test fails.
+        **How to read it:** each of the two queries in brackets gives one row with one number. `cross join` puts every row of one table next to every row of the other one, so here you get one row with both numbers. The `where` keeps it only if they're different, and then the test fails.
 
         ## Step 6. Build, and compare
 
