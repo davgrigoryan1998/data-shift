@@ -91,6 +91,9 @@ a { color: var(--brand-ink); text-underline-offset: 3px; }
 button { font: inherit; }
 code, pre { font-variant-ligatures: none; }
 main a[href^="http"], main :not(pre) > code { overflow-wrap: anywhere; }   /* a long address or command breaks on a phone */
+@media (min-width: 700px) { main td > code { overflow-wrap: break-word; } }     /* so a column doesn't get so narrow that words are cut. On a phone, that would hide the last column */
+code wbr { display: none; }
+td code wbr { display: inline; }
 code .nb { white-space: nowrap; }
 code { font-family: var(--mono); font-size: 0.86em; background: var(--surface-2); border: 1px solid var(--line); padding: 0.1em 0.4em; border-radius: 6px; }
 :focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }

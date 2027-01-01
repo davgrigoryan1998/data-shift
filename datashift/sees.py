@@ -1,10 +1,11 @@
-"""The game sees your work: one line under the step that the player is on, in Level 1 and in the first tasks of Level 2.
+"""The game sees your work: one line under the step that the player is on, in Levels 1 and 2 and in the first tasks of Level 3.
 
 A beginner loses the most time with small things: the file is in another folder, it isn't saved, the script says something else. So the game looks while
 they work, and says what's there. When the result of a step is really there, the step gets its tick by itself.
 
 It only looks. The practice scripts run like in the checks, and only when the file has changed. The generator writes into the database, so the game reads
-its text and never starts it. The scripts of Level 2 write files, so the game doesn't start them either: it looks at the files. Git and the database are only asked. What the game can't see (a terminal, a query in DBeaver) gets no tick from it."""
+its text and never starts it. The scripts of Levels 2 and 3 write files, so the game doesn't start
+them either: it looks at the files. (Only the pandas script of 2.D runs, on copies, and the picture in its guide has done that already.) Git and the database are only asked. What the game can't see (a terminal, a query in DBeaver) gets no tick from it."""
 from __future__ import annotations
 
 import ast
@@ -16,11 +17,12 @@ import time
 from pathlib import Path
 from typing import Callable, NamedTuple
 
-from . import pyerrors
-from .checks import git_task, level2, python_task as scripts
+from . import frames, memory, pyerrors, studios
+from .checks import git_task, level2, level2_bigfile as bigfile, level2_classes as classes, level2_pandas as goodwill, python_task as scripts
 from .checks.base import DatabaseError, Report, answers, conn_params, connect, other_letters, read_env, rows, scalar
 from .checks.git_task import COMPOSE, GENERATOR, git
 from .paths import ROOT
+from .tools import app_log, studio_files, support_files
 
 
 class See(NamedTuple):
@@ -661,6 +663,315 @@ def _feed() -> dict[int, See]:
     return {4: See(True, "`provider_rounds.parquet` is there, with all seven columns.") if n else odd("`provider_rounds.parquet` is there, but it has no rows. Look at your `WHERE`: `NOT test` keeps nothing.")}
 
 
+# ---------------------------------------------------------------- 2.P, 2.C and 2.D: the scripts with a tool of the game next to them
+
+def _newer(result: Path, script: str) -> bool:
+    """Was the result written after the last change of the script?"""
+    try:
+        return result.stat().st_mtime >= (ROOT / script).stat().st_mtime
+    except OSError:
+        return False
+
+
+def _todo(*points: tuple[object, See]) -> See | None:
+    """The first point that isn't fulfilled yet."""
+    return next((see for ok, see in points if not ok), None)
+
+
+def _calls(tree: ast.AST, *names: str) -> bool:
+    """Is one of these called somewhere? `sys.exit` or `main`."""
+    return any(isinstance(n, ast.Call) and ast.unparse(n.func) in names for n in ast.walk(tree))
+
+
+def _big_file() -> dict[int, See]:
+    name, log, result = bigfile.SCRIPT, ROOT / app_log.LOG, ROOT / bigfile.RESULT
+    out = {1: See(True, f"The log is there, with {log.stat().st_size / 1e6:.0f} MB.") if log.is_file() else wait(f"There's no `{app_log.LOG}` yet.")}
+    text, problem = _file(name)
+    tree, problem = (None, problem) if problem else _tree(text, Path(name).name)
+    if problem:
+        return out | _all((2, 4, 5, 6, 7), problem)
+    runs = [r for r in memory.runs() if r["script"] == name]
+    killed = max((i for i, r in enumerate(runs) if r["killed"]), default=-1)
+    after, last = runs[killed + 1:], runs[-1] if runs else None
+    low = f"With {min(r['peak'] for r in after):.0f} MB, it had enough memory." if after else ""
+    lazy, code = bigfile._has_yield(text), ast.unparse(tree)
+
+    out[2] = See(True, "The server has killed your script, like the guide says.") if killed >= 0 else once(wait("Your script is there. Run it on the small server."))
+    out[4] = _todo((lazy, wait("`read_events` still collects everything in a list. There's no `yield` in it yet.")),
+                   (after, wait("There's a `yield` in `read_events` now. Run the script on the small server again."))) or See(True, f"`read_events` has a `yield`. {low}")
+    catches = [h for n in ast.walk(tree) if isinstance(n, ast.Try) for h in n.handlers]
+    out[5] = _todo((lazy, wait("There's no `yield` in `read_events` yet.")),
+                   (catches, wait("There's no `try` with an `except` in your file yet, so the first broken line stops the script.")),
+                   (all(h.type for h in catches), odd("Your `except` names no error, so it also hides the ones that you don't know. Write `except json.JSONDecodeError as error:`")),
+                   (_calls(tree, "logging.warning"), wait("Nobody hears about a broken line yet. `logging.warning(…)` is missing.")),
+                   (any(r["ok"] for r in after), wait("Your script skips broken lines now. Run it on the small server: does it get to the end?"))) or See(True, "Your script gets to the end, although some lines are broken.")
+
+    if "app_versions.csv" not in code:
+        out[6] = wait("Your script doesn't write `app_versions.csv` yet.")
+    elif not result.is_file():
+        out[6] = wait(f"There's no `{bigfile.RESULT}` yet. Run the script.")
+    else:
+        rows_, wrong = bigfile.read_result(result)
+        out[6] = odd(wrong) if wrong else odd("`app_versions.csv` has only its first line. Do you write one row for each version?") if not rows_ \
+            else See(True, f"`app_versions.csv` is there, with {len(rows_)} version{'' if len(rows_) == 1 else 's'}. **Run checks** says if the numbers are right.")
+    limit = _named(tree, "MOST_BROKEN")
+    limit = limit.value if isinstance(limit, ast.Constant) and isinstance(limit.value, (int, float)) else None
+    shown = f"{limit:.6f}".rstrip("0").rstrip(".") if limit is not None else ""             # 0.00001, and not 1e-05
+    out[7] = _todo((limit is not None, wait("There's no `MOST_BROKEN` at the top of your file yet.")),
+                   (_calls(tree, "logging.error"), wait("There's no `logging.error(…)` yet that says why the script stops.")),
+                   (_calls(tree, "sys.exit", "exit") or "SystemExit" in code, wait("With too many broken lines, your script has to end with `sys.exit(1)`.")),
+                   ("sys.exit" not in code or re.search(r"(?m)^import .*\bsys\b|^from sys ", code), odd("Your script uses `sys.exit`, but there's no `import sys` at the top.")),
+                   (limit == 0.01, wait(f"Your limit is `{shown}` right now. That's good for the test. Afterwards, change it back to `0.01`.")),
+                   (result.is_file(), wait("The limit is 1%, and there's no result at the moment. Run the script one last time.")),
+                   (_newer(result, name), wait("Your script has changed since its last result. Run it one last time."))) or See(True, "The limit is 1%, and your result is fresh.")
+    return out
+
+
+
+def _child(found: dict, key: str) -> See | None:
+    """What a studio's class still needs."""
+    c, studio = found.get(key), studio_files.STUDIOS[studios.CHILDREN[key]]
+    if not c:
+        return wait(f"There's no class `{key}` yet.")
+    share = c.values.get("share", "")
+    return _todo((c.parent == studios.PARENT, odd(f"`{key}` isn't a child of `Studio` yet. Its first line should be `class {key}(Studio):`")),
+                 (c.values.get("name") == studio.name, odd(f"`{key}` needs the line `name = \"{studio.name}\"`.")),
+                 (share.rstrip("0") == str(studio.share).rstrip("0"), odd(f"The share of `{key}` is `{share or 'empty'}`. It should be `{studio.share}`.")),
+                 ("rounds" in c.methods, wait(f"`{key}` has no `rounds` yet, so nobody can read its file.")))
+
+
+def _fees() -> tuple[dict[str, str], See | None]:
+    """The player's result: {studio: fee}."""
+    path = ROOT / classes.RESULT
+    if not path.is_file():
+        return {}, wait(f"There's no `{classes.RESULT}` yet. Run the file.")
+    try:
+        lines = [x.strip().split(",") for x in _read(path).splitlines() if x.strip()]
+    except OSError:
+        return {}, wait(f"`{classes.RESULT}` is being written.")
+    if not lines or lines[0] != classes.COLUMNS or any(len(x) != 3 for x in lines):
+        return {}, odd(f"The first line of `studio_fees.csv` should be `{','.join(classes.COLUMNS)}`, and each row needs three values.")
+    return {x[0]: x[2] for x in lines[1:]}, None
+
+
+def _fee_of(fees: dict[str, str], key: str) -> See | None:
+    studio = studio_files.STUDIOS[studios.CHILDREN[key]]
+    if studio.name not in fees:
+        return wait(f"`studio_fees.csv` has no row for `{studio.name}` yet. Is it in the list in `main`? Then run the file.")
+    right, fee = classes.november()[studios.CHILDREN[key]], classes._number(fees[studio.name])
+    return None if fee == right.fee else odd(f"`{studio.name}` gets {fees[studio.name]} in your file. " + (
+        "That's the old number, with the cancelled rounds." if fee == right.wrong else
+        "Their contract says at least 500. Is the new `fee` in your class? Then run the file again." if studio.least and fee is not None and fee < studio.least else
+        "That's not right yet. Compare its `rounds` with its file, and run the script again."))
+
+
+def _studios() -> dict[int, See]:
+    files = [ROOT / studio_files.path(k) for k in studio_files.STUDIOS]
+    missing = next((p for p in files if not p.is_file()), None)
+    out = {1: wait("There are no files in `data/studios` yet.") if missing else
+           once(wait("The files of all four studios are there. Run the three old scripts, and write down their numbers. Then tick this step yourself."))}
+    text, problem = _file(studios.SCRIPT)
+    tree, problem = (None, problem) if problem else _tree(text, "studio_fees.py")
+    if problem:
+        return out | _all((2, 4, 5, 6, 7), problem)
+    found = studios.classes(text)
+    r = found.get(studios.RECORD)
+    lost = [f for f in studios.FIELDS if f not in [name for name, _ in r.fields]] if r else []
+    out[2] = _todo((r, wait("There's no class `Round` in your file yet.")),
+                   (r and r.data, odd("`@dataclass` is missing. It stands on its own line, right above `class Round`.")),
+                   (not lost, odd(f"`Round` has no field `{lost[0] if lost else ''}` yet.")),
+                   (_named(tree, "r") is None, once(wait("`Round` has its four fields. When your first round is on the screen, delete the two lines with `r`.")))) or See(True, "`Round` has its four fields.")
+    if out[2].done and not missing:
+        out[1] = See(True, "The files of all four studios are there.")
+    parent = found.get(studios.PARENT)
+    family = _todo((parent, wait("There's no class `Studio` in your file yet.")),
+                   (parent and "fee" in parent.methods, odd("`Studio` has no `fee`. The rule about the fee belongs into the parent.")))
+    out[4] = family or _child(found, "BlueKettle") or See(True, "`Studio` and its first child are there. When you run the file, it should say `1290.44`.")
+
+    main, (fees, no_fees) = _function(tree, "main"), _fees()
+    both = ("PaperLantern", "TinyComet")
+    own = next((k for k in both if k in found and "fee" in found[k].methods), None)
+    out[5] = family or next(filter(None, (_child(found, k) for k in both)), None) or _todo(
+        (not own, odd(f"`{own}` has a `fee` of its own. It doesn't need one: it has the one of its parent.")),
+        (main, wait("Both classes are there. There's no function `main` yet.")),
+        (_starts(tree), odd("`main()` is there, but nothing starts it. The last two lines are missing."))) or no_fees \
+        or next(filter(None, (_fee_of(fees, k) for k in ("BlueKettle", *both))), None) or See(True, "Three studios, and three right fees.")
+    owl = found.get("OwlAndOak")
+    out[6] = family or _child(found, "OwlAndOak") or (
+        odd("`OwlAndOak` has a `fee` of its own, but it doesn't ask its parent. `super().fee()` is missing.") if "fee" in owl.methods and "fee" not in owl.asks_parent else None) \
+        or no_fees or (wait(f"`Owl & Oak` gets {fees['Owl & Oak']} euros. But their contract says at least 500, and `OwlAndOak` has no `fee` of its own yet.")
+                       if "Owl & Oak" in fees and "fee" not in owl.methods else _fee_of(fees, "OwlAndOak")) or See(True, "`Owl & Oak` gets its 500 euros.")
+    old = (ROOT / studio_files.SCRIPTS).is_dir()
+    out[7] = wait("The folder `pipelines/studios` is still there. Delete it when you don't need the old scripts any more.") if old else \
+        See(True, "The old scripts are gone.") if out[6].done else wait("First, all four studios need their class.")
+    return out
+
+
+def _goodwill() -> dict[int, See]:
+    data = [ROOT / f for f in (support_files.CREDITS, support_files.PLAYERS)]
+    first = _todo((frames.ready(), wait("The library pandas isn't there yet. After installing it, stop the game once and start it again.")),
+                  (all(p.is_file() for p in data), wait("There are no files in `data/support` yet.")))
+    text, problem = _file(frames.SCRIPT)
+    out = {1: first or (once(wait("The files are there. Run Priya's script, and compare its last line with the last line of Support's file. Then tick this step yourself."))
+                        if problem else See(True, "pandas and the files are there."))}
+    problem = first or problem or _tree(text, "goodwill.py")[1]
+    if problem:
+        return out | _all((3, 4, 5, 6, 7), problem)
+    pic = frames.picture()
+    own, total = pic.get("own"), pic.get("total")
+    if not own or total is None:
+        return out | _all((3, 4, 5, 6, 7), wait("The game can't read the tables of your script yet."))
+    stops = odd(f"{own['why'].rstrip('.')}.") if own["end"] != "done" else None
+    tables = own["steps"]
+    plain = [t for t in tables if "credit" in t["columns"] and "country" not in t["columns"]]
+    merged = [t for t in tables if "credit" in t["columns"] and "country" in t["columns"]]
+    report = [t for t in tables if "country" in t["columns"] and "credit" not in t["columns"] and "since" not in t["columns"] and t["money"] is not None]
+    guess = next((t for t in plain if t["bad"]), None)
+    money = [t["money"] for t in plain if isinstance(t["money"], float)]
+
+    out[3] = wait(guess["say"]) if guess else See(True, "Every column is text first, and then `amount` becomes a number.") if money else \
+        stops or wait("`amount` is still text in your script, so pandas can't add it up.")
+    right = any(abs(m - total) < 0.005 for m in money)
+    out[4] = See(True, f"Your table has {total:,.2f} euros, exactly like Support says.") if right and not guess else \
+        wait(f"Your table has {money[-1]:,.2f} euros at the moment, and Support says {total:,.2f}.") if money and not stops else stops or out[3]
+    lost = next((t for t in merged if t["bad"]), None)
+    out[5] = odd(lost["say"]) if lost else See(True, merged[0]["say"]) if merged else \
+        wait("pandas says no: some players stand in the table more than once. Keep only the newest row of each one.") if stops and "MergeError" in own["why"] else \
+        stops or wait("There's no `merge` in your script yet that puts the two tables together.")
+
+    path = ROOT / frames.RESULT
+    wrong = next((t for t in reversed(report) if t["bad"]), None)
+    if not report:
+        out[6] = stops or wait("There's no `groupby` in your script yet that makes the report.")
+    elif wrong:
+        out[6] = odd(wrong["say"])
+    elif "to_csv" not in text:
+        out[6] = stops or wait("The report has the right total. Your script doesn't write it into a file yet.")
+    elif stops:
+        out[6] = stops
+    elif not path.is_file() or not _newer(path, frames.SCRIPT):
+        out[6] = wait("The report has the right total. Run your script, so that the file is new, too.")
+    else:
+        try:
+            got, form = goodwill.read(_read(path))
+        except OSError:
+            got, form = {}, "`goodwill_by_country.csv` is being written."
+        out[6] = odd(form) if form else See(True, f"`goodwill_by_country.csv` is there, with {len(got)} rows and Support's total.")
+    out[7] = stops or (See(True, "The same report comes out of SQL, too.") if "duckdb.sql" in text else once(wait("There's no `duckdb.sql` in your file yet.")))
+    return out
+
+
+# ---------------------------------------------------------------- 3.2 to 3.4. The game only reads the text of these files. It never opens the warehouse
+# in the background: while it's open, DuckDB doesn't let the player's own script write into it
+
+INGEST, WAREHOUSE, DAILY = "pipelines/ingest_bets.py", "data/warehouse.duckdb", "sql/3.4_daily.sql"
+
+
+def _part(tree: ast.Module, name: str) -> str:
+    """The code of one function, in one line. Empty: there's no such function."""
+    f = _function(tree, name)
+    return " ".join(" ".join(ast.unparse(f).replace("\\n", " ").split()).split()) if f else ""
+
+
+def _has(code: str, pattern: str) -> bool:
+    return bool(re.search(pattern, code, re.I))
+
+
+def _ingest(steps: tuple[int, ...]) -> tuple[ast.Module | None, dict[int, See]]:
+    text, problem = _file(INGEST)
+    tree, problem = (None, problem) if problem else _tree(text, "ingest_bets.py")
+    return tree, _all(steps, problem) if problem else {}
+
+
+def _first_load() -> dict[int, See]:
+    tree, problem = _ingest((1, 2, 3, 4, 5, 6))
+    if problem:
+        return problem
+    connect_, prepare, full, log, main = (_part(tree, n) for n in ("connect", "prepare", "full_load", "log_run", "main"))
+    there, options = (ROOT / WAREHOUSE).is_file(), ast.unparse(tree)
+    out = {1: _todo((connect_, wait(f"`{INGEST}` is there, but it has no function `connect` yet.")),
+                    (_has(connect_, "ATTACH"), odd("`connect` doesn't open your Postgres database. The line with `ATTACH` is missing.")),
+                    (_named(tree, "WAREHOUSE"), odd("The line `WAREHOUSE = \"data/warehouse.duckdb\"` is missing at the top."))) or See(True, "`connect` opens both databases."),
+           2: _todo((prepare, wait("There's no function `prepare` yet.")),
+                    (_has(prepare, r"CREATE SCHEMA"), odd("`prepare` doesn't make the schema `raw`.")),
+                    (not _has(prepare, r"CREATE OR REPLACE TABLE raw\._loads"), odd("`CREATE OR REPLACE` throws the log away at every run. It must be `CREATE TABLE IF NOT EXISTS`.")),
+                    (_has(prepare, r"raw\._loads"), odd("`prepare` doesn't make the table `raw._loads`."))) or See(True, "`prepare` makes the schema and the log."),
+           3: _todo((full, wait("There's no function `full_load` yet.")),
+                    (_has(full, r"CREATE OR REPLACE TABLE raw\.bets"), odd("`full_load` should start with `CREATE OR REPLACE TABLE raw.bets`, so that a second run can't make duplicates.")),
+                    (_has(full, "_loaded_at") and _has(full, "_batch_id"), odd("`raw.bets` needs its two extra columns, `_loaded_at` and `_batch_id`.")),
+                    (_has(full, r"\breturn\b"), odd("`full_load` gives nothing back. Its last line, with `return`, is missing.")),
+                    (there, wait("`full_load` is there. Try it with the command: it makes your warehouse."))) or See(True, "`full_load` is there, and so is your warehouse file."),
+           4: _todo((log, wait("There's no function `log_run` yet.")),
+                    (_has(log, r"INSERT INTO raw\._loads"), odd("`log_run` doesn't write into `raw._loads`.")),
+                    (_has(log, r"max\(updated_at\)"), odd("The watermark is missing in `log_run`: `max(updated_at)`."))) or See(True, "`log_run` writes each run down, with its watermark."),
+           5: _todo((main, wait("There's no function `main` yet.")),
+                    ("--full" in main, odd("`main` has no option `--full` yet.")),
+                    ("log_run(" in main, odd("`main` doesn't call `log_run`, so nobody writes the run down.")),
+                    (_starts(tree), odd("`main()` is there, but nothing starts it. The last two lines are missing.")),
+                    ("import argparse" in options, odd("`import argparse` is missing at the top."))) or See(True, "Your script is complete.")}
+    ready_ = all(s.done for s in out.values())
+    out[6] = wait("First, your script needs all of its functions.") if not ready_ else wait("Your script is ready. Run it with `--full`.") if not _newer(ROOT / WAREHOUSE, INGEST) else \
+        once(wait("Your script has written into the warehouse. Did you run it twice, with the same number of bets? Then tick this step yourself."))
+    return out
+
+
+def _changes() -> dict[int, See]:
+    try:
+        bets = _counts("bets")[0]["bets"] or 0
+        before = BEFORE.setdefault("3.3", bets)
+        out = {1: See(True, f"The app has worked: {bets - before:,} new bets.") if bets > before else
+               once(wait(f"Your database has {bets:,} bets at the moment. (The tool has run already? Then tick this step yourself.)"))}
+    except Off as exc:
+        out = {1: once(odd(str(exc)))}
+    tree, problem = _ingest((2, 3, 4, 5))
+    if problem:
+        return out | problem
+    load, main = _part(tree, "incremental_load"), _part(tree, "main")
+    none = wait("There's no function `incremental_load` yet.")
+    out[2] = _todo((load, none),
+                   (_has(load, r"raw\._loads"), odd("`incremental_load` doesn't ask the log for the last watermark.")),
+                   (_has(load, r"updated_at >"), odd("The filter `WHERE updated_at > ?` is missing, so it would read all bets again."))) or See(True, "`incremental_load` reads only what has changed.")
+    delete, insert = (re.search(p, load, re.I) for p in (r"DELETE FROM raw\.bets", r"INSERT (?:OR REPLACE )?INTO raw\.bets"))
+    at = {w: re.search(rf"(?:execute\(['\"]+|;)\s*{w}\b", load, re.I) for w in ("BEGIN", "COMMIT")}
+    other = _has(load, r"MERGE INTO raw\.bets|ON CONFLICT|INSERT OR REPLACE INTO raw\.bets")          # the same in one statement
+    out[3] = _todo((load, none),
+                   (delete or insert or other, wait("Your upsert is still missing in `incremental_load`.")),
+                   (insert or other, wait("The old rows go away. The `INSERT` that brings the new ones is still missing.")),
+                   (delete or other, odd("There's only an `INSERT`. So a bet that has changed is there twice. First, delete the old rows.")),
+                   (other or _has(load, r"DELETE FROM raw\.bets\b.*?\bWHERE\b"), odd("Your `DELETE` has no `WHERE`, so it empties the whole table.")),
+                   (other or delete and insert and delete.start() < insert.start(), odd("The `DELETE` comes after the `INSERT`, so it takes the new rows away again. Turn them round.")),
+                   (other or at["BEGIN"] and at["COMMIT"], wait("Both statements are there. Put them between `BEGIN` and `COMMIT`.")),
+                   (other or all((*at.values(), delete, insert)) and at["BEGIN"].start() < delete.start() and insert.start() < at["COMMIT"].start(),
+                    odd("`BEGIN` must stand before the `DELETE`, and `COMMIT` after the `INSERT`."))) or See(True, "Old rows out, new rows in, and all of it in one transaction." if not other else "Your upsert is there.")
+    branch = next((ast.unparse(ast.Module(n.body, [])) for n in ast.walk(tree) if isinstance(n, ast.If) and "args.incremental" in ast.unparse(n.test)), "")
+    out[4] = _todo(("--incremental" in main, wait("`main` has no option `--incremental` yet.")),
+                   (branch, wait("The option is there. The branch `elif args.incremental:` is still missing.")),
+                   ("incremental_load(" in branch, odd("The new branch doesn't call `incremental_load`.")),
+                   ("log_run(" in branch, odd("The new branch doesn't call `log_run`, so the next run doesn't know where to start.")),
+                   ("'incremental'" in branch, odd("The new branch writes the wrong mode into the log. It should be `\"incremental\"`."))) or See(True, "Your script has its second mode.")
+    out[5] = wait("First, your script needs its upsert and its new option.") if not all(out[n].done for n in (2, 3, 4)) else \
+        wait("Your script is ready. Run it with `--incremental`.") if not _newer(ROOT / WAREHOUSE, INGEST) else \
+        once(wait("Your script has written into the warehouse. Look at the batches, and then tick this step yourself."))
+    return out
+
+
+def _daily() -> dict[int, See]:
+    text, problem = _file(DAILY)
+    if problem:
+        return {3: problem}
+    sql = " ".join(_bare_sql(text).split())
+    order = re.search(r"ORDER BY(?!.*ORDER BY)(.*)$", sql, re.I)
+    return {3: _todo((_has(sql, r"\bselect\b"), odd(f"`{DAILY}` is there, but there's no `SELECT` in it.")),
+                     (_has(sql, r"\braw\s*\.\s*\"?bets\b"), odd("Your query doesn't read `raw.bets`. The report should come from your warehouse.")),
+                     (_has(sql, r"\bggr\b"), wait("There's no column `ggr` yet.")),
+                     (_has(sql, r"\bround\s*\("), wait("`ggr` isn't rounded to 2 decimals yet.")),
+                     (_has(sql, r"\bsettled_bets\b"), wait("`count(*)` needs the name `settled_bets`.")),
+                     (not _has(sql, r"\blimit\s+5\b"), wait("Your query still has the `LIMIT 5` of step 2.")),
+                     (_has(sql, r"\bmax\s*\(|\blimit\s+14\b"), wait("Your query still takes all days. Keep only the newest 14.")),
+                     (order, wait("There's no `ORDER BY` at the end yet.")),
+                     (order and not re.search(r"\bdesc\b", order[1], re.I), odd("Your days go from new to old. Take out the `DESC`, so the oldest day comes first."))) or See(True, "Your query is saved. **Run checks** says if the numbers are right.")}
+
+
 # {task: (how to look, how many seconds until the page asks again, the files and folders whose names must be exactly right)}
 TASKS: dict[str, tuple] = {
     "1.2": (_database, 8),
@@ -677,6 +988,12 @@ TASKS: dict[str, tuple] = {
     "2.3": (_partition, 4, PARTITION, "data"),
     "2.4": (_monthly, 4, MONTHLY),
     "2.6": (_feed, 4, CLEAN, "data"),
+    "2.P": (_big_file, 4, bigfile.SCRIPT, "data"),
+    "2.C": (_studios, 4, studios.SCRIPT, "data"),
+    "2.D": (_goodwill, 5, frames.SCRIPT, "data"),
+    "3.2": (_first_load, 4, INGEST, "data"),
+    "3.3": (_changes, 5, INGEST, "data"),
+    "3.4": (_daily, 4, DAILY),
 }
 
 

@@ -8,8 +8,10 @@
   }
 
   // A word with a dash stays in one piece, so a line never ends with the first dash of `--full`. Long paths may break.
+  // In a narrow table, other long words break at a good place (<wbr>): before `::`, and after a bracket or a slash
   function code(c) {
-    return "<code>" + esc(c).replace(/\S*-\S*/g, (w) => (w.length > 28 ? w : '<span class="nb">' + w + "</span>")) + "</code>";
+    return "<code>" + esc(c).replace(/\S*-\S*/g, (w) => (w.length > 28 ? w : '<span class="nb">' + w + "</span>"))
+      .replace(/(^|\s)([^\s<>]{12,})(?=\s|$)/g, (_, gap, w) => gap + w.replace(/::|[(/](?=.)/g, (x) => (x === "::" ? "<wbr>::" : x + "<wbr>"))) + "</code>";
   }
 
   function inline(s) {

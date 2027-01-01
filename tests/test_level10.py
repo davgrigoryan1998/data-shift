@@ -479,6 +479,21 @@ class VoucherTest(Repository):
         self.passes(check.vouchers_fixed(ctx))
         self.fails(check.vouchers_fixed({"mark": {"pull_requests": 1}}), "no new merged pull request")
 
+    def test_out_of_time_costs_no_trust(self):
+        """A busy computer isn't a mistake: whatever the game had to stop, nobody loses trust for it. A test that really missed the bug still costs some."""
+        late = check.Run(1, "", "", True)
+        self.write(check.TESTS, FOUR + VOUCHER_TEST)
+        self.write("pipeline.py", self.fixed)
+        green, stopped = check.Tests(check.Run(0, "", "", False), 5, []), check.Tests(late, 0, [])
+        caught = check.Tests(check.Run(1, "", "", False), 5, [("test_one_order", "assert")])
+        for tests, harmless in (([stopped], True), ([green, *[stopped] * 4], True), ([green, *[caught] * 3, stopped], True), ([green, *[stopped] * 3, green], False)):
+            with mock.patch.object(check, "_pytest", side_effect=tests), mock.patch.object(check, "_result", return_value=True):
+                rep = check.vouchers_fixed({})
+            self.assertFalse(rep.passed)
+            self.assertEqual(rep.extra.get("no_harm", False), harmless, failed(rep))
+        with mock.patch.object(check, "_pytest", return_value=green), mock.patch.object(check, "_pipeline", return_value=late):
+            self.assertTrue(check.vouchers_fixed({}).extra["no_harm"])
+
     def test_half_a_fix(self):
         """Only one of the two tables, or only the example's 20 percent."""
         self.write(check.TESTS, FOUR + VOUCHER_TEST)

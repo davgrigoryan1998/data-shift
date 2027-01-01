@@ -244,6 +244,8 @@ def _unmask(rep: Report, tmp: Path, bugs: dict[str, str]) -> bool:
                           "Your tests are green, and didn't notice it. Which input would show the difference?" if t.green else
                           "This time, the tests weren't ready either." if late and t.run.stopped else _not_green(t))
         late |= t.run.stopped
+    if not good and all(t.run.stopped for t in results.values() if not t.bad):
+        rep.extra["no_harm"] = True         # a busy computer isn't a mistake
     return good
 
 
@@ -559,6 +561,7 @@ def vouchers_fixed(ctx) -> Report:
         folder = _copy(Path(tmp) / "own")
         t = _pytest(folder)
         if not rep.check("All your tests pass, also the new one", t.green, f"{t.count} tests" if t.green else _not_green(t)):
+            rep.extra |= {"no_harm": True} if t.run.stopped else {}         # running out of time isn't a wrong answer
             return rep
         new = first + dt.timedelta(days=days // 3)
         for label, start in (("Orders with vouchers are right", new), ("Orders without vouchers are still right", None)):
@@ -566,6 +569,7 @@ def vouchers_fixed(ctx) -> Report:
             place = Path(tmp) / ("with" if start else "without")
             run = _pipeline(folder, _put(place / "in", files), place / "out")
             if not _result(rep, label, run, place / "out", files, f"{days} days of another shop"):
+                rep.extra |= {"no_harm": True} if run.stopped else {}
                 return rep
         if not _unmask(rep, Path(tmp), {"voucher": "ignores vouchers", **FIRST_BUGS}):
             return rep
