@@ -1,11 +1,12 @@
 from ..checks import level8 as checks
 from ._md import md
 from .level8_forget import FORGET_TASK
+from .level8_lineage import LINEAGE_TASK
 
 LEVEL = {
     "id": 8,
     "name": "Launch Day",
-    "topic": "Dashboards, access and personal data, time zones, presenting your work",
+    "topic": "Dashboards, access and personal data, who reads what (lineage), time zones, presenting your work",
     "book": "Fundamentals of Data Engineering, Ch. 9 (Serving Data) and Ch. 10 (Security and Privacy)",
     "stage": "Playline goes international: 400 people · 2,000,000 players",
     "blurb": "Playline launches its new app in all eight markets on the same night, and everybody will look at your numbers. Decide who may see what, build the page that the whole company opens, and explain it when two people read two different numbers.",
@@ -594,6 +595,7 @@ LEVEL = {
             "debrief": [("maya", "Eleven people opened it, and nobody asked me a question. That has never happened before."),
                         ("priya", "I'm deleting nine dashboards today. Best Friday ever.")],
         },
+        LINEAGE_TASK,
         # ------------------------------------------------------------------ 8.5
         {
             "id": "8.5",

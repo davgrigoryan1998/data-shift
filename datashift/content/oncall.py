@@ -946,6 +946,32 @@ ONCALL = [
                  "If the player has registered again with another address", "If the load of 10 June has copied a table twice"],
      "answer": 1,
      "explain": "A backup from February doesn't know what happened in March. It brought the player back, and the load copied them everywhere. Run the script with its list after every restore. The safest way is to let it run every night, right after the load."},
+    {"id": "oc-who-gets-a-call", "after": "8.L", "difficulty": 2, "npc": "lena", "title": "Who gets a call?",
+     "text": md("""
+        Last night, the payment company sent all amounts in cents for the first time. The build was green, so nobody noticed. This is what dbt knows about our tables:
+
+        ```
+        stg_payments    reads raw.payments
+        stg_players     reads raw.players
+        fct_payments    reads stg_payments
+        dim_players     reads stg_players
+        mart_deposits   reads fct_payments and dim_players
+        mart_signups    reads dim_players
+        ```
+
+        And these are the reports:
+
+        | Report | Reads | Owner |
+        |---|---|---|
+        | Deposits per country | `mart_deposits` | Maya |
+        | New players | `mart_signups` | Priya |
+        | Limits and warnings | `fct_payments` | Daniel |
+
+        Who has wrong numbers this morning?
+     """),
+     "options": ["Only Maya", "Maya and Daniel", "Maya and Priya", "All three"],
+     "answer": 1,
+     "explain": "Follow the amounts. `stg_payments` goes into `fct_payments`, which is Daniel's report, and from there into `mart_deposits`, which is Maya's. `mart_signups` only reads the players, so Priya's report is fine."},
     {"id": "oc-avg-margin", "after": "8.3", "difficulty": 2, "npc": "priya", "title": "The margin looks too good",
      "text": md("""
         The mart has one row per day and market, with `turnover` and `ggr`. The dashboard shows the margin of the month like this:

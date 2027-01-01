@@ -1201,6 +1201,10 @@ def _not_true(line: str, rows: list[str], shown: str) -> Advice:
 MODEL = re.compile(r"\s*(?:\[?ERROR\]?: |(?:[A-Z]\w+ )?Error |Failure )in (?P<kind>\w+) (?P<name>\S+) \((?P<path>[^)\n]+)\)$")
 NODE = re.compile(r"\s*\w+ '(?P<user>[^']+)' \((?P<path>[^)\n]+)\) depends on a (?P<kind>node|source) named '(?P<name>[^']+)' which was not found")
 SETTINGS = re.compile(r"\s*(?:Snapshots must be configured with a 'strategy' and 'unique_key'|Invalid jinja expression: (?P<name>\w+)\s*$)")
+ENTRY = re.compile(r"\s*Invalid (?P<kind>\w+) config given in FilePath\(searched_path='(?P<folder>[^']*)', relative_path='(?P<path>[^']*)'.*\) @ \w+: (?P<entry>\{.*\}) - (?P<said>at path \[(?P<at>[^\]]*)\]: (?P<says>.+))$")
+TWICE = re.compile(r'\s*dbt found two \w+ with the name "(?P<name>[^"]+)"')
+TARGET = re.compile(r"\s*The profile '(?P<profile>[^']+)' does not have a target named '(?P<name>[^']+)'")
+EXPOSURE = ["name", "label", "type", "url", "maturity", "description", "owner", "depends_on", "config", "meta", "tags"]          # the words that an exposure can have
 
 
 def _dbt(lines: list[str]) -> dict | None:
@@ -1211,6 +1215,12 @@ def _dbt(lines: list[str]) -> dict | None:
             return _yaml(m[1], lines[i:])
         if m := SETTINGS.match(line):
             return _settings(line.strip(), m["name"])
+        if m := ENTRY.match(line):
+            return _entry(m)
+        if m := TWICE.match(line):
+            return _twice(m, lines[i:])
+        if m := TARGET.match(line):
+            return _target(m, [name[1] for row in lines[i + 1:] if (name := re.match(r"\s*- (\S+)$", row))])
     heads = [(i, m) for i, line in enumerate(lines) if (m := MODEL.match(line))]
     if not heads:
         return None
@@ -1272,8 +1282,10 @@ def _model(part: list[str], mine: Mine, answer: dict) -> dict | None:
     if re.search(r'syntax error at or near ";"', said.text) and ";" in t.text:
         at = t.text.rindex(";")
         why = _why("", Advice("dbt puts your query into a statement of its own (`create view … as (…)`), so a `;` at its end stands in the middle.", "Delete the `;`."), mine.text, (at, at + 1))
-    elif hit := _explained(said, [t], lambda t: range(t.text.count("\n") + 1)):
-        why = _why("", _no_ref(said) or _no_comma(said, mine) or hit[1], mine.text, hit[2])
+    elif empty := _no_schema(said):         # nothing is wrong in this file, so it needs no place in it
+        return _why("dbt", empty)
+    elif hit := _explained(said, [t], lambda t: range(t.text.count("\n") + 1)) or _explained(_first(said), [t], lambda t: range(1)):
+        why = _why("", _no_ref(said) or _no_comma(said, mine) or (hit[1] if hit[1] and hit[1].fix else _source_changed(said, mine) or hit[1]), mine.text, hit[2])
     else:
         if said.row:
             answer["note"] = f"The line in the message isn't in {answer['where']} any more, so the file has changed since then. Run dbt again, and paste the new message."
@@ -1284,6 +1296,37 @@ def _model(part: list[str], mine: Mine, answer: dict) -> dict | None:
         if said.row and said.row[0] != n:
             answer["how"] = f"`LINE {said.row[0]}` counts in the SQL that dbt made out of your file, and that has a few lines more. In your file, it's line {n}."
     return why
+
+
+def _first(said: Said) -> Said:
+    """The first line of a model. dbt writes some spaces in front of it: create view … as (    select …"""
+    if not said.row:
+        return said
+    n, shown, column, size = said.row
+    left = len(shown) - len(shown.lstrip(" "))
+    return said._replace(row=(n, shown[left:], column - left, size))
+
+
+def _no_schema(said: Said) -> Advice | None:
+    """dbt looks for the app's tables in a file that doesn't have them. If there's no file with this name, dbt has just made a new one, and it's empty."""
+    name = re.match(r'Catalog Error: Table with name "?([\w.]+)"? does not exist because schema "(\w+)" does not exist', said.text)
+    place = re.search(r'"([^"]+)"\."[^"]+"\."[^"]+"', said.row[1]) if name and said.row else None
+    if not place or place[1] == "warehouse":
+        return None
+    return Advice(f"dbt works in the file `{place[1]}.duckdb` now, and there's no schema `{name[2]}` in it. If the file wasn't there, dbt has just made a new one, and it's empty.",
+                  f"Is `{place[1]}` the right name? It stands behind `path:` in `dbt/profiles.yml`. If it is, go to the project folder, and copy your warehouse first: `copy data\\warehouse.duckdb data\\{place[1]}.duckdb`.")
+
+
+def _source_changed(said: Said, mine: Mine) -> Advice | None:
+    """The column isn't in the app's table, and no other name is like it. So the mistake probably isn't in this file: somebody has changed the source."""
+    m = re.match(r'Binder Error: (?:Referenced column "(?P<alone>\w+)" not found in FROM clause|Table "(?P<table>\w+)" does not have a column named "(?P<column>\w+)")', said.text)
+    calls = re.findall(r"\{\{-?\s*(ref|source)\(([^)\n]*)\)\s*-?\}\}(?:\s+(?:as\s+)?(\w+))?", mine.text, re.I) if m else []
+    read = [names for kind, names, alias in calls if kind == "source" and (alias.lower() == m["table"].lower() if m["table"] else len(calls) == 1)]
+    if len(read) != 1:
+        return None
+    table, column = ".".join(re.findall(r"['\"](\w+)['\"]", read[0])), m["alone"] or m["column"]
+    return Advice(f"The app's table `{table}` has no column `{column}`. Did this model work before? Then somebody has changed the table.",
+                  f"Look at it in the warehouse: `DESCRIBE {table};`. Does the column have a new name now? Then write that one here, and give it the old name for everybody else: `new_name AS {column}`.")
 
 
 def _models() -> list[str]:
@@ -1384,12 +1427,108 @@ def _no_node(m: re.Match) -> dict:
         known = [n for f in (DBT / "models").rglob("*.yml") for n in re.findall(r"^\s*-\s+name:\s*['\"]?([\w.]+)", _text(f).partition("sources:")[2], re.M)]
         what = f"In your sources, there's no table `{name}`. dbt only knows the ones that stand in the YAML file under `sources:`."
     near = difflib.get_close_matches(name, [k for k in known if k != name], 1, 0.6)
-    at = next(((g.start(), g.end()) for g in re.finditer(r"\{\{.*?\}\}", mine.text) if re.search(rf"['\"]{re.escape(name)}['\"]", g[0])), None) if mine else None
+    calls = r"\b(?:ref|source)\([^)\n]*\)" if m["path"].endswith(".yml") else r"\{\{.*?\}\}"           # in a YAML file, they have no brackets around them
+    at = next(((g.start(), g.end()) for g in re.finditer(calls, mine.text) if re.search(rf"['\"]{re.escape(name)}['\"]", g[0])), None) if mine else None
     if mine and not at:
         return {**answer, "note": f"`{name}` isn't in this file any more, so it has changed since the message. Run dbt again."}
     answer["why"] = _why("dbt", Advice(what, f"Do you mean `{near[0]}`?" if near else "Is the file there, and saved?" if m["kind"] == "node" else "Add it there, or use a name from the list."), mine.text if mine else "", at)
     if at:
         _place(answer, mine.name, answer["why"]["lines"][-1]["n"], mine)
+    return answer
+
+
+def _entry(m: re.Match) -> dict:
+    """One entry of a YAML file, for example an exposure, has something that dbt doesn't expect."""
+    mine = _find("dbt/" + re.sub(r"\\+", "/", f"{m['folder']}/{m['path']}"))
+    called, keys, says = re.search(r"'name': '([^']+)'", m["entry"]), re.findall(r"'(\w+)'", m["at"]), m["says"].strip()
+    name, key = called[1] if called else "", keys[-1] if keys else ""
+    answer = _answer("dbt", m["said"])
+    answer["rows"]["where"] = ""
+    _place(answer, mine.name if mine else re.sub(r"\\+", "/", m["path"]), 0, mine)
+    # the lines of this entry: from its name to the next line that starts as far left as its `-`
+    start = re.search(rf"^( *)- +(name: *['\"]?{re.escape(name)}['\"]?) *$", mine.text, re.M) if mine and name else None
+    end = re.search(rf"^ {{0,{len(start[1])}}}\S", mine.text[start.end():], re.M) if start else None
+    block = mine.text[:start.end() + end.start() if end else None] if start else ""
+    line = lambda word: re.compile(rf"^ *(?:- +)?({word}: *([^\n]*?)) *$", re.M).search(block, start.start()) if start else None         # noqa: E731
+    at = (start.start(2), start.end(2)) if start else (0, 0)
+    who = f"`{name}`" if name else "This entry"
+    if need := re.match(r"'(\w+)' is a required property", says):
+        advice = Advice(f"{who} has no `{need[1]}:`, and dbt can't do without it.", "Add it, with a `name:` in the line below: the person who has to know when something changes." if need[1] == "owner" else "Add it, like in the other entries.")
+        gone = line(need[1])
+    elif odd := re.match(r"Additional properties are not allowed \('(\w+)'", says):
+        near = difflib.get_close_matches(odd[1], EXPOSURE, 1, 0.7) if m["kind"] == "exposures" else []
+        advice = Advice(f"dbt doesn't know the word `{odd[1]}:` at this place.", f"Do you mean `{near[0]}:`?" if near else "Is it a typing mistake? Or does the line belong to something else? Then it needs other spaces at its start.")
+        gone = not (found := line(odd[1]))
+        at = found.span(1) if found else at
+    elif one := re.match(r"(.+) is not one of \[(.+)\]$", says):
+        value, words = one[1].strip("'\""), re.findall(r"'([^']+)'", one[2])
+        near = difflib.get_close_matches(value.lower(), words, 1, 0.6)
+        advice = Advice(f"dbt doesn't know `{value}` as a `{key}`.", (f"Do you mean `{near[0]}`? " if near else "") + f"It has to be one of these: {', '.join(f'`{w}`' for w in words)}.")
+        gone = not (found := line(key)) or found[2].strip("'\"") != value
+        at = found.span(1) if found else at
+    elif kind := re.match(r"(.+) is not of type '(object|array)'$", says):
+        value, found = kind[1].strip("'\""), line(key)
+        below = "`name: Maya`" if key == "owner" else "its parts"
+        advice = Advice(f"There's nothing below `{key}:`.", f"The lines that belong to it have to start further right than `{key}:`, with two more spaces.") if value == "None" else \
+            Advice(f"`{key}:` is a list, even if there's only one thing in it.", f"Write each one in a line of its own below it, with a `-` in front: `- {value}`.") if kind[2] == "array" else \
+            Advice(f"`{key}:` can't have its value in the same line.", f"Write {f'`name: {value}`' if key == 'owner' else below} in the line below, with two more spaces than `{key}:`.")
+        gone = not found or found[2].strip("'\"") != ("" if value == "None" else value)
+        if found and value == "None":           # is there something below it now, further right than the word itself?
+            gone = gone or bool(re.match(rf"(?:\s*\n)+ {{{found.start(1) - block.rfind(chr(10), 0, found.start(1))},}}\S", block[found.end(1):]))
+        at = found.span(1) if found else at
+    else:
+        advice, gone = Advice(f"dbt can't use {who[0].lower() + who[1:] if not name else who} like this: {says}.", "Compare it with the example, line by line, and look at the spaces, too."), False
+    if mine and (not start or gone):
+        return {**answer, "note": f"`{mine.name}` has changed since this message. Run dbt again."}
+    answer["why"] = _why("dbt", advice, mine.text if mine else "", at if mine else None)
+    if mine:
+        _place(answer, mine.name, answer["why"]["lines"][-1]["n"], mine)
+    return answer
+
+
+def _twice(m: re.Match, part: list[str]) -> dict:
+    """Two models, or two entries in a YAML file, with the same name."""
+    answer, name = _answer("dbt", m[0].strip()), m["name"]
+    paths = [p[1] for line in part if (p := re.match(rf"\s*- \w+\.\S+\.{re.escape(name)} \(([^)\n]+)\)$", line))]
+    files = list({f.name: f for p in paths if (f := _find("dbt/" + p) or _find(p))}.values())
+    answer["rows"]["where"] = f"({paths[0]})" if paths else ""
+    fix = "Delete one of them, or give it another name."
+    if len(set(paths)) > 1:
+        shown = " and ".join(f"`{f.name}`" for f in files) if len(files) > 1 else " and ".join(f"`{p}`" for p in dict.fromkeys(paths))
+        _place(answer, files[0].name if files else paths[0], 0, files[0] if files else None)
+        answer["why"] = _why("dbt", Advice(f"There are two files for the name `{name}`: {shown}. The name of a model is the name of its file, so there can only be one.", fix))
+        return answer
+    advice = Advice(f"The name `{name}` is there twice, and every name can only be there once.", fix)
+    mine = files[0] if files else None
+    places = [x.span(1) for x in re.finditer(rf"^ *- +(name: *['\"]?{re.escape(name)}['\"]?) *$", mine.text, re.M)] if mine else []
+    if mine and len(places) < 2:
+        _place(answer, mine.name, 0, mine)
+        return {**answer, "note": f"`{name}` is only there once now, so `{mine.name}` has changed since this message. Run dbt again."}
+    answer["why"] = _why("dbt", advice, mine.text if mine else "", places[1] if mine else None)
+    if mine or paths:
+        _place(answer, mine.name if mine else paths[0], answer["why"]["lines"][-1]["n"] if mine else 0, mine)
+    return answer
+
+
+def _target(m: re.Match, known: list[str]) -> dict:
+    """dbt build --target rehearsal, but profiles.yml has no such output, or it stands at the wrong place."""
+    answer, name, mine = _answer("dbt", m[0].strip()), m["name"], _find("dbt/profiles.yml")
+    text = mine.text if mine else ""
+    near = difflib.get_close_matches(name, known, 1, 0.7)
+    there = re.search(rf"^( *)({re.escape(name)}:) *$", text, re.M)
+    right = next((r for k in known if (r := re.search(rf"^( *){re.escape(k)}: *$", text, re.M))), None)
+    what = f"There's no output with the name `{name}` in your `dbt/profiles.yml`."
+    if near:
+        advice = Advice(what, f"Do you mean `{near[0]}`? The name behind `--target` must be the same as the one below `outputs:`.")
+    elif there and right and len(there[1]) != len(right[1]):
+        advice = Advice(f"`{name}:` is in your `dbt/profiles.yml`, but it starts in the wrong column. So dbt thinks that it belongs to something else.", f"It has to start exactly below `{right[0].strip()}`, with {len(right[1])} spaces in front of it. And the lines below it move with it.")
+    elif there:
+        return {**answer, "note": "`dbt/profiles.yml` has changed since this message. Run dbt again."}
+    else:
+        advice = Advice(what, f"Add it below `outputs:`, exactly below `{known[0]}:`, and save the file." if known else "Add it below `outputs:`, and save the file.")
+    answer["why"] = _why("dbt", advice, text, there.span(2) if there and not near else None)
+    if mine:
+        _place(answer, mine.name, answer["why"]["lines"][-1]["n"] if answer["why"]["lines"] else 0, mine)
     return answer
 
 
@@ -1426,6 +1565,7 @@ def _yaml(path: str, part: list[str]) -> dict:
 def _levels(rows: list[str]) -> tuple[int, int, str] | None:
     """The first line of a YAML file that starts between two levels: its number, the spaces that it needs, and a line that has them."""
     open_: list[tuple[int, str]] = []       # the levels that are open: where they start, and their first word
+    dashes: set[int] = set()                # the ones that start with a `-`. There, every line needs its own `-`
     value = False                           # does the line before have its value already? Then nothing can stand under it
     for n, row in enumerate(rows, 1):
         m = re.match(r"( *)(- +)?([\w-]+:)?(.*)", row)
@@ -1435,6 +1575,9 @@ def _levels(rows: list[str]) -> tuple[int, int, str] | None:
         closed = []
         while open_ and open_[-1][0] > spaces:
             closed.append(open_.pop())
+            dashes.discard(closed[-1][0])
+        if closed and not dash and spaces in dashes:
+            return n, *closed[-1]
         if closed and (not open_ or open_[-1][0] < spaces):
             return n, *closed[-1]
         if not closed and value and word and open_ and open_[-1][0] < spaces:
@@ -1442,6 +1585,7 @@ def _levels(rows: list[str]) -> tuple[int, int, str] | None:
         for start in (spaces, spaces + len(dash)):
             if not open_ or open_[-1][0] < start:
                 open_.append((start, word or "- "))
+                dashes |= {start} if dash and start == spaces else set()
         open_[-1] = (open_[-1][0], word or open_[-1][1])
         value = bool(word and rest and rest[0] not in "|>")
         if word and rest[:1] in ("|", ">"):

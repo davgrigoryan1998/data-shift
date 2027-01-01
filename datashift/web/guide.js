@@ -729,6 +729,165 @@
     return box;
   }
 
+  // ------------------------------------------------------------ ```lineage: who reads what in the player's dbt project (8.L), from the app's tables to the people.
+  // "map": what the last dbt build did, and a click on a table shows what stands before and behind it. "ask": what happens if Sam changes a column
+  function lineage(n, mode) {
+    const box = el("div", "tl ln ln-" + n + (mode === "ask" ? " ln-ask" : ""), el("p", "muted small", mode === "ask" ? "The game builds your models in memory, once for every column. That takes some seconds …" : "The game reads dbt's map …"));
+    const text = (s) => s.split("`").map((part, i) => i % 2 ? el("code", null, part) : part);
+    const list = (all) => all.length < 2 ? all.join("") : all.slice(0, -1).join(", ") + " and " + all.at(-1);
+    const NS = "http://www.w3.org/2000/svg";
+    let last = "";
+
+    // The tables in layers, from left to right (on a phone from top to bottom), and lines between them. press(name): only then the boxes are buttons
+    function map(p, press) {
+      const boxes = {}, who = {};
+      for (const [name, t] of Object.entries(p.tables)) {
+        const b = boxes[name] = el(press ? "button" : "div", "ln-box ln-" + t.kind, erMono(name), el("small"));
+        if (press) { b.type = "button"; b.addEventListener("click", () => press(name)); }
+      }
+      for (const x of p.people) {
+        const face = el("span", x.face ? "face" : "ln-noface");
+        if (x.face) face.innerHTML = ART.face(x.face); else face.append(ICON("help"));
+        who[x.id] = el("div", "ln-who", face, el("strong", null, x.owner), el("small", null, ...erParts(x.label)), el("span", "ln-feel"));
+      }
+      const people = p.people.length ? p.people.map((x) => who[x.id]) : [el("div", "ln-who ln-nobody", el("span", "ln-noface", ICON("help")), el("small", null, "Who reads these tables? dbt doesn't know."))];
+      // "→dim_players" isn't a table. It keeps a place free for a line that goes on to a later layer
+      const lanes = {}, layerOf = {};
+      const layers = p.layers.map((names, i) => el("div", "ln-layer", ...names.map((t) => {
+        layerOf[t] = i;
+        if (boxes[t]) return boxes[t];
+        const lane = el("span", "ln-lane");
+        (lanes[t.slice(1)] ||= []).push([i, lane]);
+        return lane;
+      })));
+      const svg = document.createElementNS(NS, "svg"), wrap = el("div", "ln-map", svg, ...layers, el("div", "ln-layer ln-people", ...people));
+      svg.setAttribute("aria-hidden", "true");
+      const links = [...Object.entries(p.tables).map(([to, t]) => [to, t.reads, boxes[to], layerOf[to]]), ...p.people.map((x) => [x.id, x.reads, who[x.id], p.layers.length])]
+        .flatMap(([to, reads, b, end]) => reads.filter((r) => boxes[r]).map((from) => ({ from, to, a: boxes[from], b, line: document.createElementNS(NS, "path"), way: (lanes[from] || []).filter(([i]) => i < end).map(([, lane]) => lane) })));
+      svg.append(...links.map((l) => l.line));
+      function draw() {
+        const area = wrap.getBoundingClientRect(), down = getComputedStyle(wrap).flexDirection === "column";
+        if (!area.width) return;
+        svg.setAttribute("viewBox", "0 0 " + area.width + " " + area.height);
+        const spot = (node) => { const r = node.getBoundingClientRect(), x = (r.left + r.right) / 2 - area.left, y = (r.top + r.bottom) / 2 - area.top; return down ? { in: [x, r.top - area.top], out: [x, r.bottom - area.top] } : { in: [r.left - area.left, y], out: [r.right - area.left, y] }; };
+        for (const l of links) {
+          const way = [spot(l.a), ...(down ? [] : l.way.map(spot)), spot(l.b)];
+          l.line.setAttribute("d", "M" + way[0].out.join(" ") + way.slice(1).map((next, i) => {
+            const [x1, y1] = way[i].out, [x2, y2] = next.in, m = down ? (y1 + y2) / 2 : (x1 + x2) / 2;
+            return "C" + (down ? [x1, m, x2, m] : [m, y1, m, y2]).concat(x2, y2).join(" ") + (i < way.length - 2 ? "L" + next.out.join(" ") : "");
+          }).join(""));
+        }
+      }
+      const eyes = new ResizeObserver(draw);
+      for (const b of [wrap, ...Object.values(boxes), ...Object.values(who)]) eyes.observe(b);          // a box gets a second line, and its neighbours move
+      const FEEL = { fine: ["check", "all fine"], old: ["clock", "old numbers"], other: ["x", "other values"] };
+      return {
+        el: wrap,
+        // r.states: {table: error, skipped, other or good}, r.columns: which ones are different, r.guards: here a test said no, r.people: fine, old or other
+        paint(r) {
+          for (const [name, b] of Object.entries(boxes)) {
+            const s = r.states[name] || "", cols = r.columns && r.columns[name], guard = r.guards.includes(name);
+            b.dataset.state = s;
+            b.lastChild.replaceChildren(...(s === "error" ? ["can't be built"] : s === "skipped" ? ["left out, old rows"] : cols ? [el(r.how === "gone" ? "s" : "span", null, ...erParts(cols.join(", ")))] : []));
+            b.classList.toggle("ln-from", !!cols && !s);
+            b.classList.toggle("ln-guard", guard);
+            if (guard) b.lastChild.append(el("span", "ln-shield", ICON("shield"), "a test says no"));
+          }
+          for (const x of p.people) {
+            const s = r.people[x.id], [icon, says] = FEEL[s];
+            who[x.id].dataset.state = s;
+            who[x.id].lastChild.replaceChildren(ICON(icon), says);
+          }
+          for (const l of links) {
+            const a = r.states[l.from] || (r.columns && r.columns[l.from] ? "from" : ""), b = l.b.dataset.state;
+            l.line.setAttribute("class", "ln-line" + (["error", "skipped", "old"].includes(b) && a && a !== "good" ? " ln-cut" : b === "other" && a && a !== "good" ? " ln-wet" : ""));
+          }
+        },
+        // Only these are bright. null: all of them
+        light(names) {
+          for (const [name, b] of Object.entries({ ...boxes, ...who })) b.classList.toggle("ln-dim", !!names && !names.has(name));
+          for (const l of links) l.line.classList.toggle("ln-off", !!names && !(names.has(l.from) && names.has(l.to)));
+        },
+        boxes,
+      };
+    }
+
+    // ---- the map, with the last build
+    function build(p) {
+      const reads = Object.fromEntries([...Object.entries(p.tables).map(([k, t]) => [k, t.reads]), ...p.people.map((x) => [x.id, x.reads])]);
+      const follow = (name, next) => { const out = new Set(), todo = [name]; while (todo.length) for (const x of next(todo.shift())) if (!out.has(x)) { out.add(x); todo.push(x); } return out; };
+      const tip = el("p", "ln-tip"), hello = "Click a table, and you see what stands before and behind it.";
+      let at = "";
+      tip.setAttribute("aria-live", "polite");
+      const m = map(p, (name) => {
+        at = at === name ? "" : name;
+        for (const [k, b] of Object.entries(m.boxes)) b.setAttribute("aria-pressed", String(k === at));
+        if (!at) { m.light(null); tip.textContent = hello; return; }
+        const front = follow(name, (x) => reads[x] || []), back = follow(name, (x) => Object.keys(reads).filter((k) => reads[k].includes(x)));
+        const tables = [...back].filter((x) => p.tables[x]), owners = [...new Set(p.people.filter((x) => back.has(x.id)).map((x) => x.owner))];
+        m.light(new Set([name, ...front, ...back]));
+        tip.replaceChildren("Behind ", el("code", null, name), ": " + (tables.length ? tables.length + (tables.length === 1 ? " table" : " tables") : "no table") + (owners.length ? ", and " + list(owners) : p.people.length ? ", and nobody at the end" : "") + ". ",
+          front.size ? "Before it: " + front.size + (front.size === 1 ? " table." : " tables.") : "It comes from the app.");
+      });
+      const b = p.build, head = el("p", "tl-name"), sum = el("strong", "pg-sum"), note = el("p", "tl-note"), say = el("div", "pg-say", sum, note);
+      tip.textContent = hello;
+      say.setAttribute("aria-live", "polite");
+      if (b) {
+        head.append("Your last ", el("code", null, "dbt build"), ", " + CLOCK.format(b.at * 1000) + ", target ", el("code", null, b.target));
+        m.paint(b);
+        sum.textContent = b.says.title;
+        verdict(note, { bad: b.says.bad, note: b.says.text });
+      } else {
+        head.append("Your tables, from left to right");
+        m.paint({ states: {}, guards: [], people: Object.fromEntries(p.people.map((x) => [x.id, "fine"])) });
+      }
+      const lost = p.people.filter((x) => !x.reads.length);
+      const odd = lost.length ? el("p", "tl-note bad", ICON("x"), el("span", null, ...text("dbt doesn't know what " + list(lost.map((x) => "`" + x.id + "`")) + (lost.length === 1 ? " reads" : " read") + ". Under `depends_on:`, every table needs its `ref('…')`."))) : null;
+      return [el("div", "ln-head", head, tip), m.el, b ? say : null, odd].filter(Boolean);
+    }
+
+    // ---- one column that changes
+    const KIND = { silent: ["silent", "x"], caught: ["a test says no", "shield"], loud: ["tables stop", "x"], nobody: ["nobody notices", "check"] };
+    function ask(p) {
+      const m = map(p), sum = el("strong", "pg-sum"), note = el("p", "tl-note"), say = el("div", "pg-say", sum, note);
+      say.setAttribute("aria-live", "polite");
+      const result = (r, how) => { m.paint({ ...r, how }); sum.textContent = r.says.title; verdict(note, { bad: r.says.bad, note: r.says.text }); };
+      const all = p.apps.flatMap((a) => a.columns.map((c) => ({ ...c, table: a.name })));
+      const chips = all.map((c) => { const b = el("button", "ln-chip", el("i"), c.name); b.type = "button"; b.addEventListener("click", () => { at = c; any(); }); return b; });
+      const keys = el("div", "ln-keys");
+      const silent = all.filter((c) => c.other && c.other.says.kind === "silent");
+      let how = "other", at = silent.find((c) => c.name === "payout") || silent[0] || all[0];
+      function any() {
+        const count = {};
+        all.forEach((c, i) => {
+          const kind = c[how] ? c[how].says.kind : "nobody";
+          count[kind] = (count[kind] || 0) + 1;
+          chips[i].dataset.kind = kind;
+          chips[i].setAttribute("aria-pressed", String(c === at));
+        });
+        keys.replaceChildren(...Object.keys(KIND).filter((k) => count[k]).map((k) => { const s = el("span", "ln-key", el("i"), KIND[k][0] + ": ", el("b", null, String(count[k]))); s.dataset.kind = k; return s; }));
+        result(at[how] || { states: {}, columns: {}, guards: [], people: Object.fromEntries(p.people.map((x) => [x.id, "fine"])), says: { title: "Nothing to try", bad: false, text: "The game has no other values for this type of column." } }, how);
+      }
+      const panel = el("div", "ln-any");
+      panel.hidden = true;                // choose() presses its first button at once, so this has to be here before it
+      panel.append(choose([{ name: "It gets other values" }, { name: "It's gone, or has a new name" }], (i) => { how = i ? "gone" : "other"; if (!panel.hidden) any(); }),
+        el("div", "ln-apps", ...p.apps.map((a) => { const card = el("div", "ln-app", el("strong", null, a.name), el("div", "ln-chips", ...chips.filter((_, i) => all[i].table === a.name))); card.style.setProperty("--n", a.columns.length); return card; })), keys);
+      const pick = choose([...p.sam.map((s) => ({ name: s.label })), { name: "Any column" }], (i) => { panel.hidden = i < p.sam.length; if (panel.hidden) result(p.sam[i], p.sam[i].how); else any(); });
+      return [pick, panel, say, m.el];
+    }
+
+    box.follow = (load) => live(box, async () => {
+      let p;
+      try { p = await load(); } catch (e) { p = { error: e.message }; }
+      const now = JSON.stringify(p);
+      if (now === last) return;
+      last = now;
+      if (p.error) { box.replaceChildren(el("p", "tl-note bad", ICON("x"), el("span", null, ...text(p.error))), el("p", "muted small", "The picture looks again whenever you come back to this page.")); return; }
+      box.replaceChildren(...(mode === "ask" ? ask(p) : build(p)));
+    });
+    return box;
+  }
+
   // ------------------------------------------------------------ ```locks: every window that works in the player's database, and who waits for whom.
   // The guide has this picture several times. Only the ones on the screen ask, about once in a second, because things change while the player types elsewhere.
   function locks(n) {
@@ -1778,6 +1937,7 @@
     root.querySelectorAll('pre.code[data-lang="players"]').forEach((pre) => pre.replaceWith(players(pre.textContent)));
     root.querySelectorAll('pre.code[data-lang="visits"]').forEach((pre) => pre.replaceWith(appVisits()));
     root.querySelectorAll('pre.code[data-lang="parts"]').forEach((pre, n) => pre.replaceWith(parts(n, pre.textContent.trim())));
+    root.querySelectorAll('pre.code[data-lang="lineage"]').forEach((pre, n) => pre.replaceWith(lineage(n, pre.textContent.trim())));
     root.querySelectorAll('pre.code[data-lang="locks"]').forEach((pre, n) => pre.replaceWith(locks(n)));
     root.querySelectorAll('pre.code[data-lang="streaks"]').forEach((pre) => pre.replaceWith(streaks()));
     root.querySelectorAll('pre.code[data-lang="forget"]').forEach((pre) => pre.replaceWith(forget(pre.textContent.trim())));

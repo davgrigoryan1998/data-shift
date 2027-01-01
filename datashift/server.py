@@ -245,6 +245,16 @@ def report_players(mid: str):
     return _call(game.report_players, mid)
 
 
+@app.get("/api/missions/{mid}/lineage")
+def table_map(mid: str):
+    return _call(game.table_map, mid)
+
+
+@app.get("/api/missions/{mid}/columns")
+def table_columns(mid: str):
+    return _call(game.table_map, mid, True)
+
+
 @app.get("/api/missions/{mid}/parts")
 def table_parts(mid: str):
     return _call(game.table_parts, mid)

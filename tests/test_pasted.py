@@ -73,6 +73,13 @@ CASES = [
     ("dbt_strategy", "dbt", "`dbt/snapshots/players_history.yml`, line 4", "config:", "`strategy` is missing", "`strategy: timestamp`", ""),
     ("dbt_spaces", "dbt", "`dbt/snapshots/players_history.yml`, line 4", "config:", "The number of spaces at the start of this line", "Give it 4 spaces, like `relation:` has", ""),
     ("dbt_yaml", "dbt", "`dbt/models/staging/_models.yml`, line 4", "-", "After the `-`, there must be a space", "`- name: stg_bets`", "dbt got lost near line 5"),
+    ("dbt_dash", "dbt", "`dbt/models/marts/_exposures.yml`, line 5", "label:", "The number of spaces at the start of this line", "Give it 4 spaces, like `name:` has", ""),
+    ("dbt_owner", "dbt", "`dbt/models/marts/_exposures.yml`, line 8", "owner: Maya", "`owner:` can't have its value in the same line", "Write `name: Maya` in the line below", ""),
+    ("dbt_exposure", "dbt", "`dbt/models/marts/_exposures.yml`, line 12", "ref('mart_daily_markets')", "no model and no seed with the name `mart_daily_markets`", "`mart_daily_market`?", ""),
+    ("dbt_twice", "dbt", "`dbt/models/marts/_exposures.yml`, line 14", "name: launch_page", "The name `launch_page` is there twice", "Delete one of them", ""),
+    ("dbt_target", "dbt", "`dbt/profiles.yml`, line 8", "rehearsal:", "it starts in the wrong column", "exactly below `dev:`, with 4 spaces", ""),
+    ("dbt_copy", "dbt", "`dbt/models/staging/stg_games.sql`", None, "dbt works in the file `rehearsal.duckdb` now, and there's no schema `raw` in it", "`copy data\\warehouse.duckdb data\\rehearsal.duckdb`", "There are 3 errors in this text"),
+    ("dbt_changed", "dbt", "`dbt/models/staging/stg_games.sql`, line 1", "category", "The app's table `raw.games` has no column `category`", "`new_name AS category`", "In your file, it's line 1"),
     # Airflow: with its Copy button, and with the mouse
     ("airflow_copy_load", "python", "`pipelines/load.py`, line 6", "RATES[currency]", '`RATES` has no key `"NOK"`', "`RATES.get(currency, …)`", "the log only says `Bash command failed`"),
     ("airflow_mouse_load", "python", "`pipelines/load.py`, line 6", "RATES[currency]", '`RATES` has no key `"NOK"`', "`RATES.get(currency, …)`", "the log only says `Bash command failed`"),
@@ -106,6 +113,7 @@ PYTEST = {
 # Every error in the long texts of dbt.
 DBT = [
     ("dbt_two", "stg_games", "`dbt/models/staging/stg_games.sql`, line 7", ";", *SEMICOLON),
+    ("dbt_changed", "stg_players", "`dbt/models/staging/stg_players.sql`, line 3", "p.signup_channel", "The app's table `raw.players` has no column `signup_channel`", "`DESCRIBE raw.players;`"),
     ("dbt_two", "stg_players", "`dbt/models/staging/stg_players.sql`, line 3", "p.usernme", "no column `usernme`", "`p.username`?"),
     ("dbt_table", "dim_players", "`dbt/models/marts/dim_players.sql`, line 7", "stg_playrs", "no table `stg_playrs`", "`stg_players`? Write `{{ ref('stg_players') }}`"),
     ("dbt_table", "fct_bets", "`dbt/models/marts/fct_bets.sql`, line 11", "form", "no word `form`", "Write `FROM`"),
@@ -227,9 +235,9 @@ class RealTextsTest(PastedCase):
                 self.assertIn(out["said"].split("\n")[0].partition(": ")[2] or out["said"], flags["what"])
                 if kind == "sql":
                     self.assertRegex(flags.get("where", "LINE 1: "), r"^LINE 1: ")
-                elif name in ("dbt_relation", "dbt_strategy"):              # dbt doesn't name the file, so the game looked for it
+                elif name in ("dbt_relation", "dbt_strategy", "dbt_target"):          # dbt doesn't name the file, so the game looked for it
                     self.assertNotIn("where", flags)
-                elif where and "depends on" not in flags["what"]:           # there, both stand in one line
+                elif where and not re.search(r"depends on|FilePath\(", flags["what"]):         # there, both stand in one line
                     file = re.match(r"`(?:dbt/models/|fan-shop-pipeline/)?(.+?)`", where)[1].rpartition("/")[2]
                     self.assertIn(file, flags["where"])
                     if (line := re.search(r"line (\d+)$", where)) and kind != "dbt":
@@ -268,9 +276,10 @@ class RealTextsTest(PastedCase):
     def test_the_spaces_of_a_yaml_file(self):
         good = "version: 2\n\nmodels:\n  - name: a   # my model\n    description: >\n      One line,\n        and more\n"
         for text, says in ((good, None), ("a:\n  b: 1\n c: 2", (3, 2, "b:")), ("a:\n  - name: x\n    b: 1\n   c: 2", (4, 4, "b:")), ("a:\n  - name: x\n      b: 1", (3, 4, "name:")),
+                           ("a:\n  - name: x\n  b: 1", (3, 4, "name:")), ("a:\n  - b: 1\n    c: 2\n  - b: 3\nd:\n  - e: 1\n  f: 2", (7, 4, "e:")),
                            ("a:\n- b: 1\n  c:\n  - 1\n  - 2\nd: 1", None), ("a:\n  b:\n    - unique\n    - not_null\n  c: 1\n\n# end\nd:\n  - e", None), ("a: 1\n  b: 2", (2, 0, "a:")), ("", None)):
             self.assertEqual(pasted._levels(text.split("\n")), says, text)
-        for files in (parts(name)[0] for name, tool, *_ in CASES if tool == "dbt" and name != "dbt_spaces"):      # and no false alarm in a real file
+        for files in (parts(name)[0] for name, tool, *_ in CASES if tool == "dbt" and name not in ("dbt_spaces", "dbt_dash")):      # and no false alarm in a real file
             for path, text in files.items():
                 if path.endswith(".yml"):
                     self.assertIsNone(pasted._levels(text.replace("-name", "- name").split("\n")), path)
@@ -280,10 +289,71 @@ class RealTextsTest(PastedCase):
 
     def test_a_snapshot_without_its_file(self):
         """The same messages, when the project doesn't have the mistake (any more)."""
-        for name in ("dbt_snapshot", "dbt_relation", "dbt_strategy", "dbt_spaces"):
+        for name in ("dbt_snapshot", "dbt_relation", "dbt_strategy", "dbt_spaces", "dbt_dash", "dbt_owner", "dbt_exposure", "dbt_twice", "dbt_target", "dbt_copy", "dbt_changed"):
             helpers.fresh_root("dbt")
             out = self.read(parts(name)[1])
             self.assertEqual((out["kind"], (out["why"] or {"lines": []})["lines"]), ("dbt", []), name)
+
+    def test_an_exposure_that_dbt_refuses(self):
+        """Task 8.L. dbt says the same thing about every mistake: Invalid exposures config."""
+        text, file = self.case("dbt_owner"), ROOT / "dbt" / "models" / "marts" / "_exposures.yml"
+        good = file.read_text(encoding="utf-8").replace("    owner: Maya", "    owner:\n      name: Maya")
+        def refuses(says: str, now: str, name: str = "launch_page") -> dict:
+            file.write_text(now, encoding="utf-8")
+            return self.read(text.replace("'name': 'launch_page'", f"'name': '{name}'").replace("at path ['owner']: 'Maya' is not of type 'object'", says))
+        cases = (("at path []: 'owner' is a required property", good.replace("    owner:\n      name: Maya\n", ""), 4, "name: launch_page", "`launch_page` has no `owner:`", "with a `name:` in the line below"),
+                 ("at path ['owner']: None is not of type 'object'", good.replace("      name: Maya", "    name: Maya"), 8, "owner:", "There's nothing below `owner:`", "with two more spaces"),
+                 ("at path []: Additional properties are not allowed ('owners' was unexpected)", good.replace("owner:", "owners:"), 8, "owners:", "dbt doesn't know the word `owners:`", "Do you mean `owner:`?"),
+                 ("at path []: Additional properties are not allowed ('email' was unexpected)", good.replace("      name: Maya", "      name: Maya\n    email: maya@playline.example"), 10, "email: maya@playline.example", "the word `email:`", "Then it needs other spaces"),
+                 ("at path ['type']: 'dashbord' is not one of ['dashboard', 'notebook', 'analysis', 'ml', 'application']", good.replace("type: dashboard", "type: dashbord"), 6, "type: dashbord", "`dashbord` as a `type`", "Do you mean `dashboard`? It has to be one of these: `dashboard`, `notebook`"),
+                 ("at path ['type']: 'page' is not one of ['dashboard', 'notebook', 'analysis', 'ml', 'application']", good.replace("type: dashboard", "type: page"), 6, "type: page", "`page` as a `type`", "It has to be one of these"),
+                 ("at path ['depends_on']: \"ref('mart_daily_market')\" is not of type 'array'", good.replace("depends_on:\n      - ref", "depends_on: ref"), 10, "depends_on: ref('mart_daily_market')", "`depends_on:` is a list", "`- ref('mart_daily_market')`"),
+                 ("at path ['tags']: 5 is not valid under any of the given schemas", good, 4, "name: launch_page", "dbt can't use `launch_page` like this: 5 is not valid", "Compare it with the example"))
+        for says, now, line, mark, what, fix in cases:
+            with self.subTest(says):
+                self.assertNotEqual(now, good if "tags" not in says else "")
+                self.says(refuses(says, now), f"`dbt/models/marts/_exposures.yml`, line {line}", mark, what, fix)
+                if "tags" not in says:          # repaired since then
+                    out = refuses(says, good)
+                    self.assertEqual((out["why"], "has changed since this message" in out["note"]), (None, True))
+        # the entry is the second one in the file, so it's not the line of the first one
+        second = good.replace("      name: Priya\n", "")
+        self.says(refuses("at path ['owner']: None is not of type 'object'", second, "games_report"), "`dbt/models/marts/_exposures.yml`, line 15", "owner:", "There's nothing below `owner:`", "two more spaces")
+        for name in ("games_report", "bets_report"):            # it has an owner now, and the other one isn't there any more
+            self.assertIn("has changed", refuses("at path []: 'owner' is a required property", good, name)["note"])
+
+    def test_a_name_that_is_there_twice(self):
+        text = self.case("dbt_twice")
+        file = ROOT / "dbt" / "models" / "marts" / "_exposures.yml"
+        file.write_text(file.read_text(encoding="utf-8").replace("- name: launch_page", "- name: games_report", 1), encoding="utf-8")
+        self.assertIn("is only there once now", self.read(text)["note"])
+        # two files with the name of one model
+        models = """Compilation Error
+  dbt found two models with the name "stg_games".
+
+  Since these resources have the same name, dbt will be unable to find the correct resource
+  when looking for ref("stg_games").
+
+  To fix this, change the name of one of these resources:
+  - model.playline.stg_games (models\\marts\\stg_games.sql)
+  - model.playline.stg_games (models\\staging\\stg_games.sql)"""
+        self.says(self.read(models), "`models\\marts\\stg_games.sql`", None, "There are two files for the name `stg_games`", "Delete one of them")
+        for folder in ("marts", "staging"):
+            put(f"dbt/models/{folder}/stg_games.sql", "select 1 as one")
+        self.says(self.read(models), "`dbt/models/marts/stg_games.sql`", None, "`dbt/models/marts/stg_games.sql` and `dbt/models/staging/stg_games.sql`", "Delete one of them")
+
+    def test_a_target_that_isnt_there(self):
+        text, file = self.case("dbt_target"), ROOT / "dbt" / "profiles.yml"
+        profiles = file.read_text(encoding="utf-8")
+        inside = profiles[profiles.index("      rehearsal:"):]
+        good = profiles.replace(inside, "".join(row[2:] + "\n" for row in inside.rstrip().split("\n")))
+        file.write_text(profiles.replace(inside, "".join(row[4:] + "\n" for row in inside.rstrip().split("\n"))), encoding="utf-8")
+        self.says(self.read(text), "`dbt/profiles.yml`, line 8", "rehearsal:", "it starts in the wrong column", "exactly below `dev:`, with 4 spaces")
+        file.write_text(profiles.replace(inside, ""), encoding="utf-8")
+        self.says(self.read(text), "`dbt/profiles.yml`", None, "no output with the name `rehearsal`", "Add it below `outputs:`, exactly below `dev:`")
+        file.write_text(good, encoding="utf-8")
+        self.assertIn("has changed since this message", self.read(text)["note"])
+        self.says(self.read(text.replace("'rehearsal'", "'rehersal'").replace("   - dev", "   - dev\n   - rehearsal")), "`dbt/profiles.yml`", None, "no output with the name `rehersal`", "Do you mean `rehearsal`?")
 
     def test_every_error_of_dbt(self):
         for name, model, where, mark, what, fix in DBT:

@@ -102,6 +102,8 @@ PORTFOLIO = {
             "files": ["dbt/models/marts/mart_daily_market.sql", "dbt/tests/daily_market_matches.sql"]},
     "8.4": {"title": "A self-contained report page", "text": "Generated an HTML report from the mart with Python: only full days, the date of the data, correct ratios, and no login needed.",
             "files": ["pipelines/launch_page.py"]},
+    "8.L": {"title": "Knew who would notice a change, before it happened", "text": "Wrote down the reports behind the dbt project and their owners as exposures, and rehearsed three schema changes on a copy of the warehouse. A Python script compares both versions column by column, and names the people who have to know. A new test stops the change that nobody would have seen: euros that become cents.",
+            "files": ["dbt/models/marts/_exposures.yml", "pipelines/what_changed.py", "dbt/tests/stakes_in_euros.sql"]},
     "8.B": {"title": "Explained two revenue numbers for one day", "text": "Traced a launch-night difference to UTC versus local days, served both from tested dbt marts with a time zone seed, and explained it to the board in one sentence.",
             "files": ["dbt/models/marts/mart_market_day.sql", "dbt/seeds/market_timezones.csv"]},
     "9.3": {"title": "My own pipeline, from a brief", "text": "Built a pipeline without a guide: nested JSON order changes with resent lines become daily and category sales in euros. It keeps the newest version of each order, handles missing weekend rates and unlisted products, and gives the same result on every run.",

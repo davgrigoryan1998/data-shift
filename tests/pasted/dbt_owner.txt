@@ -1,0 +1,30 @@
+### dbt/models/marts/_exposures.yml
+version: 2
+
+exposures:
+  - name: launch_page
+    label: The launch page
+    type: dashboard
+    description: One page for the whole company. pipelines/launch_page.py makes it.
+    owner: Maya
+    depends_on:
+      - ref('mart_daily_market')
+
+  - name: games_report
+    type: analysis
+    owner:
+      name: Priya
+    depends_on:
+      - ref('fct_bets')
+      - ref('dim_games')
+
+  - name: players_per_country
+    type: analysis
+    owner:
+      name: Daniel
+    depends_on:
+      - ref('dim_players')
+### message
+22:28:01  [ERROR]: Encountered an error:
+Parsing Error
+  Invalid exposures config given in FilePath(searched_path='models', relative_path='marts\\_exposures.yml', modification_time=1798756077.358988, project_root='C:\\Users\\anna\\projects\\data-shift\\dbt') @ exposures: {'name': 'launch_page', 'label': 'The launch page', 'type': 'dashboard', 'description': 'One page for the whole company. pipelines/launch_page.py makes it.', 'owner': 'Maya', 'depends_on': ["ref('mart_daily_market')"]} - at path ['owner']: 'Maya' is not of type 'object'

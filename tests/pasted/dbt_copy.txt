@@ -1,0 +1,113 @@
+### dbt/profiles.yml
+playline:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: ../data/warehouse.duckdb
+      threads: 4
+    rehearsal:
+      type: duckdb
+      path: ../data/rehearsal.duckdb
+      threads: 4
+### dbt/models/staging/stg_games.sql
+select game_id, name, category, min_stake from {{ source('raw', 'games') }}
+### dbt/models/staging/stg_bets.sql
+select
+    bet_id,
+    player_id,
+    game_id,
+    cast(stake as decimal(10, 2))  as stake,
+    cast(payout as decimal(10, 2)) as payout,
+    lower(status)                  as status,
+    placed_at,
+    settled_at,
+    updated_at
+from {{ source('raw', 'bets') }}
+### dbt/models/staging/stg_players.sql
+select p.player_id, p.username,
+       coalesce(c.country, p.country) as country,
+       p.signup_channel, p.registered_at, p.updated_at
+from {{ source('raw', 'players') }} p
+left join {{ ref('country_codes') }} c on c.code = p.country
+### message
+22:44:35  Running with dbt=1.12.8
+22:44:36  Registered adapter: duckdb=1.12.0
+22:44:36  Unable to do partial parsing because config vars, config profile, or config target have changed
+22:44:36  Unable to do partial parsing because profile has changed
+22:44:38  Found 10 models, 20 data tests, 1 seed, 1 snapshot, 4 sources, 3 exposures, 530 macros
+22:44:38  
+22:44:38  Concurrency: 4 threads (target='rehearsal')
+22:44:38  
+22:44:38  3 of 35 START seed file main.country_codes ..................................... [RUN]
+22:44:38  1 of 35 START sql view model main.stg_bets ..................................... [RUN]
+22:44:38  2 of 35 START sql view model main.stg_games .................................... [RUN]
+22:44:39  3 of 35 OK loaded seed file main.country_codes ................................. [INSERT 8 in 0.10s]
+22:44:39  4 of 35 START sql view model main.stg_players .................................. [RUN]
+22:44:39  2 of 35 ERROR creating sql view model main.stg_games ........................... [ERROR in 0.12s]
+22:44:39  1 of 35 ERROR creating sql view model main.stg_bets ............................ [ERROR in 0.12s]
+22:44:39  5 of 35 SKIP relation main.dim_games ........................................... [SKIP]
+22:44:39  7 of 35 SKIP test not_null_stg_bets_bet_id ..................................... [SKIP]
+22:44:39  6 of 35 SKIP test accepted_values_stg_bets_status__won__lost__open__cancelled .. [SKIP]
+22:44:39  8 of 35 SKIP test stakes_in_euros .............................................. [SKIP]
+22:44:39  9 of 35 SKIP test suspicious_payouts ........................................... [SKIP]
+22:44:39  10 of 35 SKIP test unique_stg_bets_bet_id ...................................... [SKIP]
+22:44:39  11 of 35 SKIP test won_bets_pay_more ........................................... [SKIP]
+22:44:39  4 of 35 ERROR creating sql view model main.stg_players ......................... [ERROR in 0.03s]
+22:44:39  12 of 35 SKIP test unique_dim_games_game_id .................................... [SKIP]
+22:44:39  14 of 35 SKIP relation main.fct_bets ........................................... [SKIP]
+22:44:39  16 of 35 SKIP test relationships_stg_bets_player_id__player_id__ref_stg_players_  [SKIP]
+22:44:39  15 of 35 SKIP test accepted_values_stg_players_country__Malta__Estonia__Finland__Ireland__Germany__Sweden__Spain__Brazil  [SKIP]
+22:44:39  13 of 35 SKIP relation main.bets_quarantine .................................... [SKIP]
+22:44:39  17 of 35 SKIP test unique_stg_players_player_id ................................ [SKIP]
+22:44:39  18 of 35 SKIP exposure games_report ............................................ [SKIP]
+22:44:39  21 of 35 SKIP test unique_fct_bets_bet_id ...................................... [SKIP]
+22:44:39  19 of 35 SKIP test relationships_fct_bets_game_id__game_id__ref_dim_games_ ..... [SKIP]
+22:44:39  20 of 35 SKIP test settled_after_placed ........................................ [SKIP]
+22:44:39  22 of 35 SKIP test quarantine_is_empty ......................................... [SKIP]
+22:44:39  23 of 35 SKIP relation main.dim_players ........................................ [SKIP]
+22:44:39  24 of 35 SKIP relation main.players_history .................................... [SKIP]
+22:44:39  26 of 35 SKIP relation main.dim_players_history ................................ [SKIP]
+22:44:39  25 of 35 SKIP exposure players_per_country ..................................... [SKIP]
+22:44:39  27 of 35 SKIP test relationships_fct_bets_player_id__player_id__ref_dim_players_  [SKIP]
+22:44:39  28 of 35 SKIP test unique_dim_players_player_id ................................ [SKIP]
+22:44:39  29 of 35 SKIP relation main.mart_country_month ................................. [SKIP]
+22:44:39  30 of 35 SKIP relation main.mart_daily_market .................................. [SKIP]
+22:44:39  31 of 35 SKIP test country_months_match ........................................ [SKIP]
+22:44:39  33 of 35 SKIP test daily_market_matches ........................................ [SKIP]
+22:44:39  34 of 35 SKIP test not_null_mart_daily_market_country .......................... [SKIP]
+22:44:39  32 of 35 SKIP exposure launch_page ............................................. [SKIP]
+22:44:39  35 of 35 SKIP test not_null_mart_daily_market_day .............................. [SKIP]
+22:44:39  
+22:44:39  Finished running 3 exposures, 1 seed, 1 snapshot, 7 table models, 20 data tests, 3 view models in 0 hours 0 minutes and 0.34 seconds (0.34s).
+22:44:39  
+22:44:39  Completed with 3 errors, 0 partial successes, and 0 warnings:
+22:44:39  
+22:44:39  [ERROR]: in model stg_games (models\staging\stg_games.sql)
+22:44:39    Runtime Error in model stg_games (models\staging\stg_games.sql)
+  Catalog Error: Table with name "raw.games" does not exist because schema "raw" does not exist.
+  
+  LINE 5:     select game_id, name, category, min_stake from "rehearsal"."raw"."games"
+                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^
+22:44:39  
+22:44:39    compiled code at target\compiled\playline\models\staging\stg_games.sql
+22:44:39  
+22:44:39  [ERROR]: in model stg_bets (models\staging\stg_bets.sql)
+22:44:39    Runtime Error in model stg_bets (models\staging\stg_bets.sql)
+  Catalog Error: Table with name "raw.bets" does not exist because schema "raw" does not exist.
+  
+  LINE 15: from "rehearsal"."raw"."bets"
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+22:44:39  
+22:44:39    compiled code at target\compiled\playline\models\staging\stg_bets.sql
+22:44:39  
+22:44:39  [ERROR]: in model stg_players (models\staging\stg_players.sql)
+22:44:39    Runtime Error in model stg_players (models\staging\stg_players.sql)
+  Catalog Error: Table with name "raw.players" does not exist because schema "raw" does not exist.
+  
+  LINE 6: from "rehearsal"."raw"."players" p
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+22:44:39  
+22:44:39    compiled code at target\compiled\playline\models\staging\stg_players.sql
+22:44:39  
+22:44:39  Done. PASS=1 WARN=0 ERROR=3 SKIP=31 NO-OP=0 REUSED=0 TOTAL=35

@@ -44,6 +44,7 @@ ASKED = {
     "8.F": {"hash": 5, "pseudo": 8, "back": 8},
     "8.3": {"players": 5, "logic": 5},
     "8.4": {"today": 1, "stale": 4},
+    "8.L": {"unknown": 2, "morning": 3, "misses": 4, "average": 5, "order": 6},
     "9.2": {"lines": 5, "orders": 5, "newest": 5, "staff": 5, "unlisted": 5, "rates": 5, "utc": 5},
     "10.2": {"why_req": 3, "pin": 3},
     "10.3": {"tmp": 3, "red": 4},

@@ -1,0 +1,48 @@
+### dbt/models/marts/_exposures.yml
+version: 2
+
+exposures:
+  - name: launch_page
+  label: The launch page
+    type: dashboard
+    description: One page for the whole company. pipelines/launch_page.py makes it.
+    owner:
+      name: Maya
+      email: maya@playline.example
+    depends_on:
+      - ref('mart_daily_market')
+
+  - name: games_report
+    type: analysis
+    owner:
+      name: Priya
+    depends_on:
+      - ref('fct_bets')
+      - ref('dim_games')
+
+  - name: players_per_country
+    type: analysis
+    owner:
+      name: Daniel
+    depends_on:
+      - ref('dim_players')
+### message
+22:28:05  [ERROR]: Encountered an error:
+Parsing Error
+  Error reading playline: marts\_exposures.yml - Runtime Error
+    Syntax error near line 5
+    ------------------------------
+    2  | 
+    3  | exposures:
+    4  |   - name: launch_page
+    5  |   label: The launch page
+    6  |     type: dashboard
+    7  |     description: One page for the whole company. pipelines/launch_page.py makes it.
+    8  |     owner:
+    
+    Raw Error:
+    ------------------------------
+    while parsing a block collection
+      in "<unicode string>", line 4, column 3
+    did not find expected '-' indicator
+      in "<unicode string>", line 5, column 3

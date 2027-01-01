@@ -19,6 +19,7 @@ from .level3 import _wh
 DBT = ROOT / "dbt"
 TARGET = DBT / "target"
 COUNTRIES = {"Malta", "Estonia", "Finland", "Ireland", "Germany", "Sweden", "Spain", "Brazil"}
+FINE = ("success", "pass", "no-op")       # no-op: an exposure (task 8.L). dbt knows it, and there's nothing to build
 CODES = {"MT": "Malta", "EE": "Estonia", "FI": "Finland", "IE": "Ireland", "DE": "Germany", "SE": "Sweden", "ES": "Spain", "BR": "Brazil"}
 
 
@@ -81,7 +82,7 @@ def _short_name(unique_id: str) -> str:
 
 def _all_passed(rep: Report, r: dict, label: str = "The last dbt command passed: every model built, every test passed") -> bool:
     res = r.get("results", [])
-    bad = [x for x in res if x.get("status") not in ("success", "pass")]
+    bad = [x for x in res if x.get("status") not in FINE]
     names = [_short_name(x.get("unique_id", "")) for x in bad]
     return rep.check(label, bool(res) and not bad,
                      f"{len(res)} nodes, all fine" if res and not bad else

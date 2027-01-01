@@ -1,0 +1,104 @@
+### dbt/models/staging/stg_games.sql
+select game_id, name, category, min_stake from {{ source('raw', 'games') }}
+### dbt/models/staging/stg_players.sql
+select p.player_id, p.username,
+       coalesce(c.country, p.country) as country,
+       p.signup_channel, p.registered_at, p.updated_at
+from {{ source('raw', 'players') }} p
+left join {{ ref('country_codes') }} c on c.code = p.country
+### message
+22:47:18  Running with dbt=1.12.8
+22:47:19  Registered adapter: duckdb=1.12.0
+22:47:19  Unable to do partial parsing because config vars, config profile, or config target have changed
+22:47:19  Unable to do partial parsing because profile has changed
+22:47:21  Found 10 models, 20 data tests, 1 seed, 1 snapshot, 4 sources, 3 exposures, 530 macros
+22:47:21  
+22:47:21  Concurrency: 4 threads (target='rehearsal')
+22:47:21  
+22:47:21  1 of 35 START sql view model main.stg_bets ..................................... [RUN]
+22:47:21  2 of 35 START sql view model main.stg_games .................................... [RUN]
+22:47:21  3 of 35 START seed file main.country_codes ..................................... [RUN]
+22:47:21  3 of 35 OK loaded seed file main.country_codes ................................. [INSERT 8 in 0.08s]
+22:47:21  1 of 35 OK created sql view model main.stg_bets ................................ [OK in 0.10s]
+22:47:21  5 of 35 START test accepted_values_stg_bets_status__won__lost__open__cancelled . [RUN]
+22:47:21  2 of 35 ERROR creating sql view model main.stg_games ........................... [ERROR in 0.10s]
+22:47:21  4 of 35 START sql view model main.stg_players .................................. [RUN]
+22:47:21  6 of 35 START test not_null_stg_bets_bet_id .................................... [RUN]
+22:47:21  7 of 35 START test stakes_in_euros ............................................. [RUN]
+22:47:21  4 of 35 ERROR creating sql view model main.stg_players ......................... [ERROR in 0.07s]
+22:47:21  8 of 35 START test suspicious_payouts .......................................... [RUN]
+22:47:21  5 of 35 PASS accepted_values_stg_bets_status__won__lost__open__cancelled ....... [PASS in 0.12s]
+22:47:21  9 of 35 START test unique_stg_bets_bet_id ...................................... [RUN]
+22:47:21  6 of 35 PASS not_null_stg_bets_bet_id .......................................... [PASS in 0.13s]
+22:47:21  7 of 35 PASS stakes_in_euros ................................................... [PASS in 0.13s]
+22:47:21  8 of 35 PASS suspicious_payouts ................................................ [PASS in 0.07s]
+22:47:21  10 of 35 START test won_bets_pay_more .......................................... [RUN]
+22:47:21  11 of 35 SKIP relation main.dim_games .......................................... [SKIP]
+22:47:21  12 of 35 SKIP test accepted_values_stg_players_country__Malta__Estonia__Finland__Ireland__Germany__Sweden__Spain__Brazil  [SKIP]
+22:47:21  13 of 35 SKIP test relationships_stg_bets_player_id__player_id__ref_stg_players_  [SKIP]
+22:47:21  14 of 35 SKIP test unique_stg_players_player_id ................................ [SKIP]
+22:47:21  15 of 35 SKIP test unique_dim_games_game_id .................................... [SKIP]
+22:47:21  17 of 35 SKIP relation main.players_history .................................... [SKIP]
+22:47:21  16 of 35 SKIP relation main.dim_players ........................................ [SKIP]
+22:47:21  18 of 35 SKIP relation main.dim_players_history ................................ [SKIP]
+22:47:21  19 of 35 SKIP exposure players_per_country ..................................... [SKIP]
+22:47:21  20 of 35 SKIP test unique_dim_players_player_id ................................ [SKIP]
+22:47:21  9 of 35 PASS unique_stg_bets_bet_id ............................................ [PASS in 0.08s]
+22:47:21  10 of 35 PASS won_bets_pay_more ................................................ [PASS in 0.05s]
+22:47:21  21 of 35 START sql table model main.bets_quarantine ............................ [RUN]
+22:47:21  22 of 35 START sql table model main.fct_bets ................................... [RUN]
+22:47:21  21 of 35 OK created sql table model main.bets_quarantine ....................... [OK 25 in 0.09s]
+22:47:21  23 of 35 START test quarantine_is_empty ........................................ [RUN]
+22:47:21  22 of 35 OK created sql table model main.fct_bets .............................. [OK 101475 in 0.12s]
+22:47:21  26 of 35 START test settled_after_placed ....................................... [RUN]
+22:47:21  24 of 35 SKIP exposure games_report ............................................ [SKIP]
+22:47:21  25 of 35 SKIP test relationships_fct_bets_game_id__game_id__ref_dim_games_ ..... [SKIP]
+22:47:21  27 of 35 START test unique_fct_bets_bet_id ..................................... [RUN]
+22:47:21  28 of 35 SKIP test relationships_fct_bets_player_id__player_id__ref_dim_players_  [SKIP]
+22:47:21  23 of 35 WARN 25 quarantine_is_empty ........................................... [WARN 25 in 0.06s]
+22:47:21  26 of 35 PASS settled_after_placed ............................................. [PASS in 0.04s]
+22:47:21  27 of 35 PASS unique_fct_bets_bet_id ........................................... [PASS in 0.04s]
+22:47:21  29 of 35 SKIP relation main.mart_country_month ................................. [SKIP]
+22:47:21  30 of 35 SKIP relation main.mart_daily_market .................................. [SKIP]
+22:47:21  31 of 35 SKIP test country_months_match ........................................ [SKIP]
+22:47:21  35 of 35 SKIP test not_null_mart_daily_market_day .............................. [SKIP]
+22:47:21  32 of 35 SKIP exposure launch_page ............................................. [SKIP]
+22:47:21  34 of 35 SKIP test not_null_mart_daily_market_country .......................... [SKIP]
+22:47:21  33 of 35 SKIP test daily_market_matches ........................................ [SKIP]
+22:47:21  
+22:47:21  Finished running 3 exposures, 1 seed, 1 snapshot, 7 table models, 20 data tests, 3 view models in 0 hours 0 minutes and 0.66 seconds (0.66s).
+22:47:21  
+22:47:21  Completed with 2 errors, 0 partial successes, and 1 warning:
+22:47:21  
+22:47:21  [ERROR]: in model stg_games (models\staging\stg_games.sql)
+22:47:21    Runtime Error in model stg_games (models\staging\stg_games.sql)
+  Binder Error: Referenced column "category" not found in FROM clause!
+  Candidate bindings: "name", "game_type", "game_id"
+  
+  LINE 5:     select game_id, name, category, min_stake from "rehearsal"."raw"."games"
+                                    ^^^^^^^^
+22:47:21  
+22:47:21    compiled code at target\compiled\playline\models\staging\stg_games.sql
+22:47:21  
+22:47:21  [ERROR]: in model stg_players (models\staging\stg_players.sql)
+22:47:21    Runtime Error in model stg_players (models\staging\stg_players.sql)
+  Binder Error: Table "p" does not have a column named "signup_channel"
+  
+  Candidate bindings: : "username"
+  
+  LINE 5:        p.signup_channel, p.registered_at, p.updated_at
+                 ^^^^^^^^^^^^^^^^
+22:47:21  
+22:47:21    compiled code at target\compiled\playline\models\staging\stg_players.sql
+22:47:21  
+22:47:21  [WARNING]: in test quarantine_is_empty (tests\quarantine_is_empty.sql)
+22:47:21  [WARNING]: Got 25 results, configured to warn if != 0
+22:47:21  
+22:47:21    compiled code at target\compiled\playline\tests\quarantine_is_empty.sql
+22:47:21  
+22:47:21    See test failures:
+  ----------------------------------------------------------------------
+  select * from "rehearsal"."main_dbt_test__audit"."quarantine_is_empty"
+  ----------------------------------------------------------------------
+22:47:21  
+22:47:21  Done. PASS=12 WARN=1 ERROR=2 SKIP=20 NO-OP=0 REUSED=0 TOTAL=35

@@ -1,0 +1,38 @@
+### dbt/models/marts/_exposures.yml
+version: 2
+
+exposures:
+  - name: launch_page
+    label: The launch page
+    type: dashboard
+    description: One page for the whole company. pipelines/launch_page.py makes it.
+    owner:
+      name: Maya
+      email: maya@playline.example
+    depends_on:
+      - ref('mart_daily_markets')
+
+  - name: games_report
+    type: analysis
+    owner:
+      name: Priya
+    depends_on:
+      - ref('fct_bets')
+      - ref('dim_games')
+
+  - name: players_per_country
+    type: analysis
+    owner:
+      name: Daniel
+    depends_on:
+      - ref('dim_players')
+### dbt/models/marts/mart_daily_market.sql
+select cast(f.settled_at at time zone 'UTC' as date) as day, p.country, count(*) as settled_bets, sum(f.stake) as turnover, sum(f.ggr) as ggr
+from {{ ref('fct_bets') }} f
+join {{ ref('dim_players') }} p on p.player_id = f.player_id
+where f.status in ('won', 'lost')
+group by 1, 2
+### message
+22:28:02  [ERROR]: Encountered an error:
+Compilation Error
+  Exposure 'exposure.playline.launch_page' (models\marts\_exposures.yml) depends on a node named 'mart_daily_markets' which was not found

@@ -90,6 +90,7 @@ RECAP = {
     "8.F": "Your script forgets a player in seven places. The app comes [[last]], because only the app knows whom to look for.",
     "8.3": "You built one table for one page, `mart_daily_market`. Its [[grain]] is one row per day and country.",
     "8.4": "Your script turns the mart into a page. It shows only [[full]] days, because today isn't over and would look like a fall.",
+    "8.L": "You rehearsed three changes on a copy. A lost column is loud, a new [[meaning]] is silent. The way from table to table is the [[lineage]].",
     "8.5": "You chose charts and sentences for different readers. Always say the [[result]] first, and the reason after it.",
     "8.B": "Two reports had two numbers for one night. Both were right: one had days in [[UTC]], and the other one in local time.",
     # Level 9

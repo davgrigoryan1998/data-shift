@@ -20,6 +20,7 @@ import urllib.request
 from ..paths import ROOT
 from .base import Report, port_open
 from .level3 import _loads, _wh
+from .level5 import FINE
 
 DAG_ID = "playline_daily"
 DAG_FILE = ROOT / "airflow" / "dags" / f"{DAG_ID}.py"
@@ -207,7 +208,7 @@ def dag_ran(ctx) -> Report:
         try:
             res = json.loads(rr.read_text(encoding="utf-8"))
             gen = _utc(res["metadata"]["generated_at"])
-            ok = gen >= loaded - dt.timedelta(seconds=5) and all(x.get("status") in ("success", "pass") for x in res.get("results", []))
+            ok = gen >= loaded - dt.timedelta(seconds=5) and all(x.get("status") in FINE for x in res.get("results", []))
         except (OSError, ValueError, KeyError):
             ok, gen = False, None
         rep.check("dbt ran after that load, and passed", ok, "dbt build after the load" if ok else

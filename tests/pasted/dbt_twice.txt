@@ -1,0 +1,39 @@
+### dbt/models/marts/_exposures.yml
+version: 2
+
+exposures:
+  - name: launch_page
+    label: The launch page
+    type: dashboard
+    description: One page for the whole company. pipelines/launch_page.py makes it.
+    owner:
+      name: Maya
+      email: maya@playline.example
+    depends_on:
+      - ref('mart_daily_market')
+
+  - name: launch_page
+    type: analysis
+    owner:
+      name: Priya
+    depends_on:
+      - ref('fct_bets')
+      - ref('dim_games')
+
+  - name: players_per_country
+    type: analysis
+    owner:
+      name: Daniel
+    depends_on:
+      - ref('dim_players')
+### message
+22:28:10  [ERROR]: Encountered an error:
+Compilation Error
+  dbt found two exposures with the name "launch_page".
+  
+  Since these resources have the same name, dbt will be unable to find the correct resource
+  when looking for launch_page.
+  
+  To fix this, change the name of one of these resources:
+  - exposure.playline.launch_page (models\marts\_exposures.yml)
+  - exposure.playline.launch_page (models\marts\_exposures.yml)

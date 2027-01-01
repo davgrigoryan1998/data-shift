@@ -1,0 +1,18 @@
+### dbt/profiles.yml
+playline:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: ../data/warehouse.duckdb
+      threads: 4
+      rehearsal:
+        type: duckdb
+        path: ../data/rehearsal.duckdb
+        threads: 4
+### message
+22:48:11  Running with dbt=1.12.8
+22:48:11  [ERROR]: Encountered an error:
+Runtime Error
+  The profile 'playline' does not have a target named 'rehearsal'. The valid target names for this profile are:
+   - dev

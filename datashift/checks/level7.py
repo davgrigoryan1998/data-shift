@@ -8,9 +8,9 @@ from __future__ import annotations
 from . import sqlgrade
 from .base import Report
 from .level3 import _wh
-from .level5 import TARGET, _json, _manifest, _nodes, _project, _relation, _results, _short_name, _tests
+from .level5 import FINE, TARGET, _json, _manifest, _nodes, _project, _relation, _results, _short_name, _tests
 
-OK = ("success", "pass", "warn")   # a warning doesn't break a build
+OK = (*FINE, "warn")   # a warning doesn't break a build
 INVALID = "settled_at < placed_at"
 
 
