@@ -765,7 +765,7 @@ a.task-row:hover { border-color: var(--line-2); transform: translateX(3px); }
 .ad-table { overflow: hidden; border-radius: 11px; background: var(--surface); font: 0.84rem/1.45 var(--mono); }
 .ad-table th, .ad-table td { padding: 7px 10px; white-space: nowrap; }
 .ad-table th { font-size: 0.78rem; }
-.ad-won { color: var(--brand-ink); } .ad-table .ad-lost { color: var(--muted); } .ad-open { color: var(--t-field); } .ad-cancelled { color: var(--t-sql); }
+.ad-won { color: var(--brand-ink); } .ad-table .ad-lost { border-color: var(--line); color: var(--muted); } .ad-open { color: var(--t-field); } .ad-cancelled { color: var(--t-sql); }
 .ad-table .ad-new { background: color-mix(in srgb, var(--brand) 14%, transparent); }
 .ad-table .ad-wrong { background: var(--bad-soft); box-shadow: inset 4px 0 0 var(--bad); }
 .ad-copy { container-type: inline-size; }
@@ -835,6 +835,43 @@ button.ad-node:hover { border-color: var(--brand-ink); }
 .ad-log .ad-warn { color: #ffcf6b; } .ad-log .ad-bad { color: #ff9d8f; } .ad-log .ad-gone { padding: 0; text-indent: 0; color: #8792b3; }
 @container (max-width: 620px) { .ad-night, .ad-three { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 480px) { .ad-node { width: calc(100% - 6px); padding: 7px 3px; } .ad-node code { font-size: 0.7rem; } .ad-node small { font-size: 0.68rem; } }
+/* the pictures of 7.1 and 8.1: four signals, a week with wrong numbers, and numbers that can't be added up */
+.ad-has-signals { container-type: inline-size; }
+.ad-signals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.ad-signal { display: flex; flex-direction: column; gap: 4px; padding: 12px 13px; border: 2px solid color-mix(in srgb, var(--brand) 45%, var(--surface)); border-radius: 13px; background: var(--surface); transition: border-color 0.2s, background 0.2s; }
+.ad-signal > span { display: flex; align-items: center; gap: 6px; font-size: 0.88rem; font-weight: 600; }
+.ad-signal .ico { flex: none; width: 16px; height: 16px; color: var(--brand-ink); }
+.ad-signal > b { font: 700 1.2rem var(--display); font-variant-numeric: tabular-nums; }
+.ad-signal small { margin-top: auto; color: var(--muted); font-size: 0.8rem; line-height: 1.35; }
+.ad-red { border-color: var(--bad); background: var(--bad-soft); }
+.ad-red .ico, .ad-red > b { color: var(--bad); }
+.ad-week { display: flex; align-items: flex-end; gap: 3px; height: 38px; }
+.ad-week i { flex: 1; border-radius: 3px 3px 0 0; background: var(--line-2); }
+.ad-week i:last-child { background: var(--brand); }
+.ad-red .ad-week i:last-child, .ad-week .ad-none { background: var(--bad); }
+@container (max-width: 640px) { .ad-signals { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ad-down { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); height: 52px; overflow: hidden; border-radius: 11px; background: var(--surface); }
+.ad-down span { padding: 3px 8px; border-left: 1px solid var(--line-2); color: var(--muted); font-size: 0.78rem; font-weight: 600; }
+.ad-down span:first-child { border-left: 0; }
+.ad-down i { position: absolute; bottom: 7px; height: 18px; border-radius: 4px; transition: left 0.4s, width 0.4s; }
+.ad-detect { background: var(--bad); }
+.ad-fix { background: var(--gold); }
+.ad-key { display: flex; flex-wrap: wrap; gap: 4px 18px; color: var(--muted); font-size: 0.84rem; }
+.ad-key span { display: flex; align-items: center; gap: 7px; }
+.ad-key i { width: 11px; height: 11px; border-radius: 3px; }
+.ad-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ad-one { grid-template-columns: minmax(0, 1fr); }
+.ad-table .ad-out td { color: var(--muted); opacity: 0.6; }
+.ad-who { display: grid; grid-template-columns: 82px repeat(3, minmax(0, 84px)); gap: 6px 8px; align-items: center; text-align: center; }
+.ad-who > :nth-child(4n + 1) { text-align: left; }
+.ad-who code { padding: 0; border: 0; background: none; }
+.ad-who > span { color: var(--muted); font-size: 0.84rem; font-weight: 600; }
+.ad-who b { font: 700 1.15rem var(--display); }
+.ad-day { display: grid; place-items: center; height: 38px; padding: 0; border: 2px solid var(--line-2); border-radius: 10px; background: var(--surface); color: var(--brand-ink); cursor: pointer; }
+.ad-day:hover { border-color: var(--brand-ink); }
+.ad-day[aria-pressed="true"] { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 18%, var(--surface)); }
+.ad-day .ico { width: 18px; height: 18px; }
+.ad-line .ad-stack { flex-basis: 100%; }
 
 /* the player's own tables: a map with keys, and eight accidents. Every table has one colour, also at the columns of the sheet */
 .er { --c: var(--line-2); gap: 18px; }

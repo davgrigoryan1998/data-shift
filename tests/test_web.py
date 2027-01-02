@@ -164,7 +164,8 @@ class WebTest(unittest.TestCase):
         """Every name in a guide is a picture in lesson.js, and the guide only talks about buttons that are there."""
         code = read("lesson.js")
         views = {i: found for i, m in MISSIONS.items() if (found := re.findall(r"^```lesson\n(\w+)\n```$", m.get("body", ""), re.M))}
-        self.assertEqual(views, {"1.4": ["rows", "crash", "copying"], "4.1": ["bill", "machines"], "5.1": ["models", "saved"], "6.1": ["night"]})
+        self.assertEqual(views, {"1.4": ["rows", "crash", "copying"], "4.1": ["bill", "machines"], "5.1": ["models", "saved"], "6.1": ["night"],
+                                 "7.1": ["signals", "downtime"], "8.1": ["definition", "people", "margins"]})
         made = re.search(r"window\.Lessons = \{ (.+) \};", code)[1].split(", ")
         self.assertEqual(made, [name for found in views.values() for name in found])
         for name in made:
@@ -188,6 +189,17 @@ class WebTest(unittest.TestCase):
             self.assertIn(f'task_id="{name}"', MISSIONS["6.3"]["body"])
             self.assertIn(f'"{name}"', code)
         self.assertIn("`[ingest_bets, ingest_dims] >> dbt_build >> reconcile`", MISSIONS["6.1"]["body"])
+
+    def test_the_numbers_in_8_1(self):
+        """The five bets give four different answers, and those are the ones in the text."""
+        code = read("lesson.js")
+        bets = [(placed, settled, status, int(ggr)) for placed, settled, status, ggr in
+                re.findall(r'\["\d", "(\w+)", "(\w+)", "(\w+)", (-?\d+)\]', re.search(r"const MONDAY = .+", code)[0])]
+        self.assertEqual(len(bets), 5)
+        answers = sorted(sum(b[3] for b in bets if b[day] == "Mon" and (b[2] != "cancelled" or cancelled))
+                         for day in (0, 1) for cancelled in (True, False))
+        self.assertEqual(answers, [-30, 0, 55, 85])
+        self.assertIn('"-€30, €0, €55 and €85, ', code)
 
     def test_the_bill_in_4_1(self):
         """The guide and the texts in the picture name numbers that come from the sizes of the columns."""

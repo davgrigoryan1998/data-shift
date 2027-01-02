@@ -1,6 +1,7 @@
 /* Pictures to play with, for the lessons. 1.4: what an app reads and what a report reads, a server that stops in the middle of a payment,
    and a copy that has to find the changes. 4.1: what a query reads and costs, and the same work on more machines.
    5.1: who runs first, and three ways to save a model. 6.1: one night with Airflow.
+   7.1: four signals for bad data, and a week with wrong numbers. 8.1: four answers to one question, and two numbers that can't be added up.
    Everything in them is made up, so they need neither the server nor the player's database. */
 (function () {
   "use strict";
@@ -483,5 +484,143 @@
       el("div", "ad-night", g, log), el("div", "ad-go", button("btn", "Start the run", () => { fresh(); go(); }), clear), say);
   }
 
-  window.Lessons = { rows, crash, copying, bill, machines, models, saved, night };
+  // ------------------------------------------------------------ 7.1: four signals, and what each of them sees
+  const number = (n) => n.toLocaleString("en-GB"), euros = (n) => (n < 0 ? "-€" : "€") + number(Math.abs(n));
+  const choice = (name, tabs) => el("div", "ad-choice", el("span", null, name), el("div", "lc-tabs", ...tabs));
+  function signals() {
+    const say = teller(), cards = el("div", "ad-signals");
+    const COUNTS = [980, 1010, 950, 1040, 1190, 1260, 1020], STAKES = [9.8, 10.1, 9.9, 10.3, 10.6, 10.4, 10];
+    const last = (list, ...end) => [...list.slice(0, 7 - end.length), ...end];
+    const CASES = [
+      { name: "nothing", say: ["Four green signals", "It's Monday, 8:00. The last load was half an hour ago, and Sunday looks like the days before it.", false] },
+      { name: "the load stopped on Saturday", old: 41, counts: last(COUNTS, 610, 0), stakes: last(STAKES, 10.4, null),
+        say: ["Freshness is broken, and completeness, too", "Nothing has arrived for 41 hours. A part of Saturday is missing, and all of Sunday.", true] },
+      { name: "half of Sunday is missing", counts: last(COUNTS, 510),
+        say: ["Completeness is broken", "The last load was half an hour ago, so freshness is green. Only the number of rows shows that something is missing.", true] },
+      { name: "Sunday is there twice", counts: last(COUNTS, 2040),
+        say: ["Uniqueness is broken", "Twice as many bets as on a normal Sunday. The average stake is the same as before, because every bet is there twice.", true] },
+      { name: "cents instead of euros", stakes: last(STAKES, 1000),
+        say: ["Accuracy is broken", "No rule forbids a stake of €1,000, so every row on its own looks fine. But an average that jumps from €10 to €1,000 can't be true.", true] },
+      { name: "a column has a new name", schema: "stake is now amount", stakes: last(STAKES, null),
+        say: ["Completeness is broken, because the schema has changed", "The app calls the column `amount` now. All the bets have arrived, but your `stake` is empty for Sunday.", true] },
+      { name: "one bet was settled before it was placed",
+        say: ["Validity is broken, and all four signals are green", "One bad row among 1,020 changes no count and no average. For this, you need a rule for every row: a test.", true] },
+    ];
+    const bars = (list, most) => el("div", "ad-week", ...list.map((v, i) => { const bar = el("i", v === null || v === 0 ? "ad-none" : null); bar.style.height = Math.max(3, (v || 0) / most * 100) + "%"; return bar; }));
+    const card = (name, value, note, bad, extra) => el("div", "ad-signal" + (bad ? " ad-red" : ""), el("span", null, ICON(bad ? "x" : "check"), name), el("b", null, value), extra || null, el("small", null, note));
+    const tabs = CASES.map((c, n) => button("lc-tab", c.name, () => show(n)));
+    function show(n) {
+      const c = CASES[n], counts = c.counts || COUNTS, stakes = c.stakes || STAKES, bets = counts[6], stake = stakes[6];
+      press(tabs, n);
+      const weeks = [bars(counts, Math.max(...counts)), bars(stakes, Math.max(...stakes))];
+      weeks.forEach((w) => w.setAttribute("aria-hidden", "true"));
+      cards.replaceChildren(
+        card("Freshness", c.old ? c.old + " hours" : "30 minutes", "since the last load. Limit: 2 hours", !!c.old),
+        card("Volume", number(bets) + " bets", "on Sunday. Normal: about 1,000", bets < 800 || bets > 1300, weeks[0]),
+        card("Schema", c.schema ? "1 change" : "no change", c.schema || "9 columns, like yesterday", !!c.schema),
+        card("Distribution", stake === null ? "no value" : euros(stake), "average stake on Sunday. Normal: about €10", stake === null || stake > 20, weeks[1]));
+      say.tell(...c.say);
+    }
+    show(0);
+    return el("div", "tl ad ad-has-signals", choice("What goes wrong?", tabs), cards, say);
+  }
+
+  // ------------------------------------------------------------ 7.1: how long the numbers are wrong
+  function downtime() {
+    const say = teller(), facts = el("div", "ad-facts"), line = el("div", "ad-down"), DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"], START = 3;
+    line.setAttribute("aria-hidden", "true");
+    const at = [0, 0];
+    const who = ["Finance, on Friday at 9:00", "a check, after one hour"].map((t, i) => button("lc-tab", t, () => { at[0] = i; draw(); }));
+    const then = ["everybody waits for somebody", "one person leads"].map((t, i) => button("lc-tab", t, () => { at[1] = i; draw(); }));
+    const clock = (h) => DAYS[Math.floor(h / 24)] + " " + h % 24 + ":00", hours = (h) => h + (h === 1 ? " hour" : " hours");
+    function draw() {
+      const detect = at[0] ? 1 : 4 * 24 + 9 - START, fix = at[1] ? 2 : 10, end = START + detect + fix;
+      const broken = DAYS.filter((_, d) => d * 24 + 7 >= START && d * 24 + 7 < end).length;
+      press(who, at[0]);
+      press(then, at[1]);
+      const red = el("i", "ad-detect"), gold = el("i", "ad-fix");
+      red.style.left = START / 1.2 + "%"; red.style.width = detect / 1.2 + "%";
+      gold.style.left = (START + detect) / 1.2 + "%"; gold.style.width = fix / 1.2 + "%";
+      line.replaceChildren(...DAYS.map((d) => el("span", null, d)), red, gold);
+      facts.replaceChildren(pair("Time to detect", hours(detect)), pair("Time to fix", hours(fix)), pair("Data downtime", hours(detect + fix), "until " + clock(end)));
+      if (!broken) say.tell("Finance never notices it", "The numbers are right again at 6:00, and the promise says 7:00. So the SLA is kept, although something was broken.", false);
+      else if (at[0]) say.tell("Found quickly, but repaired slowly", "The alert was there at 4:00. Then nobody knew whose job it was. At 7:00, the numbers are still wrong, so the SLA is broken on one morning.", true);
+      else say.tell("Wrong numbers on " + broken + " mornings", (at[1] ? "The repair was quick. But who repairs something that nobody has noticed?" : "Nobody has noticed it for more than four days, and then nobody knew whose job it was.") + " Finance has worked with these numbers all week.", true);
+    }
+    draw();
+    return el("div", "tl ad", choice("Who finds it?", who), choice("And then?", then), line, el("div", "ad-key", el("span", null, el("i", "ad-detect"), "nobody knows"), el("span", null, el("i", "ad-fix"), "somebody repairs it")), facts, say);
+  }
+
+  // ------------------------------------------------------------ 8.1: one question, four answers
+  const MONDAY = [["1", "Mon", "Mon", "lost", 20], ["2", "Mon", "Tue", "won", -35], ["3", "Sun", "Mon", "lost", 50], ["4", "Mon", "Mon", "cancelled", 30], ["5", "Mon", "Mon", "won", -15]];
+  function definition() {
+    const say = teller(), table = el("table", "ad-table"), facts = el("div", "ad-facts ad-one"), seen = new Set(), at = [0, 0];
+    const day = ["when it was placed", "when it was settled"].map((t, i) => button("lc-tab", t, () => { at[0] = i; draw(); }));
+    const gone = ["count them", "leave them out"].map((t, i) => button("lc-tab", t, () => { at[1] = i; draw(); }));
+    function draw() {
+      const counts = (b) => b[1 + at[0]] === "Mon" && !(at[1] && b[3] === "cancelled"), ggr = MONDAY.filter(counts).reduce((sum, b) => sum + b[4], 0);
+      press(day, at[0]);
+      press(gone, at[1]);
+      seen.add(ggr);
+      table.replaceChildren(el("thead", null, el("tr", null, ...["bet", "placed", "settled", "status", "ggr"].map((h) => el("th", null, h)))),
+        el("tbody", null, ...MONDAY.map((b) => el("tr", counts(b) ? "ad-new" : "ad-out", ...b.map((v, i) => el("td", i === 3 ? "ad-" + v : null, i === 4 ? euros(v) : v))))));
+      facts.replaceChildren(pair("GGR of Monday", euros(ggr), MONDAY.filter(counts).length + " of " + MONDAY.length + " bets count"));
+      const rule = at[1] ? "Both days are fair definitions, as long as everybody uses the same one." : "A cancelled bet isn't revenue, because the player gets the stake back. But a dashboard doesn't tell you that it counts them.";
+      if (seen.size === 4) say.tell("Four dashboards, four different numbers", "-€30, €0, €55 and €85, for the same day and from the same five bets. " + rule, true);
+      else say.tell("Monday's GGR is " + euros(ggr), rule + " Change something, and look at the number.");
+    }
+    draw();
+    return el("div", "tl ad", choice("A bet belongs to the day", day), choice("Cancelled bets", gone), el("div", "ad-side", table), facts, say);
+  }
+
+  // ------------------------------------------------------------ 8.1: different players can't be added up
+  function people() {
+    const say = teller(), grid = el("div", "ad-who"), facts = el("div", "ad-facts ad-pair"), DAYS = ["Mon", "Tue", "Wed"];
+    const PLAYERS = [["anna", [1, 1, 1]], ["ben", [1, 0, 0]], ["carla", [0, 1, 1]], ["deniz", [0, 0, 0]]];
+    const sums = DAYS.map(() => el("b"));
+    grid.append(el("span"), ...DAYS.map((d) => el("span", "ad-head", d)));
+    PLAYERS.forEach(([name, played]) => {
+      grid.append(el("code", null, name), ...DAYS.map((d, i) => {
+        const cell = button("ad-day", "", () => { played[i] = 1 - played[i]; show(); draw(); });
+        const show = () => { cell.replaceChildren(...(played[i] ? [ICON("check")] : [])); cell.setAttribute("aria-pressed", String(!!played[i])); };
+        cell.setAttribute("aria-label", name + " plays on " + d);
+        show();
+        return cell;
+      }));
+    });
+    grid.append(el("span", null, "players"), ...sums);
+    function draw() {
+      const perDay = DAYS.map((_, i) => PLAYERS.filter(([, p]) => p[i]).length), sum = perDay.reduce((a, b) => a + b, 0), real = PLAYERS.filter(([, p]) => p.includes(1)).length;
+      sums.forEach((s, i) => { s.textContent = perDay[i]; });
+      facts.replaceChildren(pair("The three days added up", String(sum), perDay.join(" + ")), pair("Different players", String(real), "COUNT(DISTINCT player_id)"));
+      if (sum === real) say.tell(sum ? "The same number, but only by luck" : "Nobody has played", sum ? "Nobody has played on two days. Let one of them come back on another day." : "Press a few squares.");
+      else say.tell("The sum counts " + sum + ", but there are only " + real, "Whoever plays on two days is in two of the daily numbers. And from " + perDay.join(", ") + " alone, nobody can work out the right answer. You need the bets for it.", true);
+    }
+    draw();
+    return el("div", "tl ad", grid, facts, say);
+  }
+
+  // ------------------------------------------------------------ 8.1: the average of two percentages
+  function margins() {
+    const say = teller(), facts = el("div", "ad-facts ad-pair"), days = el("div", "ad-lines"), TUESDAY = [1000, 3000, 19000];
+    let n = 1;
+    const tabs = TUESDAY.map((t, i) => button("lc-tab", euros(t), () => { n = i; draw(); }));
+    function draw() {
+      const both = [["Monday", 1000, 12], ["Tuesday", TUESDAY[n], 4]], ggr = ([, t, m]) => t * m / 100;
+      const turnover = both[0][1] + both[1][1], sum = ggr(both[0]) + ggr(both[1]), real = Math.round(sum / turnover * 1000) / 10;
+      press(tabs, n);
+      days.replaceChildren(...both.map((d) => {
+        const bar = el("span", "ad-stack", el("i", "ad-by-dbt"));
+        bar.firstChild.style.width = d[1] / 19000 * 100 + "%";
+        return el("div", "ad-line", el("strong", null, d[0]), el("small", null, "turnover " + euros(d[1]) + ", GGR " + euros(ggr(d)) + ", margin " + d[2] + "%"), bar);
+      }));
+      facts.replaceChildren(pair("Average of 12% and 4%", "8%"), pair("GGR ÷ turnover", real + "%", euros(sum) + " ÷ " + euros(turnover)));
+      if (n === 0) say.tell("Here, both ways give 8%", "But only because both days are equally big. Let more people play on Tuesday.");
+      else say.tell("The margin of both days is " + real + "%, not 8%", "The average gives both days the same weight. But most of the money was played on Tuesday, so Tuesday's 4% counts for more.", true);
+    }
+    draw();
+    return el("div", "tl ad", choice("Turnover on Tuesday", tabs), days, facts, say);
+  }
+
+  window.Lessons = { rows, crash, copying, bill, machines, models, saved, night, signals, downtime, definition, people, margins };
 })();

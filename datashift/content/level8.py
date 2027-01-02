@@ -42,15 +42,37 @@ LEVEL = {
 
                 ## One definition for each number
 
-                Is GGR counted on the day a bet was placed, or on the day it was settled? With or without cancelled bets? If every dashboard decides that for itself, you get three different numbers for the same day, and then nobody trusts any of them.
+                Is GGR counted on the day a bet was placed, or on the day it was settled? With or without cancelled bets? Here are five made-up bets, and the question is always the same: how much was the GGR of Monday?
 
-                So the definition lives in **one place**: a mart in dbt, with tests. Dashboards only read it. Some companies use a special tool for this, called a **semantic layer** or metrics layer.
+                ```lesson
+                definition
+                ```
+
+                **Try it:** find all four answers. The green rows are the ones that count.
+
+                **How to read it:** if every dashboard decides this for itself, you get different numbers for the same day, and then nobody trusts any of them. So the definition lives in **one place**: a mart in dbt, with tests. Dashboards only read it. Some companies use a special tool for this, called a **semantic layer** or metrics layer.
 
                 ## Can you add it up?
 
-                - **Additive** numbers can be summed: bets, turnover, GGR.
-                - **Not additive**: the number of *different* players. Someone who plays on Monday and on Tuesday is one player, not two. A sum of the days counts them twice.
-                - **Ratios** can't be summed or averaged either. For the margin of a week, divide the week's GGR by the week's turnover.
+                **Additive** numbers can be summed: bets, turnover, GGR. The GGR of a week is the GGR of its seven days, added up. But two kinds of numbers don't work like that. The first is the number of *different* players:
+
+                ```lesson
+                people
+                ```
+
+                **Try it:** press the squares, so that both numbers are the same. Then let one player come back on a second day.
+
+                **How to read it:** someone who plays on Monday and on Tuesday is one player, not two. A sum of the days counts them twice. So for a week, count the different players in the bets of that week.
+
+                The second kind is **ratios**, like the margin (GGR divided by turnover):
+
+                ```lesson
+                margins
+                ```
+
+                **Try it:** make Tuesday bigger and bigger. Which number moves, and which one stays at 8%?
+
+                **How to read it:** ratios can't be summed, and they can't be averaged either. For the margin of a week, divide the week's GGR by the week's turnover.
 
                 ## The right chart
 

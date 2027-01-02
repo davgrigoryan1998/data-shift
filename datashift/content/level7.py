@@ -36,12 +36,22 @@ LEVEL = {
 
                 ## Four signals to watch
 
-                Data teams watch four signals on every important table. You've already met some of them:
+                Nobody can read a million rows every morning. So data teams watch four signals on every important table. Here they are for a made-up table of bets, on a Monday at 8:00. The bars are the last seven days:
+
+                ```lesson
+                signals
+                ```
+
+                **Try it:** press the problems, one after the other. Before you read the sentence below the signals, say which kind of bad it is.
+
+                **How to read it:** each signal answers one question.
 
                 1. **Freshness**: when did data last arrive? (Task 7.2)
                 2. **Volume**: did about as many rows arrive as usual? (Task 7.3)
                 3. **Schema**: did columns or types change? (Your contract in 5.B)
-                4. **Distribution**: do the values look normal? A €10 average stake that suddenly becomes €1,000 is valid, but suspicious. (Task 7.4)
+                4. **Distribution**: do the values look normal? (Task 7.4)
+
+                The last problem in the list is the reason why signals aren't enough. They look at the whole table, and a **test** looks at every row. You need both.
 
                 ## Promises: SLI, SLO, SLA
 
@@ -51,7 +61,15 @@ LEVEL = {
 
                 ## Data downtime
 
-                **Data downtime** is the time data is wrong, missing or late. It's *time to detect* plus *time to fix*. Checks and alerts cut the first, good habits cut the second. The worst incidents are the ones your users find before you do.
+                **Data downtime** is the time when data is wrong, missing or late. It's *time to detect* plus *time to fix*. In this example, a load breaks on Monday at 3:00:
+
+                ```lesson
+                downtime
+                ```
+
+                **Try it:** change only one of the two answers, and then only the other one. Which one saves more hours? And when is the promise to Finance kept?
+
+                **How to read it:** checks and alerts cut the time to detect, and good habits cut the time to fix. The worst incidents are the ones that your users find before you do.
 
                 ## Warn or stop?
 
