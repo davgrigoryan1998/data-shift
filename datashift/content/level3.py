@@ -3,6 +3,7 @@ from ._md import md
 from .level3_index import INDEX_TASK
 from .level3_locks import LOCK_TASK
 from .level3_parts import PARTS_TASK
+from .level3_rules import RULES_TASK
 from .level3_team import TEAM_TASK
 
 LEVEL = {
@@ -478,6 +479,7 @@ LEVEL = {
         INDEX_TASK,
         LOCK_TASK,
         PARTS_TASK,
+        RULES_TASK,
         # ------------------------------------------------------------------ 3.4
         {
             "id": "3.4",

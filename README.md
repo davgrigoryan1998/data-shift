@@ -137,7 +137,7 @@ Do you have an error message? Paste it into the box at the top of the same page,
   - It reads ads in English, and simple ones in Russian. The reader works with fixed rules, without AI, so press the marked words and check if it understood the ad.
 - **🗓️ Your plan.** Say how many hours you have in a normal week, and every level gets a date: when Level 1 is done, when job ads start to fit you, when the whole course is done.
   - You choose hours, not days. All dates count again from today, so a week without time only moves the plan, and there's nothing to catch up on.
-  - The whole course is about 112 hours of work. That number and the time of every task are guesses. After three finished tasks, the game uses your own speed.
+  - The whole course is about 113 hours of work. That number and the time of every task are guesses. After three finished tasks, the game uses your own speed.
   - **How much time do you have now?** On the home page, choose 15 minutes, 30 minutes, one hour or two, and the game picks what fits: review cards, an alert, and the next steps of your task. It remembers which steps you've ticked.
 - **📄 Portfolio.** On the Career page, the game writes `PORTFOLIO.md`: what you built, with links to your own code. Commit it with your work.
 
@@ -195,6 +195,7 @@ data-shift/
 - Task 3.G makes a practice repository of its own: `data/night-report.git`, and your copy, the folder `night-report` next to `data-shift`. If it's already there, nothing is written over it. The check and the picture only read them, and your own project's history isn't touched.
 - Task 3.T writes two tables with made-up wallets into a new schema of your own database, `wallet`. Its live picture only reads who's connected, who has an open transaction and who waits. For the check, your job runs in a small empty database next to yours (`datashift_check_…`), which the game deletes some seconds later.
 - Task 3.P writes a table with a million made-up page views into another schema of its own, `log` (about 80 MB, and you drop it at the end). Its live picture reads the parts and asks Postgres for the plans of three queries. The check tries your two files in the same kind of small empty database as in 3.T.
+- Task 3.F writes made-up deposits and limits into a schema of its own, `care` (about 20 MB). Its live pictures only read: which triggers there are, the newest lines of your log, and what your stored report says. The check tries your three files in the same kind of small empty database as in 3.T.
 - Task 4.D writes a file of its own, `data/two_reports.duckdb`, and never touches your warehouse. Its check and its picture run your two files, `sql/4.D_new_report.sql` and `sql/4.D_compare.sql`, on a copy of the bets in the memory. There, they can't read or write any other file.
 - Task 4.F does the same with the events of an app: `data/app_taps.duckdb`, and your files `sql/4.F_events.sql`, `sql/4.F_visits.sql` and `sql/4.F_funnel.sql`. All its players are made up.
 - Task 4.S works the same way: `data/streaks.duckdb`, and your files `sql/4.S_days.sql`, `sql/4.S_streaks.sql` and `sql/4.S_calendar.sql`. All its players and bets are made up.

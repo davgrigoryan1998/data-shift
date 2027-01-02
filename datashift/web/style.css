@@ -1005,6 +1005,39 @@ button.ad-node:hover { border-color: var(--brand-ink); }
   .pt-old, .pt-new { padding: 11px; }
 }
 
+/* code inside the database (3.F): the way of an UPDATE through the triggers, and a stored report next to the real numbers */
+.ru { --c: var(--t-sql); container: ru / inline-size; }
+.ru .ru-way { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 26px; max-width: none; margin: 0; padding: 0; list-style: none; }
+.ru .ru-stop { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; margin: 0; padding: 12px 13px; border: 1.5px solid var(--line-2); border-radius: 12px; background: var(--surface); }
+.ru .ru-stop + .ru-stop::before { content: ""; position: absolute; top: 50%; left: -19px; width: 8px; height: 8px; border: solid var(--muted); border-width: 2px 2px 0 0; transform: translateY(-50%) rotate(45deg); }
+.ru-label { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 0.82rem; }
+.ru-label .ico { flex: none; width: 16px; height: 16px; }
+.ru-stop code { max-width: 100%; overflow-wrap: anywhere; font-size: 0.84rem; }
+.ru-stop small { color: var(--muted); font-size: 0.8rem; line-height: 1.4; }
+.ru .ru-code { border-color: color-mix(in oklab, var(--c) 60%, var(--line)); background: color-mix(in oklab, var(--c) 9%, var(--surface)); }
+.ru-code .ru-label { color: var(--text); font-weight: 600; }
+.ru .ru-none { border-style: dashed; background: none; }
+.ru-off { text-decoration: line-through; opacity: 0.6; }
+.ru-log { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 12px; background: var(--surface-3); }
+.ru .ru-head { margin: 0; font-size: 0.88rem; }
+.ru .ru-lines, .ru .ru-days { display: flex; flex-direction: column; gap: 5px; max-width: none; margin: 0; padding: 0; list-style: none; }
+.ru .ru-lines li { max-width: none; display: flex; flex-wrap: wrap; gap: 3px 18px; margin: 0; padding: 7px 11px; border-radius: 8px; background: var(--surface); font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+.ru .ru-lines li > :first-child { min-width: 78px; }
+.ru .ru-lines li > :last-child { margin-left: auto; }
+.ru-to { color: var(--muted); font-weight: 400; }
+.ru .ru-row { max-width: none; display: grid; grid-template-columns: minmax(0, 0.7fr) repeat(2, minmax(0, 1fr)) 20px; align-items: center; gap: 10px; margin: 0; padding: 9px 13px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); font-size: 0.92rem; font-variant-numeric: tabular-nums; }
+.ru .ru-row.bad { border-color: var(--bad); }
+.ru .ru-row .ico { width: 17px; height: 17px; color: var(--brand-ink); }
+.ru .ru-row.bad .ico { color: var(--bad); }
+.ru .ru-first { padding-block: 0; border-color: transparent; background: none; color: var(--muted); font-size: 0.82rem; }
+@container ru (max-width: 620px) {
+  .ru .ru-way { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .ru .ru-stop { flex-flow: row wrap; align-items: center; gap: 4px 10px; padding: 9px 12px; }
+  .ru .ru-stop small { flex-basis: 100%; }
+  .ru .ru-row { gap: 8px; padding: 8px 10px; font-size: 0.86rem; }
+  .ru .ru-stop + .ru-stop::before { top: -16px; left: 50%; transform: translateX(-50%) rotate(135deg); }
+}
+
 /* who reads what (8.L): the tables of the dbt project in layers, and the people at the end. Red: it breaks. Orange: it's different, and nobody says so */
 .ln { --wet: var(--t-field); container: ln / inline-size; }
 .ln-head { display: flex; flex-direction: column; gap: 8px; }

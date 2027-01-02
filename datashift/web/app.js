@@ -682,6 +682,7 @@
     el.querySelectorAll(".db").forEach((box) => { box.one = () => api("/api/missions/" + m.id + "/one-row"); });
     livePicture(el, m, ".db", "mydata");
     el.querySelectorAll(".pt").forEach((_, n) => livePicture(el, m, ".pt-" + n, "parts"));
+    el.querySelectorAll(".ru").forEach((_, n) => livePicture(el, m, ".ru-" + n, "rules"));
     el.querySelectorAll(".ln").forEach((box, n) => livePicture(el, m, ".ln-" + n, box.classList.contains("ln-ask") ? "columns" : "lineage"));
     livePicture(el, m, ".sq", "players");
     livePicture(el, m, ".vi", "visits");

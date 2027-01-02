@@ -524,6 +524,16 @@ ONCALL = [
                  "Create the part for January 2027, and then find out why the job for it didn't run", "Write the logins of tonight with the date of yesterday, and move them tomorrow"],
      "answer": 2,
      "explain": "One `CREATE TABLE … PARTITION OF` and the logins work again. After that comes the real repair: a job that makes the parts months in advance, and an alert when one is missing."},
+    {"id": "oc-slow-load", "after": "3.F", "difficulty": 2, "npc": "priya", "title": "The load that got 40 times slower",
+     "text": md("""
+        Our nightly load updates 2 million rows in `customers`. Until Monday, it took 3 minutes. Since Tuesday, it takes two hours. The load itself hasn't changed, there are as many rows as before, and nobody else is working in the database at night.
+
+        On Tuesday morning, Support asked for a small thing: a log that shows who changes the address of a customer. What do you look at first?
+     """),
+     "options": ["If the disk is full, because 2 million rows need a lot of space", "The password of the load, because it was changed on Tuesday",
+                 "The triggers on `customers`: one may run for each of the 2 million rows", "The time zone of the server, because the load runs at night"],
+     "answer": 2,
+     "explain": "A new trigger with `FOR EACH ROW` runs once for every row, and it isn't in the code of the load. With `WHEN (OLD.address IS DISTINCT FROM NEW.address)`, its program only starts if the address is really a new one."},
     {"id": "oc-clean-merge", "after": "3.G", "difficulty": 2, "npc": "jonas", "title": "Two good changes, one broken night",
      "text": md("""
         Yesterday, two pull requests were merged into the pipeline, one after the other. Both had a review, both were tested, and there was no conflict. At 03:00, the job stopped:

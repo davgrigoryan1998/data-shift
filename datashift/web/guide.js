@@ -729,6 +729,74 @@
     return box;
   }
 
+  // ------------------------------------------------------------ ```rules: the code inside the player's database (3.F).
+  // "watch": the way of an UPDATE through the triggers, and the log behind them. "report": what the stored report says, next to the real deposits
+  function rules(n, mode) {
+    const box = el("div", "tl ru ru-" + n, el("p", "muted small", "The game looks into your database …"));
+    const text = (s) => s.split("`").map((part, i) => i % 2 ? el("code", null, part) : part);
+    const euros = (x) => "€" + x.toLocaleString("en-US", { minimumFractionDigits: x % 1 ? 2 : 0, maximumFractionDigits: x % 1 ? 2 : 0 });
+    const day = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+    const told = (title, bad, note) => {
+      const say = el("p", "tl-note"), out = el("div", "pg-say", el("strong", "pg-sum", title), say);
+      out.setAttribute("aria-live", "polite");
+      verdict(say, { bad, note });
+      return out;
+    };
+    let last = "";
+
+    function stop(icon, label, names, small, kind) {
+      return el("li", "ru-stop" + (kind ? " ru-" + kind : ""), el("span", "ru-label", ICON(icon), label), ...names.map((t) => el("code", t.on === false ? "ru-off" : null, t.name)), el("small", null, small));
+    }
+
+    function watch(p) {
+      const before = p.triggers.filter((t) => t.before), after = p.triggers.filter((t) => !t.before), log = p.log, off = p.triggers.find((t) => !t.on);
+      const way = el("ol", "ru-way",
+        stop("pencil", "a change", [{ name: "UPDATE" }], "from the app, a script or DBeaver"),
+        before.length ? stop("shield", "before", before, "can still say no", "code") : stop("shield", "before", [], "nobody asks any questions", "none"),
+        stop("table", "the table", [{ name: "care.limits" }], "the new row is saved"),
+        after.length ? stop("file", "after", after, "writes it down", "code") : stop("file", "after", [], "nobody writes it down", "none"));
+      const lines = log && log.last.map((r) => el("li", null, el("span", null, "player " + r.player), el("b", null, euros(r.old), el("span", "ru-to", " → "), euros(r.new)), el("span", "muted", "by " + r.who)));
+      const out = [way];
+      if (log) out.push(el("div", "ru-log", el("p", "ru-head", el("code", null, "care.limit_changes"), " · " + NUMBER.format(log.count) + (log.count === 1 ? " line" : " lines") + (log.count > log.last.length ? ", the newest " + log.last.length : "")),
+        lines.length ? el("ul", "ru-lines", ...lines) : el("p", "muted small", "No line yet. Change a limit, and come back.")));
+      out.push(off ? told("A trigger is switched off", true, "`" + off.name + "` doesn't run. `ALTER TABLE care.limits ENABLE TRIGGER " + off.name + ";` switches it on.")
+        : !after.length && !before.length ? told("No trace", true, "Everybody with a password can change a limit, and nobody will know.")
+          : !before.length ? told("Every change leaves a trace now", false, "You can see afterwards who did it. Nobody is stopped yet: that needs a trigger before the table, in step 3.")
+            : !after.length ? told("There's a rule, but no log", true, "The trigger with `AFTER UPDATE` is missing.")
+              : told("Everybody has to pass here", false, "It doesn't matter where the change comes from. The rule is checked first, and then the log gets its line."));
+      return out;
+    }
+
+    function report(p) {
+      const r = p.report, out = [], late = r.days.filter((d) => d.now !== (d.kept || 0));
+      const head = el("li", "ru-row ru-first", el("span", null, "day"), el("span", null, "deposits now"), el("span", null, "the report"), el("span"));
+      const rows = r.days.map((d) => {
+        const ok = d.now === (d.kept || 0);
+        const row = el("li", "ru-row" + (ok ? "" : " bad"), el("span", null, day(d.day)), el("b", null, euros(d.now)), el("b", null, d.kept === null ? "nothing" : euros(d.kept)), ICON(ok ? "check" : "x"));
+        return row;
+      });
+      out.push(el("ul", "ru-days", head, ...rows));
+      out.push(!r.kind ? told("There's no report yet", true, "`care.limit_report` isn't there.")
+        : r.note ? told("The report has no numbers", true, r.note)
+          : r.kind !== "m" ? told("This one isn't stored", true, "`care.limit_report` is " + (r.kind === "v" ? "a normal view: it runs the whole query again each time." : "a table: nobody can refresh it.") + " Drop it, and write `CREATE MATERIALIZED VIEW`.")
+            : late.length ? told("The report is older than the deposits", true, "It still says what was true when it was made. `REFRESH` brings it up to date.")
+              : r.unique ? told("Both say the same", false, "And with the unique index, people can go on reading during a `REFRESH … CONCURRENTLY`.")
+                : told("Both say the same", false, "Until the next deposit arrives."));
+      return out;
+    }
+
+    box.follow = (load) => live(box, async () => {
+      let p;
+      try { p = await load(); } catch (e) { p = { error: e.message }; }
+      const now = JSON.stringify(p);
+      if (now === last) return;
+      last = now;
+      if (p.error) { const bad = el("p", "tl-note bad"); bad.append(ICON("x"), el("span", null, ...text(p.error))); box.replaceChildren(bad, el("p", "muted small", "The picture looks again whenever you come back to this page.")); return; }
+      box.replaceChildren(...(mode === "report" ? report(p) : watch(p)));
+    });
+    return box;
+  }
+
   // ------------------------------------------------------------ ```lineage: who reads what in the player's dbt project (8.L), from the app's tables to the people.
   // "map": what the last dbt build did, and a click on a table shows what stands before and behind it. "ask": what happens if Sam changes a column
   function lineage(n, mode) {
@@ -1938,6 +2006,7 @@
     root.querySelectorAll('pre.code[data-lang="players"]').forEach((pre) => pre.replaceWith(players(pre.textContent)));
     root.querySelectorAll('pre.code[data-lang="visits"]').forEach((pre) => pre.replaceWith(appVisits()));
     root.querySelectorAll('pre.code[data-lang="parts"]').forEach((pre, n) => pre.replaceWith(parts(n, pre.textContent.trim())));
+    root.querySelectorAll('pre.code[data-lang="rules"]').forEach((pre, n) => pre.replaceWith(rules(n, pre.textContent.trim())));
     root.querySelectorAll('pre.code[data-lang="lineage"]').forEach((pre, n) => pre.replaceWith(lineage(n, pre.textContent.trim())));
     root.querySelectorAll('pre.code[data-lang="locks"]').forEach((pre, n) => pre.replaceWith(locks(n)));
     root.querySelectorAll('pre.code[data-lang="streaks"]').forEach((pre) => pre.replaceWith(streaks()));

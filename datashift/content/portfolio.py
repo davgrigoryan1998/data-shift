@@ -42,6 +42,8 @@ PORTFOLIO = {
             "files": ["sql/3.T_pay_bonuses.sql"]},
     "3.P": {"title": "A table that forgets on time", "text": "Split a table with a million page views into monthly partitions in Postgres. Old months are dropped in milliseconds instead of deleted row by row, queries about one week open one part, and a script that's safe to run twice prepares each new month.",
             "files": ["sql/3.P_views.sql", "sql/3.P_new_month.sql"]},
+    "3.F": {"title": "Deposit limits with an audit log", "text": "Put a legal rule into Postgres itself: one trigger logs every change of a player's deposit limit, and another one refuses a raise within 24 hours. Also repaired an old stored procedure that counted failed deposits and couldn't run twice, and replaced a slow report with a materialized view.",
+            "files": ["sql/3.F_rules.sql", "sql/3.F_close_day.sql", "sql/3.F_report.sql"]},
     "3.4": {"title": "Daily KPIs from the warehouse", "text": "Clarified a vague request, then built daily settled GGR by UTC settlement date from the warehouse, matching the source.",
             "files": ["sql/3.4_daily.sql"]},
     "3.G": {"title": "Teamwork in one repository", "text": "Solved a merge conflict so that both changes survived, found a merge that was clean for Git but showed amounts 100 times too big, and recovered a lost commit with the reflog.",

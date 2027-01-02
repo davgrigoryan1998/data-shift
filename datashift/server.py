@@ -260,6 +260,11 @@ def table_parts(mid: str):
     return _call(game.table_parts, mid)
 
 
+@app.get("/api/missions/{mid}/rules")
+def table_rules(mid: str):
+    return _call(game.table_rules, mid)
+
+
 @app.get("/api/missions/{mid}/mydata")
 def my_data(mid: str):
     return _call(game.my_data, mid)

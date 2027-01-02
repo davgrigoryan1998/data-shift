@@ -621,6 +621,9 @@ class Case:
         return Advice(f"This `SELECT` has no `FROM`, so the database doesn't know where to look for `{c or '*'}`.", f"Write `FROM {owners[0]}` after the columns." if owners else "Write `FROM` and the name of a table after the columns.")
 
     def ambiguous(self, c: str) -> Advice:
+        if "PL/pgSQL variable" in (self.detail or self.text):
+            return Advice(f"In this program, `{c}` is two things at once: a column of the table, and a parameter or variable of yours. Postgres doesn't know which one you mean.",
+                          f"Give your own one another name, for example `the_{c}`. If it's a parameter, drop the function or procedure first: its parameters can't get a new name.")
         sources = self.sources(self.at[0]) if self.at else {}
         both = re.findall(r"'([^']+\.[^']+)'", self.text.split("(use:", 1)[1]) if "(use:" in self.text else [f"{a}.{c}" for a, name in sources.items() if c.lower() in self.tables.get(name, [])]
         return Advice(f"More than one of your tables has a column `{c}`, so the database doesn't know which one you mean.",
@@ -944,6 +947,39 @@ class Case:
     def not_split(self, t: str) -> Advice:
         return Advice(f"`{t}` is an ordinary table in one piece, so it can't get parts.", "That's decided when a table is made: `CREATE TABLE … (…) PARTITION BY RANGE (…)`. Make a new one, and copy the rows into it.")
 
+    def no_program(self, f: str) -> Advice:
+        return Advice(f"There's no function `{f}()` in this database yet.", "Is its `CREATE FUNCTION` above this line, and did it run without an error? Then compare both names, also the part before the dot.")
+
+    def not_for_trigger(self, f: str) -> Advice:
+        return Advice(f"A trigger can only start a function that's made for triggers, and `{f}` isn't.", "Write `RETURNS trigger` in the first line of the function, and nothing between its brackets.")
+
+    def no_return(self) -> Advice:
+        return Advice("The program of your trigger came to its end without giving the row back. So Postgres doesn't know what to save, and it has changed nothing.", "Write `RETURN NEW;` before the last `END;`.")
+
+    def no_field(self, which: str, c: str) -> Advice:
+        return Advice(f"`{which.upper()}` is a row of the table with the trigger, and this table has no column `{c}`.", f"Look at the columns of this table, and write the right name behind `{which.upper()}.`.")
+
+    def trigger_there(self, g: str, t: str) -> Advice:
+        return Advice(f"`{t}` already has a trigger with the name `{g}`.", "Write `CREATE OR REPLACE TRIGGER`. Then the new one takes its place.")
+
+    def call_it(self, f: str) -> Advice:
+        return Advice(f"`{f}` is a procedure. It does some work, but it gives no value back, so it can't stand in a `SELECT`.", f"Write `CALL {f}(…);`.")
+
+    def select_it(self, f: str) -> Advice:
+        return Advice(f"`{f}` is a function, and not a procedure. `CALL` is only for procedures.", f"Write `SELECT {f}(…);`.")
+
+    def parameter_name(self, p: str) -> Advice:
+        return Advice(f"This program is already there, and its parameter has the name `{p}`. `CREATE OR REPLACE` can change the text, but not the names of the parameters.", f"Use the name `{p}` again. Or throw the old one away first, with `DROP PROCEDURE …;` or `DROP FUNCTION …;`.")
+
+    def open_dollars(self) -> Advice:
+        return Advice("The text of a program stands between two `$$`, and here, only the first one arrived.", "Is there a `$$;` after the last `END;`? If yes, then only a part of it was sent: select everything from `CREATE` to `$$;`, and press **Ctrl+Enter**.")
+
+    def no_unique_report(self, v: str) -> Advice:
+        return Advice(f"With `CONCURRENTLY`, Postgres compares the old rows of `{v}` with the new ones. For that, it has to know each row by a value that's there only once.", f"Make a unique index on such a column first: `CREATE UNIQUE INDEX ON {v} (…);`.")
+
+    def stored_result(self, v: str) -> Advice:
+        return Advice(f"`{v}` is a materialized view: the stored result of a query. Nobody can change its rows by hand.", f"Change the tables behind it, and then run `REFRESH MATERIALIZED VIEW {v};`.")
+
     def lock_wait(self) -> Advice:
         return Advice("Somebody else has this table or this row, and your statement didn't get it in time.",
                       "Look in `pg_stat_activity` for a connection that's `idle in transaction`. As soon as it's finished, run your statement again. It has changed nothing.")
@@ -1205,7 +1241,8 @@ class Case:
 # These rules read the message and its DETAIL, and that's enough. The query only makes the answer a little better.
 ALONE = {"time_zone", "union", "deadlock", "broken_off", "lock_wait", "cancelled", "not_in_order", "no_cast", "there_twice", "one_row_twice", "twice_already", "points_nowhere", "still_needed", "empty", "breaks_rule", "old_rows", "own_number", "first_of_each", "needed_by", "no_unique",
          "two_keys", "other_type", "not_here", "not_alone",
-         "no_part", "part_overlaps", "part_backwards", "key_without_split", "default_full", "not_split"}
+         "no_part", "part_overlaps", "part_backwards", "key_without_split", "default_full", "not_split",
+         "ambiguous", "no_program", "not_for_trigger", "no_return", "no_field", "trigger_there", "call_it", "select_it", "parameter_name", "open_dollars", "no_unique_report", "stored_result"}
 # The words of PostgreSQL and of DuckDB -> what to do with them. The names in the groups are the arguments.
 RULES = [(re.compile(rule, re.I), call) for rule, call in (
     (r"unterminated (?:quoted string|string literal|quoted identifier)", "open_text"),
@@ -1274,7 +1311,18 @@ RULES = [(re.compile(rule, re.I), call) for rule, call in (
     (r"Could not convert string [\"'](?P<value>.*?)[\"'] to (?P<kind>\w+)", "cannot_read"),
     (r"Unimplemented type for cast \((?P<a>.+?) -> (?P<b>.+?)\)", "no_cast"),
     (r"(?:argument types '|function call \")(?P<sign>[^\w\s(]+)\((?P<given>.*?)\)['\"]", "operator"),
+    (r"function (?P<f>\w+\.\w+)\(.*\) does not exist", "no_program"),
     (r"function (?P<f>\w+)\((?P<given>.*)\) does not exist", "function"),
+    (r"function (?P<f>[\w.]+) must return type trigger", "not_for_trigger"),
+    (r"control reached end of trigger procedure without RETURN", "no_return"),
+    (r"record \"(?P<which>new|old)\" has no field \"(?P<c>[^\"]+)\"", "no_field"),
+    (r"trigger \"(?P<g>[^\"]+)\" for relation \"(?P<t>[^\"]+)\" already exists", "trigger_there"),
+    (r"(?P<f>[\w.]+)\(.*\) is a procedure", "call_it"),
+    (r"(?P<f>[\w.]+)\(.*\) is not a procedure", "select_it"),
+    (r"cannot change name of input parameter \"(?P<p>[^\"]+)\"", "parameter_name"),
+    (r"unterminated dollar(?:-quoted string| quote)", "open_dollars"),
+    (r"cannot refresh materialized view \"(?P<v>[^\"]+)\" concurrently", "no_unique_report"),
+    (r"cannot change materialized view \"(?P<v>[^\"]+)\"", "stored_result"),
     (r"Function with name (?P<sign>[^\w\s\"]+) does not exist", "no_sign"),
     (r"Function with name \"?(?P<f>\w+)\"? does not exist", "function"),
     (r"No function matches the given name and argument types '(?P<f>\w+)\((?P<given>.*?)\)'", "function"),
