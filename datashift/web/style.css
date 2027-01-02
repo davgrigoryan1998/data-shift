@@ -730,6 +730,49 @@ a.task-row:hover { border-color: var(--line-2); transform: translateX(3px); }
 }
 @media (prefers-reduced-motion: reduce) { .db-track i, .db-months i { transition: none; } }
 
+/* ---------------------------------------------- task 1.4: how an app stores data (appdata.js) */
+.ad code { font-size: 0.88em; }
+.ad-plain { margin: 0; }
+.ad .tl-name { margin: 0 0 8px; }
+.ad .tl-name small { margin-left: 8px; font-weight: 500; }
+.ad-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(15px, 1fr)); gap: 4px; }
+.ad-rows i { aspect-ratio: 1; border-radius: 4px; background: var(--surface-3); }
+.ad-rows .ad-read, .ad-rows .ad-write { background: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 35%, transparent); animation: ad-pop 0.45s cubic-bezier(0.2, 0.8, 0.3, 1.4) both; }
+.ad-rows .ad-scan { animation: ad-scan 0.25s both; animation-delay: calc(var(--n) * 5ms); }
+.lc-tab.ad-report[aria-pressed="true"] { background: color-mix(in srgb, var(--t-field) 15%, transparent); border-color: var(--t-field); color: var(--t-field); }
+@keyframes ad-pop { from { scale: 0.3; } to { scale: 1; } }
+@keyframes ad-scan { to { background: var(--t-field); } }
+.ad-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 22px; align-items: start; }
+.ad-box { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 13px 15px; border: 1.5px solid var(--line-2); border-radius: 13px; background: var(--surface); transition: border-color 0.3s; }
+.ad-box .ico { width: 22px; height: 22px; color: var(--muted); }
+.ad-box b { margin-left: auto; font: 700 1.2rem var(--display); }
+.ad-changed { border-color: var(--brand); }
+.ad-lost { border-color: var(--bad); }
+.ad-lost b { color: var(--bad); }
+.ad-lines { display: grid; gap: 5px; }
+.ad-line { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2px 14px; padding: 8px 13px; border-radius: 10px; border-left: 4px solid var(--line-2); background: var(--surface); }
+.ad-lines code { padding: 0; border: 0; background: none; overflow-wrap: anywhere; }
+.ad-lines small { min-height: 1.4em; color: var(--muted); font-weight: 600; }
+.ad-lines .ad-done { border-color: var(--brand); } .ad-lines .ad-done small { color: var(--brand-ink); }
+.ad-lines .ad-never { border-color: var(--bad); } .ad-lines .ad-never small { color: var(--bad); }
+.ad-lines .ad-never code, .ad-lines .ad-undone code { color: var(--muted); text-decoration: line-through; }
+.ad-lines .ad-undone { border-color: var(--gold); } .ad-lines .ad-undone small { color: var(--gold-ink); }
+.ad-go { display: flex; flex-wrap: wrap; gap: 9px; }
+.ad-again { margin-left: auto; }
+.ad-ways { display: flex; flex-direction: column; }
+.ad-ways .lc-tab code { padding: 0; border: 0; background: none; }
+.ad-side { min-width: 0; overflow: hidden; }
+.ad-table { overflow: hidden; border-radius: 11px; background: var(--surface); font: 0.84rem/1.45 var(--mono); }
+.ad-table th, .ad-table td { padding: 7px 10px; white-space: nowrap; }
+.ad-table th { font-size: 0.78rem; }
+.ad-won { color: var(--brand-ink); } .ad-table .ad-lost { color: var(--muted); } .ad-open { color: var(--t-field); } .ad-cancelled { color: var(--t-sql); }
+.ad-table .ad-new { background: color-mix(in srgb, var(--brand) 14%, transparent); }
+.ad-table .ad-wrong { background: var(--bad-soft); box-shadow: inset 4px 0 0 var(--bad); }
+.ad-copy { container-type: inline-size; }
+@container (max-width: 680px) { .ad-copy .ad-two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 480px) { .ad-two { grid-template-columns: minmax(0, 1fr); } .ad-table { font-size: 0.76rem; } .ad-table th { font-size: 0.7rem; } .ad-table th, .ad-table td { padding: 6px 5px 6px 8px; } .ad-rows { grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 3px; } .ad-again { margin-left: 0; } }
+@media (prefers-reduced-motion: reduce) { .ad-rows i { animation-duration: 0.01s !important; animation-delay: 0s !important; } }
+
 /* the player's own tables: a map with keys, and eight accidents. Every table has one colour, also at the columns of the sheet */
 .er { --c: var(--line-2); gap: 18px; }
 .er .tl-name { margin: 0; }

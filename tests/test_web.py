@@ -14,7 +14,7 @@ from datashift.content.interview import COMPANIES
 from datashift.content.portfolio import PORTFOLIO
 
 WEB = REPO / "datashift" / "web"
-SCRIPTS = ("app.js", "guide.js", "film.js", "sqlfilm.js", "art.js", "chart.js", "icons.js", "live.js", "rounds.js", "jobs.js", "plan.js", "show.js", "errors.js", "back.js")
+SCRIPTS = ("app.js", "appdata.js", "guide.js", "film.js", "sqlfilm.js", "art.js", "chart.js", "icons.js", "live.js", "rounds.js", "jobs.js", "plan.js", "show.js", "errors.js", "back.js")
 
 
 def read(name: str) -> str:
@@ -33,7 +33,7 @@ class WebTest(unittest.TestCase):
         self.assertGreater(len(ICONS), 40)
         used = set(re.findall(r'data-icon="([\w-]+)"', read("index.html")))
         used |= {x["icon"] for x in ITEMS} | {x["icon"] for c in CASES for x in c["slots"]}
-        for name in ("app.js", "guide.js", "film.js", "live.js", "rounds.js", "jobs.js", "plan.js", "show.js", "errors.js", "back.js"):
+        for name in ("app.js", "appdata.js", "guide.js", "film.js", "live.js", "rounds.js", "jobs.js", "plan.js", "show.js", "errors.js", "back.js"):
             for found in re.findall(r'(?:ICON|tile|medal|nudgeEl)\("([\w-]+)"|icon: "([\w-]+)"|button\("[^"]*", "[^"]*", "([\w-]+)"', read(name)):
                 used.add("".join(found))
         self.assertGreater(len(used), 25)
@@ -159,6 +159,21 @@ class WebTest(unittest.TestCase):
         self.assertIn(f"{len(tree) + 5} pages, not 1,056", MISSIONS["3.E"]["body"])
         for i, view in enumerate(views):
             self.assertEqual("wrong" if i != 1 else "note", re.findall(r"^\s*(wrong|note) ", view, re.M)[0])
+
+    def test_the_pictures_of_the_app(self):
+        """Task 1.4: every name in the guide is a picture in appdata.js, and its texts fit to what the picture does."""
+        code, guide = read("appdata.js"), MISSIONS["1.4"]["body"]
+        views = re.findall(r"^```appdata\n(\w+)\n```$", guide, re.M)
+        self.assertEqual(views, ["rows", "crash", "copying"])
+        self.assertEqual([i for i, m in MISSIONS.items() if "```appdata" in m.get("body", "")], ["1.4"])
+        for name in views:
+            self.assertIn(f"function {name}()", code)
+        self.assertEqual(set(views) - set(re.search(r"window\.AppData = \{ (.+) \};", code)[1].split(", ")), set())
+        for button in ("A player bets", "A match ends", "Copy the changes", "Sam repairs a bet", "the change log"):
+            self.assertIn(f"**{button}**", guide)
+            self.assertIn(f'"{button}"', code)
+        self.assertLess(set(re.findall(r'ICON\((?:bad \? )?"(\w+)"', code)) | {"check", "coins", "building"}, ICONS)
+        self.assertIn('wallet, "coins")', code)
 
     def test_questions_have_no_code_blocks(self):
         """The page writes a question, its answers and its tips in one line each, so ``` would stay as it is."""

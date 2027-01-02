@@ -1933,6 +1933,7 @@
     root.querySelectorAll('pre.code[data-lang="pipe"]').forEach((pre) => pre.replaceWith(pipe(pre.textContent)));
     root.querySelectorAll('pre.code[data-lang="memory"]').forEach((pre) => pre.replaceWith(memory(pre.textContent)));
     root.querySelectorAll('pre.code[data-lang="mydata"]').forEach((pre) => pre.replaceWith(myData(pre.textContent.trim())));
+    root.querySelectorAll('pre.code[data-lang="appdata"]').forEach((pre) => pre.replaceWith(AppData[pre.textContent.trim()]()));
     root.querySelectorAll('pre.code[data-lang="tables"]').forEach((pre) => pre.replaceWith(tables()));
     root.querySelectorAll('pre.code[data-lang="players"]').forEach((pre) => pre.replaceWith(players(pre.textContent)));
     root.querySelectorAll('pre.code[data-lang="visits"]').forEach((pre) => pre.replaceWith(appVisits()));

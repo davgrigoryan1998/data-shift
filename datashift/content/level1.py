@@ -564,28 +564,69 @@ LEVEL = {
                 ("sam", "The bet starts as *open*. Hours later the match ends, and the same row changes to *won* or *lost*. The data changes under your feet. You need to understand this before you copy anything from my database."),
             ],
             "body": md("""
-                ## OLTP and OLAP
+                ## Two kinds of work
 
-                **OLTP** (online transaction processing) databases run the business. They read and write **a few rows at a time**, very fast, for many users at once. The betting app's database is OLTP: "save bet 81122", "mark bet 81122 as won".
+                The same table of bets is used in two very different ways. Press the buttons, and look at how many rows the database needs:
 
-                **OLAP** (online analytical processing) systems answer questions. They scan **millions of rows** and aggregate them: "revenue per country per month for three years". You'll build one later, in the warehouse.
+                ```appdata
+                rows
+                ```
 
-                Running OLAP-style queries on an OLTP database works at first. Then it slows down the app for everyone. That's why we copy data out.
+                - The first three are the work of the app. A few rows at a time, very fast, for thousands of players at once. This is **OLTP** (online transaction processing). "Transaction" means one small piece of business here, like placing a bet.
+                - The last one is a question about the business. It reads nearly everything, and adds it up. This is **OLAP** (online analytical processing).
 
-                ## ACID
+                You can ask OLAP questions in an OLTP database, and at first it works. But with more and more bets, the reports make the app slow for everyone. That's why data teams copy the data out, into a database that's made for questions: a **warehouse**. You'll build one in Level 3.
 
-                OLTP databases guarantee **atomicity** (all or nothing), **consistency** (rules such as foreign keys always hold), **isolation** (transactions running at the same time don't see each other's unfinished work) and **durability** (once committed, it's saved). Your constraints are part of that consistency.
+                ## All or nothing
 
-                ## How records change
+                Anna takes €50 out of her wallet. The app has to write two lines. What if the server stops between them? Run it, then pull the plug. After that, do the same **with a transaction**:
 
-                - **Update in place**: the row is overwritten. The bet's status changes from `open` to `won`, and the old value is gone.
-                - **Insert-only (append)**: every change is a new row with a timestamp. You keep the full history, but readers must find the latest version of each record.
+                ```appdata
+                crash
+                ```
 
-                Either way, a pipeline that copies *only what changed* needs a reliable way to find changes. The simplest is an **`updated_at`** column that the app sets on *every* change. If the app forgets it once, that change becomes invisible to you. Better tools read the database's own change log instead (**CDC**, change data capture). You'll meet CDC in Level 3.
+                **How to read it:** everything between `BEGIN` and `COMMIT` belongs together. The database saves all of it, or nothing. You've used this already: in task 1.3, `with connect() as conn:` puts your whole script into one transaction. So after an error in the middle, nothing is half done.
 
-                ## Schema changes
+                This is the first of four promises that an OLTP database makes. Their first letters make the word **ACID**:
 
-                Source schemas change: columns are added, renamed, or change type. The app team usually isn't thinking about you when they do it. Protect yourself with agreements (*data contracts*) and with checks that fail loudly instead of quietly loading bad data.
+                | promise | what it means |
+                |---|---|
+                | **A**tomicity | all or nothing, as in the picture |
+                | **C**onsistency | the rules always hold, like `NOT NULL` and `UNIQUE` in your `players` |
+                | **I**solation | two transactions at the same time don't see each other's unfinished work |
+                | **D**urability | after `COMMIT`, it's saved, even if the power goes off a second later |
+
+                ## Your copy gets old
+
+                Now the part that Sam warned you about. Your script has copied the bets at 12:00, and the app goes on. You don't want to copy 100,000 rows again every time, only **what has changed**. But how does your script find that out?
+
+                ```appdata
+                copying
+                ```
+
+                **Try it,** in this order:
+
+                1. Press **A player bets**, **A match ends** and **Copy the changes**. Your script looks at `placed_at`. Which bet does it miss?
+                2. Press `updated_at` at the top. The picture plays the same day again, and this time your script looks at the other column.
+                3. Press **Sam repairs a bet**, and copy the changes once more. What does `updated_at` miss?
+                4. Press **the change log** at the top.
+
+                **How to read it:** `placed_at` finds only new bets. `updated_at` also finds the old ones that have changed, but only if the app sets it *every* time. The **change log** is a list that the database writes for itself, and every change is in there, even Sam's. To read it is called **CDC** (change data capture). It's the safest way, and also the one with the most work. You'll use `updated_at` and meet CDC in Level 3.
+
+                ## Overwrite, or write a new row?
+
+                When bet 2 was won, the word `open` was gone. This is called **update in place**. An app can also do it in another way, and add a new row for every change. This is called **append-only**:
+
+                | bet_id | status | changed_at |
+                |---|---|---|
+                | 2 | open | 09:30 |
+                | 2 | won | 13:00 |
+
+                Now you can see the whole story of the bet. But there's a price: the table grows with every change, and bet 2 is there twice. Anyone who wants to know how it stands *now* has to find the newest row first.
+
+                ## When the table itself changes
+
+                Apps change, and so do their tables: a new column, another name, cents instead of euros. The app team usually isn't thinking about you when they do it. Two things protect you: an agreement about what stays the same (a **data contract**), and checks that fail loudly instead of quietly loading bad data.
             """),
             "quiz": [
                 {"id": "q1", "q": "Bets change status in place: open → won. Next week you want to copy only the bets that changed since your last copy. What must the source reliably have?",
@@ -1179,7 +1220,7 @@ LEVEL = {
                 |---|---|---|---|---|
                 | football | Premier League | 20,410 | 1 | 29,650 |
                 | football | La Liga | 5,280 | 2 | 29,650 |
-                | football | NBA Finals | 3,960 | 3 | 29,650 |
+                | football | Serie A | 3,960 | 3 | 29,650 |
                 | slots | Dragon Gold | 10,520 | 1 | 18,300 |
                 | slots | Viking Reels | 7,780 | 2 | 18,300 |
 
