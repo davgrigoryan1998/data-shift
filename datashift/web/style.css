@@ -147,7 +147,7 @@ code { font-family: var(--mono); font-size: 0.86em; background: var(--surface-2)
 .me-title { display: block; font: 700 1.08rem/1.2 var(--display); }
 .me-sub { display: block; font-size: 0.86rem; color: var(--gold-ink); font-weight: 600; margin-top: 2px; }
 .me-next { font-size: 0.8rem; color: var(--faint); }
-.me-stats { display: flex; justify-content: space-between; gap: 6px; font-size: 0.82rem; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.me-stats { display: flex; flex-wrap: wrap; gap: 5px 11px; font-size: 0.82rem; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
 .me-stats span { display: inline-flex; align-items: center; gap: 4px; }
 .me-stats .ico { width: 15px; height: 15px; color: var(--faint); }
 .me-stats .hot .ico { color: #ff9445; }
@@ -872,6 +872,43 @@ button.ad-node:hover { border-color: var(--brand-ink); }
 .ad-day[aria-pressed="true"] { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 18%, var(--surface)); }
 .ad-day .ico { width: 18px; height: 18px; }
 .ad-line .ad-stack { flex-basis: 100%; }
+/* the pictures of 11.1 and 12.1: a bucket, a day of rent, status codes, pages and a diary */
+.ad-bucket .ad-lines { align-content: start; min-height: 268px; }
+.ad-lines .ad-changed-line { border-color: var(--gold); } .ad-lines .ad-changed-line small { color: var(--gold-ink); }
+.ad-rent { display: flex; flex-direction: column; gap: 5px; padding: 13px 15px; border: 2px solid transparent; border-radius: 13px; background: var(--surface); }
+.ad-best { border-color: var(--brand); }
+.ad-rent small { color: var(--muted); font-size: 0.82rem; }
+.ad-rent b { font: 700 1.3rem var(--display); font-variant-numeric: tabular-nums; }
+.ad-hours { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 2px; margin-top: 6px; }
+.ad-hours i { height: 20px; border-radius: 3px; background: var(--surface-3); }
+.ad-hours .on { background: var(--t-field); }
+.ad-ends { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.74rem; }
+.ad-log .ad-good { color: #6fe3a8; }
+.ad-diary { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 8px 14px; align-items: center; }
+.ad-diary > span { color: var(--muted); font-size: 0.84rem; font-weight: 600; line-height: 1.3; }
+.ad-cells { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; }
+.ad-cells i { display: grid; place-items: center; height: 30px; border-radius: 7px; background: var(--surface); color: var(--muted); font: 600 0.8rem var(--mono); font-style: normal; }
+.ad-cells .ico { width: 15px; height: 15px; }
+.ad-cells .ad-got { background: color-mix(in srgb, var(--brand) 20%, var(--surface)); color: var(--brand-ink); }
+.ad-cells .ad-gone-line { background: var(--bad-soft); color: var(--bad); }
+.ad-cells .ad-seen-line { background: var(--t-sql); }
+.ad-diary > :nth-child(n + 5) i { height: 11px; border-radius: 4px; }
+@media (max-width: 560px) { .ad-diary { grid-template-columns: minmax(0, 1fr); gap: 4px; } .ad-diary > div { margin-bottom: 7px; } .ad-cells { gap: 3px; } .ad-cells i { font-size: 0.68rem; } }
+/* the pictures of 1.1 and 10.1: five stages, tests, and the way of a change */
+.ad-has-stages { container-type: inline-size; }
+.ad-stages { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; }
+.ad-stage { display: flex; flex-direction: column; gap: 6px; padding: 11px 12px; border: 2px solid color-mix(in srgb, var(--brand) 45%, var(--surface)); border-radius: 13px; background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+.ad-stage:hover { border-color: var(--brand-ink); }
+.ad-stage span { display: flex; align-items: center; gap: 6px; font-size: 0.86rem; font-weight: 700; }
+.ad-stage small { color: var(--muted); font-size: 0.8rem; line-height: 1.35; }
+.ad-stage .ico { flex: none; width: 16px; height: 16px; color: var(--brand-ink); }
+.ad-stage[aria-pressed="true"] { border-color: var(--bad); background: var(--bad-soft); }
+.ad-stage[aria-pressed="true"] .ico { color: var(--bad); }
+@container (max-width: 780px) { .ad-stages { grid-template-columns: minmax(0, 1fr); gap: 7px; } .ad-stage { display: grid; grid-template-columns: 138px minmax(0, 1fr); align-items: center; padding: 9px 12px; } }
+.ad-short { min-height: 0; overflow-x: auto; white-space: pre; }
+.ad-lines .ad-failed { border-color: var(--bad); background: var(--bad-soft); } .ad-lines .ad-failed small { color: var(--bad); }
+.ad-lines .ad-now { border-color: var(--t-sql); }
+@media (max-width: 480px) { .ad-line code { font-size: 0.72rem; } .ad-short { font-size: 0.72rem; } }
 
 /* the player's own tables: a map with keys, and eight accidents. Every table has one colour, also at the columns of the sheet */
 .er { --c: var(--line-2); gap: 18px; }
@@ -2879,7 +2916,7 @@ a.pn-floor:hover :is(.pn-name, .pn-when) { background: color-mix(in srgb, var(--
   .logo { padding: 0; }
   .logo-text, .me-text, .me-next, .version { display: none; }
   .me { align-items: center; padding: 0; }
-  .me-stats { flex-direction: column; gap: 5px; }
+  .me-stats { flex-flow: column nowrap; gap: 5px; }
   .me-stats .extra { display: none; }
   .nav { width: 100%; }
   .nav a { flex-direction: column; gap: 3px; padding: 8px 2px; }
@@ -2959,7 +2996,7 @@ a.pn-floor:hover :is(.pn-name, .pn-when) { background: color-mix(in srgb, var(--
   .me { flex-direction: row; gap: 14px; }
   .me .ring { width: 44px; height: 44px; }
   .me-top { order: 2; }
-  .me-stats { flex-direction: row; gap: 12px; }
+  .me-stats { flex-flow: row nowrap; gap: 12px; }
   .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; flex-direction: row; gap: 0; background: var(--side); border-top: 1px solid var(--line); padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); }
   .nav a { flex: 1; min-width: 0; }
   .nav a::after { font-size: 0.68rem; }

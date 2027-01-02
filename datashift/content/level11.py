@@ -54,11 +54,29 @@ LEVEL = {
                 - You can't change a part of an object. You can only replace it as a whole.
                 - You can't rename anything. "Renaming" means: copy it to a new key, and delete the old one.
 
+                ```lesson
+                bucket
+                ```
+
+                **Try it:** press the three buttons, and watch the number of requests. Then think of a "folder" with a million files.
+
+                **How to read it:** S3 knows only whole objects and their full names. So programs write new files, and they don't change or rename old ones.
+
                 Why do people love it anyway? It never gets full, thousands of computers can read from it at the same time, and it's cheap.
 
                 ## Storage here, computers there
 
                 In your Postgres, the data and the computer that works with it belong together. In the cloud, they're separate. The files wait in S3, and that costs little. When somebody has a question, a program like Athena or Spark starts, reads the files, gives an answer, and stops again. You only pay for the computers while they work.
+
+                Here's one day, with 500 gigabytes of files. Each question reads 80 gigabytes of them. The price of the server is made up, and the other prices are in the next table:
+
+                ```lesson
+                rent
+                ```
+
+                **Try it:** let people ask more and more often. When does the cheaper side change?
+
+                **How to read it:** a coloured hour is an hour when a computer works, and costs money. On the right, the files are always there, but the computers aren't.
 
                 ## What costs money
 

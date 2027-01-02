@@ -1,7 +1,9 @@
-/* Pictures to play with, for the lessons. 1.4: what an app reads and what a report reads, a server that stops in the middle of a payment,
+/* Pictures to play with, for the lessons. 1.1: a mistake in one of the five stages. 1.4: what an app reads and what a report reads, a server that stops in the middle of a payment,
    and a copy that has to find the changes. 4.1: what a query reads and costs, and the same work on more machines.
    5.1: who runs first, and three ways to save a model. 6.1: one night with Airflow.
    7.1: four signals for bad data, and a week with wrong numbers. 8.1: four answers to one question, and two numbers that can't be added up.
+   10.1: what small tests tell you, and the way of a change.
+   11.1: files without folders, and a server or computers on demand. 12.1: status codes, pages, and a diary that waits.
    Everything in them is made up, so they need neither the server nor the player's database. */
 (function () {
   "use strict";
@@ -31,6 +33,34 @@
     return box;
   }
   const press = (tabs, on) => tabs.forEach((t, i) => t.setAttribute("aria-pressed", String(i === on)));
+
+  // ------------------------------------------------------------ 1.1: five stages, and one mistake in any of them
+  const STAGES = [
+    ["Generation", "The app saves euros", "The app saves cents now, and nobody has told you"],
+    ["Storage", "The report reads from its own copy", "The report reads from the app's database, and has to wait"],
+    ["Ingestion", "Every bet arrives once", "The same bets arrive twice"],
+    ["Transformation", "Cancelled bets don't count", "Nobody has asked what counts"],
+    ["Serving", "The page says which day it shows", "The page shows a number without a day"],
+  ];
+  function stages() {
+    const say = teller(), facts = el("div", "ad-facts"), wrong = STAGES.map(() => false);
+    const cards = STAGES.map(([name], i) => button("ad-stage", "", () => { wrong[i] = !wrong[i]; draw(); }));
+    const money = (n) => "€" + n.toLocaleString("en-GB");
+    function draw() {
+      const [cents, slow, twice, cancelled, silent] = wrong, sum = (30 + (cancelled ? 5 : 0)) * (twice ? 2 : 1) * (cents ? 100 : 1);
+      cards.forEach((card, i) => {
+        card.replaceChildren(el("span", null, ICON(wrong[i] ? "x" : "check"), STAGES[i][0]), el("small", null, STAGES[i][wrong[i] ? 2 : 1]));
+        card.setAttribute("aria-pressed", String(wrong[i]));
+      });
+      facts.replaceChildren(pair("The page says", money(sum), "stakes"), pair("For which day?", silent ? "?" : "Monday"), pair("Ready at", slow ? "11:40" : "7:00", "Finance starts at 8:00"));
+      const many = wrong.filter(Boolean).length, bad = sum !== 30;
+      if (!many) say.tell("€30, and that's right", "On Monday, there were three bets: €10, €20, and €5 that was cancelled. Now press a stage, and let something go wrong there.", false);
+      else if (bad) say.tell(money(sum) + " instead of €30", (many === 1 ? "One mistake in one stage" : "Mistakes in " + many + " stages") + ", and the last page is wrong. There's no error, and the page looks as good as before.", true);
+      else say.tell("The number is right, but that's not enough", [slow && "Finance needed it at 8:00, and while the report runs, the app is slow for the players.", silent && "Nobody knows if it's from Monday or from last week, so nobody can use it."].filter(Boolean).join(" "), true);
+    }
+    draw();
+    return el("div", "tl ad ad-has-stages", el("div", "ad-stages", ...cards), facts, say);
+  }
 
   // ------------------------------------------------------------ one row, or all of them
   const ROWS = 240;
@@ -622,5 +652,243 @@
     return el("div", "tl ad", choice("Turnover on Tuesday", tabs), days, facts, say);
   }
 
-  window.Lessons = { rows, crash, copying, bill, machines, models, saved, night, signals, downtime, definition, people, margins };
+  // ------------------------------------------------------------ 11.1: files without folders
+  function bucket() {
+    const say = teller(), list = el("div", "ad-lines"), facts = el("div", "ad-facts ad-pair"), FILE = 40, DAYS = [14, 15, 16];
+    let name = "events/", turn = 0;
+    const key = (start, day) => start + "day=2027-02-" + day + "/data_0.parquet", player = "players/players.parquet";
+    const line = (k, cls, text) => el("div", "ad-line" + (cls ? " " + cls : ""), el("code", null, k), el("small", null, text || ""));
+    const show = (...lines) => list.replaceChildren(...lines);
+    const count = (requests, note, mb) => facts.replaceChildren(pair("Requests", String(requests), note), pair("Sent over the internet", mb + " MB"));
+    const plain = () => [...DAYS.map((d) => line(key(name, d))), line(player)];
+    function open() {
+      turn++;
+      show(...DAYS.map((d) => line(key(name, d), d === 15 ? "ad-done" : "", d === 15 ? "starts with it" : "")), line(player));
+      count(1, "a list", 0);
+      say.tell("There's nothing to open", "You ask for a list of all keys that start with `" + name + "day=2027-02-15/`. The website draws a folder for it, but it's only the beginning of a name.");
+    }
+    function correct() {
+      turn++;
+      show(...DAYS.map((d) => line(key(name, d), d === 15 ? "ad-changed-line" : "", d === 15 ? "replaced as a whole" : "")), line(player));
+      count(2, "one GET, one PUT", 2 * FILE);
+      say.tell("80 MB for one row", "You can't write into an object. So your program loads the whole file, changes one row, and sends the whole file again.", true);
+    }
+    async function rename() {
+      const me = ++turn, old = name;
+      const from = DAYS.map((d) => line(key(old, d)));
+      name = old === "events/" ? "bets/" : "events/";
+      const to = DAYS.map((d) => line(key(name, d), "ad-done", "copied"));
+      show(...from, line(player));
+      say.tell("S3 doesn't know \"rename\" …", "So every file is copied to a new key, and then the old one is deleted.");
+      for (let i = 0; i < DAYS.length * 2; i++) {
+        count(i + 1, i < DAYS.length ? "copies" : "copies and deletes", 0);
+        if (i < DAYS.length) list.insertBefore(to[i], list.lastChild);
+        else { from[i - DAYS.length].classList.add("ad-never"); from[i - DAYS.length].lastChild.textContent = "deleted"; }
+        await wait(480);
+        if (me !== turn) return;
+      }
+      show(...to, line(player));
+      count(6, "3 copies, 3 deletes", 0);
+      say.tell("6 requests for 3 files", "S3 makes the copies itself, so nothing goes over the internet. But with a million files, this is two million requests. And if your program stops in the middle, some files are there twice: under the old name and under the new one.", true);
+    }
+    show(...plain());
+    count(0, null, 0);
+    say.tell("Four objects in a bucket", "What looks like a path is one long name. Press a button.");
+    return el("div", "tl ad ad-bucket", list, el("div", "ad-go", button("btn", "Open one day", open), button("btn", "Correct one row", correct), button("btn", "Rename the \"folder\"", rename)), facts, say);
+  }
+
+  // ------------------------------------------------------------ 11.1: a server that's always on, or computers only for a question
+  const SERVER = 0.5, FILES = 500 * 0.023 / 30, QUESTION = 80 / 1000 * 5;      // dollars: an hour, a day (500 GB), a question (80 GB)
+  function rent() {
+    const say = teller(), box = el("div", "ad-two"), ASKS = [["3 times a day", 3, [9, 13, 16]], ["once an hour", 24, null], ["every 10 minutes", 144, null]];
+    let n = 0;
+    const tabs = ASKS.map(([name], i) => button("lc-tab", name, () => { n = i; draw(); }));
+    const hours = (works) => {
+      const row = el("div", "ad-hours", ...Array.from({ length: 24 }, (_, h) => el("i", works(h) ? "on" : null)));
+      row.setAttribute("aria-hidden", "true");
+      return row;
+    };
+    const card = (name, note, row, cost, how, best) => el("div", "ad-rent" + (best ? " ad-best" : ""), el("strong", null, name), el("small", null, note), row, el("div", "ad-ends", el("span", null, "0:00"), el("span", null, "24:00")), el("b", null, dollars(cost)), el("small", null, how));
+    function draw() {
+      const [, asks, at] = ASKS[n], server = SERVER * 24, cloud = FILES + asks * QUESTION;
+      press(tabs, n);
+      box.replaceChildren(
+        card("One server for both", "The files are on its disk, so it's always on", hours(() => true), server, "a day: 24 hours × " + dollars(SERVER), server < cloud),
+        card("Files in S3, computers on demand", "Computers work only for a question", hours((h) => !at || at.includes(h)), cloud, "a day: " + dollars(FILES) + " for the files, " + asks + " × " + dollars(QUESTION) + " for questions", cloud < server));
+      if (n === 0) say.tell("Three questions, and then the computers sleep", "The server costs the same at night, when nobody asks. In S3, the files wait for less than 2 cents an hour.", false);
+      else if (n === 1) say.tell("Still a bit cheaper", "But look at how it grows: you pay for every single question. The server doesn't care how often you ask.");
+      else say.tell("Now the server wins", "If computers work all day, it's cheaper to keep one. So nobody can say \"the cloud is cheaper\" without knowing how you use it.", true);
+    }
+    draw();
+    return el("div", "tl ad ad-copy", choice("Somebody asks", tabs), box, say);
+  }
+
+  // ------------------------------------------------------------ 12.1: what the number means for your program
+  function codes() {
+    const say = teller(), log = el("div", "ad-log"), CODES = ["401", "404", "429", "503"], MEANS = { 401: "I don't know you", 404: "no such thing", 429: "too many questions", 503: "sorry, our problem" };
+    let c = 0, again = 0;
+    const a = CODES.map((code, i) => button("lc-tab", code, () => { c = i; draw(); })), b = ["stops", "waits, and asks again"].map((t, i) => button("lc-tab", t, () => { again = i; draw(); }));
+    const SAY = {
+      401: [["That's right: stop", "The key is wrong, and it's still wrong in a minute. So stop, and write a clear error. Then a person can repair it.", false],
+        ["Five questions, five times the same answer", "Waiting doesn't make your key right. And some partners lock you out if you knock too often.", true]],
+      404: [["That's right: stop", "There's nothing at this address. Look for a mistake in it.", false],
+        ["Five questions, five times the same answer", "The address doesn't get better while you wait.", true]],
+      429: [["Given up too early", "Your key and your question were fine. You only had to wait for three seconds, and now today's data is missing.", true],
+        ["It works after a short break", "The answer even says how long: `Retry-After: 3`. Wait that long, and not shorter.", false]],
+      503: [["Given up too early", "The server was only restarting. Three seconds later, it would have answered.", true],
+        ["It works at the third try", "Each break is longer than the one before, so that you don't disturb a server that's just getting up.", false]],
+    };
+    function draw() {
+      const code = CODES[c], waits = !again ? [] : code === "429" ? [3] : code === "503" ? [1, 2] : [1, 2, 4, 8];
+      press(a, c);
+      press(b, again);
+      let second = 0;
+      const write = (text, cls) => log.append(el("p", cls, el("b", null, second + " s"), ...words(text)));
+      log.replaceChildren();
+      for (let i = 0; i <= waits.length; i++) {
+        const ok = i === waits.length && i > 0 && c > 1;
+        write(ok ? "`200` Here you are" : "`" + code + "` " + MEANS[code] + (code === "429" ? ", `Retry-After: 3`" : ""), ok ? "ad-good" : "ad-bad");
+        if (i < waits.length) { write("Your program waits for " + waits[i] + (waits[i] === 1 ? " second." : " seconds."), "ad-warn"); second += waits[i]; }
+        else if (!ok) write("Your program stops with an error.");
+      }
+      say.tell(...SAY[code][again]);
+    }
+    draw();
+    return el("div", "tl ad", choice("The API answers", a), choice("Your program", b), log, say);
+  }
+
+  // ------------------------------------------------------------ 12.1: a script that reads only the first page
+  function pages() {
+    const say = teller(), list = el("div", "ad-lines"), facts = el("div", "ad-facts ad-pair"), COUNTS = [80, 340], SIGNS = ["c2t7", "k9fa", "m4xq"];
+    let n = 0, all = 0;
+    const a = COUNTS.map((c, i) => button("lc-tab", String(c), () => { n = i; draw(); })), b = ["asks once", "asks until the last page"].map((t, i) => button("lc-tab", t, () => { all = i; draw(); }));
+    function draw() {
+      const has = COUNTS[n], last = Math.ceil(has / 100), asked = all ? last : 1, got = Math.min(has, asked * 100);
+      press(a, n);
+      press(b, all);
+      list.replaceChildren(...Array.from({ length: last }, (_, i) => {
+        const rows = Math.min(100, has - i * 100), sign = i + 1 < last ? "next_cursor: \"" + SIGNS[i] + "\"" : "next_cursor: null";
+        return i < asked ? el("div", "ad-line ad-done", el("code", null, "GET /customers" + (i ? "?cursor=" + SIGNS[i - 1] : "")), el("small", null, "200, " + rows + " rows, " + sign))
+          : el("div", "ad-line ad-never", el("code", null, "GET /customers?cursor=" + SIGNS[i - 1]), el("small", null, rows + " rows, never asked"));
+      }));
+      facts.replaceChildren(pair("The partner has", has + " customers"), pair("You've got", got + " customers"));
+      if (got < has) say.tell((has - got) + " customers are missing, and nothing is red", "The answer was `200`, and your script is happy. The only sign was `next_cursor`, and nobody has looked at it. A number like exactly 100 should make you suspicious.", true);
+      else if (!all) say.tell("Everything is there, but only by luck", "With 80 customers, there's only one page. So your test is green, and the mistake waits until the partner grows.");
+      else say.tell("All of them", "Your script goes on until `next_cursor` is `null`. It works with 80 customers, and with 340, too.", false);
+    }
+    draw();
+    return el("div", "tl ad", choice("Customers", a), choice("Your script", b), list, facts, say);
+  }
+
+  // ------------------------------------------------------------ 12.1: a message that gets lost, and a diary that waits
+  function diary() {
+    const say = teller(), grid = el("div", "ad-diary"), MOST = 12;
+    let hooks, on, mine, report, last;
+    const more = button("btn primary", "3 new payments", () => { for (let i = 0; i < 3; i++) hooks.push(on); last = "new"; draw(); });
+    const power = button("btn", "", () => { on = !on; last = "power"; draw(); });
+    const read = button("btn", "The report reads", () => { report = hooks.length; last = "report"; draw(); });
+    const row = (name, cell) => [el("span", null, name), el("div", "ad-cells", ...Array.from({ length: MOST }, (_, i) => cell(i)))];
+    const fresh = () => { hooks = []; on = true; mine = report = 0; last = null; draw(); };
+    function draw() {
+      const n = hooks.length, lost = hooks.filter((h) => !h).length;
+      if (on) mine = n;
+      power.textContent = on ? "Switch your program off" : "Switch your program on";
+      more.disabled = n === MOST;
+      read.disabled = report === n;
+      const upTo = (k) => (i) => el("i", i < k ? "ad-seen-line" : null);
+      grid.replaceChildren(
+        ...row("Webhook: what has reached you", (i) => el("i", i < n ? (hooks[i] ? "ad-got" : "ad-gone-line") : null, i < n ? ICON(hooks[i] ? "check" : "x") : null)),
+        ...row("Stream: the lines in the diary", (i) => el("i", i < n ? "ad-got" : null, i < n ? String(i) : null)),
+        ...row("Your program has read", upTo(mine)), ...row("The report has read", upTo(report)));
+      if (!n) say.tell(on ? "Your program is listening" : "Your program is off", "Let some payments come in.");
+      else if (last === "report") say.tell("The report has read everything, too", (mine === n ? "Your program was here before, and the lines are still there." : "Your program is still asleep, and its bookmark hasn't moved.") + " Each reader has a bookmark of its own, so nobody takes anything away from the others.", false);
+      else if (!on && mine < n) say.tell((n - mine) + " payments while nobody is listening", "The webhook finds a closed door. Many companies try again for some time, but not for ever. In the diary, the lines simply wait.", true);
+      else if (!on) say.tell("Your program is off", "A restart, an update, a power cut: that's normal. What happens with new payments now?");
+      else if (lost) say.tell(lost + " payments are missing, but only in the webhook", "In the stream, your program has gone on at its bookmark and read everything that it had missed.", false);
+      else say.tell("Both ways work", "While your program is running, every payment arrives at once. Now switch it off.");
+    }
+    fresh();
+    return el("div", "tl ad", grid, el("div", "ad-go", more, power, read, button("btn ad-again", "Start again", fresh)), say);
+  }
+
+  // ------------------------------------------------------------ 10.1: no tests, one big test, or three small ones
+  const ORDER = (price, more) => ({ price, staff: false, returned: false, ...more });
+  const STAFF = ORDER(15, { staff: true }), RETURNED = ORDER(10, { returned: true });
+  const CODE = [
+    ["nothing", 'return sum(o["price"] for o in orders\n           if not o["staff"] and not o["returned"])', (o) => (o.staff || o.returned ? 0 : o.price)],
+    ["the staff rule is gone", 'return sum(o["price"] for o in orders\n           if not o["returned"])', (o) => (o.returned ? 0 : o.price)],
+    ["the rule for returns is gone", 'return sum(o["price"] for o in orders\n           if not o["staff"])', (o) => (o.staff ? 0 : o.price)],
+    ["it counts orders, not euros", 'return sum(1 for o in orders\n           if not o["staff"] and not o["returned"])', (o) => (o.staff || o.returned ? 0 : 1)],
+  ];
+  const TESTS = [
+    [],
+    [["test_sales", [ORDER(20), ORDER(30), STAFF, RETURNED], 50]],
+    [["test_one_order", [ORDER(20)], 20], ["test_staff_orders_do_not_count", [ORDER(20), STAFF], 20], ["test_returned_orders_do_not_count", [ORDER(20), RETURNED], 20]],
+  ];
+  function testing() {
+    const say = teller(), code = el("code"), list = el("div", "ad-lines");
+    let c = 0, k = 0;
+    const a = CODE.map(([name], i) => button("lc-tab", name, () => { c = i; draw(); })), b = ["no tests", "one big test", "three small tests"].map((t, i) => button("lc-tab", t, () => { k = i; draw(); }));
+    function draw() {
+      const value = CODE[c][2], results = TESTS[k].map(([name, orders, right]) => [name, right, orders.reduce((sum, o) => sum + value(o), 0)]), red = results.filter(([, right, got]) => got !== right);
+      press(a, c);
+      press(b, k);
+      code.textContent = "def sales(orders):\n    " + CODE[c][1];
+      list.replaceChildren(...(k ? results.map(([name, right, got]) => el("div", "ad-line " + (got === right ? "ad-done" : "ad-failed"), el("code", null, name), el("small", null, got === right ? "passed" : "expected " + right + ", but got " + got)))
+        : [el("div", "ad-line", el("span", null, "Nobody checks anything."))]));
+      if (!k) say.tell(c ? "The number on the page is wrong" : "Everything is fine, but how do you know?", c ? "And it stays wrong until somebody notices it. Maybe tomorrow, maybe in March." : "You could check it by hand. And after the next change, again.", c ? true : null);
+      else if (!c) say.tell("All green", k === 2 ? "Now change something in the code, and look at the names of the red tests." : "Now change something in the code.", false);
+      else if (k === 1) say.tell("Something is broken. But what?", "The test has done its job: you know it before anybody else. But now you have to search, because one test checks everything at once.");
+      else if (red.length === 1) say.tell("The name tells you where to look", "Only `" + red[0][0] + "` is red. You don't even have to read the code to know which rule is gone.", false);
+      else say.tell("All three are red", "So it isn't one of the rules. Something is wrong with the sum itself, and `test_one_order` is the smallest example of it.", false);
+    }
+    draw();
+    return el("div", "tl ad", choice("You change", a), choice("Your tests", b), el("pre", "ad-sql ad-short", code), list, say);
+  }
+
+  // ------------------------------------------------------------ 10.1: the way of a change, with a robot and without one
+  const WAY = ["You push a branch", "You open a pull request", "The robot runs the tests", "A colleague reads it, and you merge", "The new version goes live"];
+  function travel() {
+    const say = teller(), facts = el("div", "ad-facts ad-pair"), lines = WAY.map((t) => el("div", "ad-line", el("span", null, t), el("small"))), list = el("div", "ad-lines", ...lines);
+    let change = 0, robot = 0, turn = 0;
+    const a = ["is fine", "breaks a rule", "needs a file that you forgot to commit"].map((t, i) => button("lc-tab", t, () => { change = i; fresh(); }));
+    const b = ["a robot runs them", "everybody runs them by hand"].map((t, i) => button("lc-tab", t, () => { robot = i; fresh(); }));
+    const set = (i, cls, text) => { lines[i].className = "ad-line" + (cls ? " " + cls : ""); lines[i].lastChild.textContent = text; };
+    const page = (value, note) => facts.replaceChildren(pair("On your computer", "works", change === 1 ? "but you didn't run the tests" : "all tests are green"), pair("The page of the shop", value, note));
+    function fresh() {
+      turn++;
+      press(a, change);
+      press(b, robot);
+      lines[2].firstChild.textContent = robot ? "Somebody should run the tests" : WAY[2];
+      lines.forEach((_, i) => set(i, "", ""));
+      page("€50", "right, from the old version");
+      say.tell("Your change is ready", "Press the button, and watch how far it gets.");
+    }
+    async function send() {
+      fresh();
+      const me = turn;
+      const OK = ["done", "done", robot ? "forgotten" : "on an empty computer: all green", "merged", "published"];
+      for (let i = 0; i < 5; i++) {
+        set(i, "ad-now", "…");
+        await wait(520);
+        if (me !== turn) return;
+        if (i === 2 && change && !robot) {
+          set(2, "ad-failed", change === 1 ? "1 test fails" : "FileNotFoundError: shops.csv");
+          set(3, "", "not yet");
+          set(4, "", "not yet");
+          if (change === 1) say.tell("The mistake stops here", "Nobody has seen a wrong number. You repair it in the same branch and push again, and then the robot looks at it once more.", false);
+          else say.tell("\"But it works on my computer!\"", "Yes, because the file is there. The robot has only what's in the commit, just like the server and your colleagues.", false);
+          return;
+        }
+        set(i, i === 2 && robot ? "ad-undone" : "ad-done", OK[i]);
+      }
+      if (!change) { page("€52", "right, from the new version"); say.tell(robot ? "It went well, this time" : "Live, without a copy by hand", robot ? "Your change was fine, so nobody had to notice that the tests were forgotten." : "The tests were green, a colleague has read it, and the robot has published it.", robot ? null : false); }
+      else if (change === 1) { page("€67", "wrong, and nobody knows"); say.tell("The mistake is on the page", "It was Friday evening, and everybody thought that somebody else had run the tests.", true); }
+      else { page("no number", "the program stops at the start"); say.tell("The page is broken", "On your computer, it still works. That's why you search in the wrong place first.", true); }
+    }
+    fresh();
+    return el("div", "tl ad", choice("Your change", a), choice("The tests", b), list, el("div", "ad-go", button("btn primary", "Send the change", send)), facts, say);
+  }
+
+  window.Lessons = { stages, rows, crash, copying, bill, machines, models, saved, night, signals, downtime, definition, people, margins, testing, travel, bucket, rent, codes, pages, diary };
 })();

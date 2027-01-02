@@ -62,7 +62,21 @@ LEVEL = {
 
                 **Serving.** Getting value from the data: dashboards and analytics, machine learning, and **reverse ETL**, which sends processed data back into everyday tools such as a CRM.
 
+                ## One mistake is enough
+
+                Here's a tiny pipeline. It shows the stakes of Monday on a page for Finance:
+
+                ```lesson
+                stages
+                ```
+
+                **Try it:** press one stage after the other, and let something go wrong there. Press it again to repair it. Which mistakes change the number, and which don't?
+
+                **How to read it:** the page is at the end, but the mistake can be in any stage before it. That's why every stage has its own questions, and why you ask them *before* you build.
+
                 ## The undercurrents
+
+                The stages are the way of the data. The undercurrents are things that you need in all five of them:
 
                 - **Security**: give people only the access they need, keep passwords out of code, protect personal data.
                 - **Data management**: know what data you have: owners, definitions, quality, history (lineage), privacy.

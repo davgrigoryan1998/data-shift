@@ -40,7 +40,15 @@ LEVEL = {
                 2. **Run** the code.
                 3. **Compare** the result with the right answer, which you calculated yourself.
 
-                And one more rule: one test checks **one** thing. When it fails, its name already tells you what's broken: `test_staff_orders_do_not_count`.
+                And one more rule: one test checks **one** thing. You see why in this picture. The function adds up the sales of a day, without the orders of the staff and without returned orders:
+
+                ```lesson
+                testing
+                ```
+
+                **Try it:** break the code in three ways. First without tests, then with one big test, and then with three small ones.
+
+                **How to read it:** with a good name, a red test already tells you what's broken: `test_staff_orders_do_not_count`. And the inputs are so small that you can calculate the right answer in your head.
 
                 ## Tests of code and tests of data
 
@@ -72,6 +80,14 @@ LEVEL = {
                 3. The robot runs the tests. A colleague reads the change.
                 4. Everything is green? You **merge** it.
                 5. The robot publishes the new version.
+
+                ```lesson
+                travel
+                ```
+
+                **Try it:** send each of the three changes, first with a robot, and then without one.
+
+                **How to read it:** the robot doesn't make your code better. It only makes sure that a mistake stops at step 3, where nobody is hurt by it.
 
                 Most data teams work like this today. After this level, you do too.
             """),

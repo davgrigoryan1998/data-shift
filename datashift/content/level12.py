@@ -50,11 +50,29 @@ LEVEL = {
 
                 So a `4…` usually means that **you** did something wrong, and the same question will get the same answer. A `5…` means that **they** have a problem, and it may be gone in a minute. `429` is the exception: you only have to slow down.
 
+                ```lesson
+                codes
+                ```
+
+                **Try it:** for each number, let your program stop, and then let it ask again. Two of the numbers want the first answer, and two want the second.
+
+                **How to read it:** before your program asks again, ask yourself one question: can the answer be different in a minute?
+
                 ## Three things that surprise beginners
 
-                1. **Pages.** An API never gives you a million rows at once. It gives you the first 100, and a sign that there are more. If your program doesn't look at this sign, it works perfectly in a test with 80 rows, and loses data in real life. Without any error.
-                2. **Limits.** You may only ask so many questions per minute. This is called a **rate limit**.
-                3. **Bad days.** The network breaks, and servers restart. A program that runs every night *will* meet such a night.
+                **Pages.** An API never gives you a million rows at once. It gives you the first 100, and a sign that there are more:
+
+                ```lesson
+                pages
+                ```
+
+                **Try it:** start with 80 customers and a script that asks once. Everything is fine, so your test is green. Then let the partner grow.
+
+                **How to read it:** `next_cursor` is the sign. If it has a value, there's another page. The dangerous thing about a forgotten page is that there's no error.
+
+                **Limits.** You may only ask so many questions per minute. This is called a **rate limit**, and `429` tells you that you've reached it.
+
+                **Bad days.** The network breaks, and servers restart. A program that runs every night *will* meet such a night.
 
                 ## Being told: webhooks and streams
 
@@ -67,6 +85,21 @@ LEVEL = {
                 - The lines stay there for some days. If a consumer was off for an hour, it just goes on where it stopped.
 
                 That's the big difference to a normal queue, where a message is gone after somebody has read it.
+
+                Here are both ways next to each other, with made-up payments:
+
+                ```lesson
+                diary
+                ```
+
+                **Try it,** in this order:
+
+                1. Let three payments come in.
+                2. Switch your program off, and let three more come in.
+                3. Switch it on again. Who has all six?
+                4. Let the report read. What happens to the lines in the diary?
+
+                **How to read it:** the numbers in the diary are the line numbers, and Kafka calls them **offsets**. They start at 0. The purple bars are the bookmarks: they show how far each reader has come.
 
                 ## Batch or stream?
 

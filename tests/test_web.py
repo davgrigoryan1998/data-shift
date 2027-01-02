@@ -164,8 +164,9 @@ class WebTest(unittest.TestCase):
         """Every name in a guide is a picture in lesson.js, and the guide only talks about buttons that are there."""
         code = read("lesson.js")
         views = {i: found for i, m in MISSIONS.items() if (found := re.findall(r"^```lesson\n(\w+)\n```$", m.get("body", ""), re.M))}
-        self.assertEqual(views, {"1.4": ["rows", "crash", "copying"], "4.1": ["bill", "machines"], "5.1": ["models", "saved"], "6.1": ["night"],
-                                 "7.1": ["signals", "downtime"], "8.1": ["definition", "people", "margins"]})
+        self.assertEqual(views, {"1.1": ["stages"], "1.4": ["rows", "crash", "copying"], "4.1": ["bill", "machines"], "5.1": ["models", "saved"], "6.1": ["night"],
+                                 "7.1": ["signals", "downtime"], "8.1": ["definition", "people", "margins"],
+                                 "10.1": ["testing", "travel"], "11.1": ["bucket", "rent"], "12.1": ["codes", "pages", "diary"]})
         made = re.search(r"window\.Lessons = \{ (.+) \};", code)[1].split(", ")
         self.assertEqual(made, [name for found in views.values() for name in found])
         for name in made:
@@ -200,6 +201,23 @@ class WebTest(unittest.TestCase):
                          for day in (0, 1) for cancelled in (True, False))
         self.assertEqual(answers, [-30, 0, 55, 85])
         self.assertIn('"-€30, €0, €55 and €85, ', code)
+
+    def test_the_stages_in_1_1(self):
+        """The five stages have the same names and the same order as in the text."""
+        code = read("lesson.js")
+        names = re.findall(r'^    \["(\w+)", ', code[code.index("const STAGES = ["):code.index("function stages()")], re.M)
+        self.assertEqual(names, re.findall(r"^\*\*(\w+)\.\*\*", MISSIONS["1.1"]["body"], re.M))
+        self.assertEqual(len(names), 5)
+
+    def test_the_prices_in_11_1(self):
+        """The picture calculates with the prices that stand in the table below it."""
+        line = re.search(r"const SERVER = .+", read("lesson.js"))[0]
+        month, terabyte = re.search(r"\* ([\d.]+) / 30", line)[1], re.search(r"80 / 1000 \* (\d+)", line)[1]
+        body = MISSIONS["11.1"]["body"]
+        self.assertIn(f"| ${month} per gigabyte and month |", body)
+        self.assertIn(f"| ${terabyte} per terabyte that it reads |", body)
+        self.assertIn("with 500 gigabytes of files. Each question reads 80 gigabytes", body)
+        self.assertIn("500 * ", line)
 
     def test_the_bill_in_4_1(self):
         """The guide and the texts in the picture name numbers that come from the sizes of the columns."""
