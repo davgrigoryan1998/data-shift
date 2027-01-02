@@ -75,6 +75,11 @@ def _query(name: str, key: str, columns: tuple[str, ...], cents: bool, step: str
     if sql is None:
         here = (HOME / name).is_file()
         return f"The file is in your folder, but the shared repository doesn't have it. Commit it, then `git push` ({step})." if here else f"The file isn't there yet ({step})."
+    return judge(sql, name, key, columns, cents)
+
+
+def judge(sql: str, name: str, key: str, columns: tuple[str, ...], cents: bool) -> str:
+    """What's wrong with the text of a query, wherever it comes from. Empty if nothing is."""
     if teamwork.places(sql):
         return "The marks of the conflict (`<<<<<<<`) are still in the file, and now Sam has them, too. Repair the file, commit it and push."
     rows, wrong = _run(sql, cents)

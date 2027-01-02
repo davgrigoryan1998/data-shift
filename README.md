@@ -107,10 +107,11 @@ Every finished task unlocks a few **review cards**: short new questions about it
 
 ## The game sees your work
 
-In ten tasks of Level 1, in every building task of Level 2, and in seven tasks of Level 3, a line under your next step says what the game sees while you work: "There's a file `bet.py`. Move it into the folder `practice`", "on your disk it's still empty", "4 games so far, so 16 more to go", "24 month folders with 100,000 bets", "Terminal B waits for Terminal A. Write `COMMIT;` in A, and it goes on".
+In ten tasks of Level 1, in every building task of Levels 2 and 3, and in 4.2, 4.3 and 4.4, a line under your next step says what the game sees while you work: "There's a file `bet.py`. Move it into the folder `practice`", "on your disk it's still empty", "4 games so far, so 16 more to go", "24 month folders with 100,000 bets", "Terminal B waits for Terminal A. Write `COMMIT;` in A, and it goes on".
 
 - When the result of a step is there, the step gets its tick by itself. You can take a tick away, or set one yourself.
 - In 3.E, 3.T, 3.P and 3.F, it asks your database: which indexes, parts, triggers and open transactions are there? It compares them with your files, so it notices when a line has only run in DBeaver, or only stands in the file.
+- In 3.G, it asks Git about the two repositories. In 4.3 and 4.4, it tries your saved query on a few made-up bets in the memory, so it can say "2 cohorts are still too young" while you write.
 - What the game can't see (your terminal, a query that only reads) gets no tick from it. It also never opens your warehouse file in the background, because your own script couldn't write into it at that moment.
 - It looks every few seconds while the page is on your screen, so put it next to VS Code.
 

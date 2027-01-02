@@ -1,4 +1,4 @@
-"""The game sees your work: one line under the step that the player is on, in Levels 1, 2 and 3.
+"""The game sees your work: one line under the step that the player is on, in Levels 1 to 4.
 
 A beginner loses the most time with small things: the file is in another folder, it isn't saved, the script says something else. So the game looks while
 they work, and says what's there. When the result of a step is really there, the step gets its tick by itself.
@@ -9,6 +9,7 @@ them either: it looks at the files. (Only the pandas script of 2.D runs, on copi
 from __future__ import annotations
 
 import ast
+import importlib
 import os
 import re
 import shutil
@@ -972,11 +973,10 @@ def _daily() -> dict[int, See]:
                      (order and not re.search(r"\bdesc\b", order[1], re.I), odd("Your days go from new to old. Take out the `DESC`, so the oldest day comes first."))) or See(True, "Your query is saved. **Run checks** says if the numbers are right.")}
 
 
-def _tables(name: str) -> Callable[[], dict[int, See]]:
-    """The tasks that happen inside the database have a file of their own."""
+def _in(module: str, name: str) -> Callable[[], dict[int, See]]:
+    """The later tasks have files of their own: sees_tables.py (the database), sees_git.py (the team repository) and sees_warehouse.py (Level 4)."""
     def see() -> dict[int, See]:
-        from . import sees_tables
-        return getattr(sees_tables, name)()
+        return getattr(importlib.import_module(f"datashift.{module}"), name)()
     return see
 
 
@@ -1002,10 +1002,14 @@ TASKS: dict[str, tuple] = {
     "3.2": (_first_load, 4, INGEST, "data"),
     "3.3": (_changes, 5, INGEST, "data"),
     "3.4": (_daily, 4, DAILY),
-    "3.E": (_tables("indexes"), 5, "sql/3.E_indexes.sql"),
-    "3.T": (_tables("two_windows"), 3, "sql/3.T_pay_bonuses.sql"),
-    "3.P": (_tables("months"), 5, "sql/3.P_views.sql", "sql/3.P_new_month.sql"),
-    "3.F": (_tables("limits_"), 5, "sql/3.F_rules.sql", "sql/3.F_close_day.sql", "sql/3.F_report.sql"),
+    "3.E": (_in("sees_tables", "indexes"), 5, "sql/3.E_indexes.sql"),
+    "3.T": (_in("sees_tables", "two_windows"), 3, "sql/3.T_pay_bonuses.sql"),
+    "3.P": (_in("sees_tables", "months"), 5, "sql/3.P_views.sql", "sql/3.P_new_month.sql"),
+    "3.F": (_in("sees_tables", "limits_"), 5, "sql/3.F_rules.sql", "sql/3.F_close_day.sql", "sql/3.F_report.sql"),
+    "3.G": (_in("sees_git", "team"), 4),
+    "4.2": (_in("sees_warehouse", "dims"), 4, "pipelines/ingest_dims.py", "data"),
+    "4.3": (_in("sees_warehouse", "rolling"), 4, "sql/4.3_rolling.sql"),
+    "4.4": (_in("sees_warehouse", "cohorts"), 4, "sql/4.4_cohorts.sql"),
 }
 
 
