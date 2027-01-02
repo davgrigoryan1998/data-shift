@@ -71,35 +71,43 @@ LEVEL = {
             "body": md("""
                 ## What an orchestrator does
 
-                Your pipeline is several steps: load bets, load players and games, build dbt models, reconcile. An **orchestrator** runs them for you:
+                Your pipeline has several steps: load the bets, load the players and games, build the dbt models, and compare the result with the app. An **orchestrator** runs them for you. On a **schedule**, in the right **order**, with a second try when something goes wrong, and with a log of everything.
 
-                - on a **schedule** (every hour, every night at 03:00);
-                - in the right **order** (dbt only after both loads have finished);
-                - with **retries** when a step fails for a moment (the database restarts, the network hiccups);
-                - with **logs** for every attempt, and **alerts** when a step fails for good.
+                **Apache Airflow** is the most widely used one. Dagster and Prefect are popular alternatives with the same ideas. Here's one night with it:
 
-                **Apache Airflow** is the most widely used orchestrator. Dagster and Prefect are popular alternatives with the same ideas.
+                ```lesson
+                night
+                ```
+
+                **Try it,** in this order:
+
+                1. Start the run while nothing goes wrong. Which task has to wait?
+                2. Choose **the database restarts**, without retries. Then do it again with **2 retries**.
+                3. Choose **a bug in a dbt model**, with 2 retries. Do they help?
+                4. Press the green button that appears. Which tasks run again, and which don't?
+
+                **How to read it:** there are two kinds of failures.
+
+                - Some are **temporary**: a busy database, a network that's away for a moment. `retries` and `retry_delay` take care of them.
+                - Others are **permanent**: a bug, or bad data. They fail every time, and need a person. So Airflow sends an **alert** (`on_failure_callback` runs a function of yours). You repair the cause, and then you **clear** the task. Airflow runs it again *in the same run*.
 
                 ## Airflow's words
 
-                - **DAG** (directed acyclic graph): a pipeline, written as a Python file. "Directed" means each arrow goes one way. "Acyclic" means no loops.
-                - **Task**: one step, created by an **operator**. `BashOperator` runs a shell command. `PythonOperator` (or `@task`) runs a Python function.
-                - **Dependencies**: `a >> b` means "b runs after a has succeeded". `[a, b] >> c` means "c waits for both".
-                - **DAG run**: one execution of the whole DAG, with a **run id** like `scheduled__2026-12-18T10:00:00+00:00` or `manual__…`.
+                - **DAG** (directed acyclic graph): a pipeline, written as a Python file. "Directed" means that every arrow goes one way, and "acyclic" means no circles. You know the word from dbt.
+                - **Task**: one box. An **operator** makes it: `BashOperator` runs a command, and `PythonOperator` (or `@task`) runs a Python function.
+                - **Dependencies**: `a >> b` means "b runs after a has succeeded", and `[a, b] >> c` means "c waits for both". The picture above is `[ingest_bets, ingest_dims] >> dbt_build >> reconcile`.
+                - **DAG run**: the whole DAG, once, with a **run id** like `scheduled__2026-12-18T10:00:00+00:00` or `manual__…`.
+                - **Scheduler, executor, API server**: the first decides what should run, the second runs it, and the third shows you everything in the browser.
+
+                ## Which time is it about?
+
                 - **Logical date**: the point in the schedule that a run belongs to. The 11:00 run has the logical date 11:00, even if it starts late, or if you repeat it next week. In commands, use `{{ logical_date }}` or `{{ ds }}` (only the day), and never the current time. Then a repeated run works on the same period as the first time.
-                - **Data interval**: the period a run is about, and a famous trap. In **Airflow 2**, the hourly run that starts at 11:00 is about 10:00–11:00, so its logical date is **10:00**. In **Airflow 3**, a cron schedule gives the run one point in time: **11:00**. You'll meet both versions in companies, so always check.
+                - **Data interval**: the period that a run is about, and a famous trap. In **Airflow 2**, the hourly run that starts at 11:00 is about 10:00–11:00, so its logical date is **10:00**. In **Airflow 3**, a cron schedule gives the run one point in time: **11:00**. You'll meet both versions in companies, so always check.
                 - **Catchup**: when you switch on a DAG, should Airflow also make all the runs since `start_date`? `catchup=False` says no. A **backfill** makes them on purpose, for a period that you choose.
-                - **Scheduler, executor, API server**: the scheduler decides what should run, the executor runs it, and the web UI (served by the API server) shows it all.
 
                 ## Tasks must be safe to repeat
 
-                Airflow retries tasks, and people re-run failed runs. So every task must be **idempotent**: running it twice gives the same result. You already built that in Levels 2 and 3: overwriting partitions, upserts, watermarks taken from the data. That's why orchestration comes *after* those levels.
-
-                ## Retries and alerts
-
-                - `retries` and `retry_delay` handle **temporary** failures: a busy database, a network timeout.
-                - **Permanent** failures (a bug, bad data) will fail on every attempt. They need a human, so the last failure should send an **alert**: `on_failure_callback` runs your function when a task fails for good.
-                - After you fix the cause, you **clear** the failed task in the UI. Airflow runs it again **in the same DAG run**, so it processes the same period it was meant to.
+                In the picture, a task ran two or three times. In real life, the first attempt may have written half of its rows before it failed. So every task must be **idempotent**: running it twice gives the same result as running it once. You've already built that in Levels 2 and 3: partitions that are overwritten, upserts, and watermarks that come from the data. That's why orchestration comes *after* those levels.
             """),
             "quiz": [
                 {"id": "q1", "q": "`[load_sales, load_stock] >> build_report >> send_email`. When does `build_report` start?",

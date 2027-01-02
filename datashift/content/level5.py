@@ -131,39 +131,62 @@ LEVEL = {
             "body": md("""
                 ## What dbt does
 
-                **dbt** (data build tool) runs your SQL `SELECT` statements inside the warehouse and saves the results as tables or views. Each `.sql` file is a **model**. dbt adds what plain SQL scripts are missing:
+                **dbt** (data build tool) runs your `SELECT` statements inside the warehouse, and saves the results as tables or views. Each `.sql` file is a **model**. So far, that's your folder of SQL files. But dbt also knows in which order they have to run. Look at what happens without it, and then with it:
 
-                - **`{{ ref('model') }}`**: a model refers to another model by name. From these references, dbt builds the **DAG** (the dependency graph) and runs everything in the right order.
-                - **`{{ source('raw', 'bets') }}`**: raw tables are declared once as **sources**, so you can see where data comes from (lineage).
-                - **Tests**: `unique`, `not_null`, `accepted_values` and `relationships` are one line of YAML each. A test is a query that finds bad rows. No rows means it passes.
-                - **Documentation**: descriptions in YAML become a website with the whole DAG.
-                - **Version control**: it's all text files, so it lives in Git, with code review.
+                ```lesson
+                models
+                ```
 
-                ## Layers
+                **Try it,** in this order:
 
-                - **Staging** (`stg_`): one model per source table. Rename columns, fix types, clean values. No joins, no business logic. Usually **views**.
-                - **Intermediate** (`int_`): optional steps between staging and marts.
-                - **Marts**: what people use. **Fact** and **dimension** tables, usually **tables**.
+                1. Press **Run the files from A to Z**, and then once more.
+                2. Press **dbt build**.
+                3. Press **dbt build, with a bad row in stg_bets**. Which models does dbt leave out, and why not all of them?
+                4. Press a few boxes, for example `stg_players`.
 
-                ## Materializations
+                **How to read it:** a model never writes the name of another table by hand. It writes one of these two:
 
-                - **view**: only the query is saved, and it runs every time someone reads it. Cheap to build, slower to read.
-                - **table**: the result is saved. Fast to read, rebuilt on every run.
-                - **incremental**: only new or changed rows are processed (Level 3 ideas, inside dbt).
+                - **`{{ ref('stg_bets') }}`** means "the model with this name". From all the `ref()`s, dbt draws this map. It's called a **DAG**: a graph whose arrows go only one way, without circles.
+                - **`{{ source('raw', 'bets') }}`** means a table that comes from outside. You describe these tables once, and then you can follow every number back to where it came from. This is called **lineage**.
 
-                ## The star schema
+                ## What you get for free
 
-                Ralph Kimball's **dimensional modeling** is still how most marts are designed:
+                - **Tests.** A test is a query that looks for bad rows. No rows means that it passes. Four of them are only a few lines of YAML: `unique` (no value twice), `not_null` (no empty values), `accepted_values` (only values from your list) and `relationships` (every key exists in the other table).
+                - **Documentation.** Your descriptions become a website, with the whole map in it.
+                - **Git.** Everything is a text file, so every change can be read by a colleague first.
+                - **Seeds.** A small list that rarely changes, like country codes, can be a CSV file in the project. `dbt seed` loads it, and models use it with `ref()`.
 
-                - A **fact table** has one row per event, at a declared **grain** ("one row per bet"), with keys and numbers you can sum: `fct_bets`.
-                - **Dimension tables** describe the who, what and where: `dim_players`, `dim_games`. Analysts join facts to dimensions and group by their columns.
-                - The fact table sits in the middle, with the dimensions around it, like a star.
+                ## Three floors
 
-                When a dimension's values change (a player moves to another country), you choose: overwrite it (**SCD type 1**), or keep history with one row per version and valid-from and valid-to dates (**SCD type 2**, dbt **snapshots**).
+                The rows in the picture are **layers**, and each one has its own job:
 
-                ## Seeds
+                | layer | what happens there |
+                |---|---|
+                | **staging** (`stg_`) | One model for each raw table. New names, right types, clean values. No joins, and no business logic |
+                | **intermediate** (`int_`) | Steps in between, only if you need them. From here on, business logic is allowed: what counts as a win, how you calculate GGR |
+                | **marts** | What people use: **facts** and **dimensions**, and reports |
 
-                Small, static lookup tables (country codes, currency names) can live in the project as CSV files, called **seeds**. `dbt seed` loads them, and models join them with `ref()`.
+                ## View, table or incremental?
+
+                For every model, you choose how dbt saves it. This is called **materialization**. The same model three times:
+
+                ```lesson
+                saved
+                ```
+
+                **Try it:** let new bets come in and open the dashboard, before you run dbt. Then run dbt, and open the dashboard a few more times. Who reads how much?
+
+                **How to read it:** a **view** is always fresh, but everybody who looks at it pays for it again. A **table** is quick to read, but only as new as the last run. An **incremental** model is a table that doesn't start from zero each time. You know this idea from Level 3, and also its price: it has to find out what's new. So a good start is: staging models are views, marts are tables, and only really big ones are incremental.
+
+                ## The star
+
+                Most marts have a shape that Ralph Kimball made famous, the **star schema**:
+
+                - A **fact table** has one row for each event, with keys and with numbers that you can add up: `fct_bets`. First of all, you say what one row is. This is called the **grain**: "one row per bet".
+                - **Dimension tables** describe who, what and where: `dim_players`, `dim_games`.
+                - The fact table is in the middle, and the dimensions stand around it, like the points of a star.
+
+                And when a player moves from Malta to Spain? Then you have a choice. You can overwrite the country, and the old bets move to Spain, too (**SCD type 1**). Or you keep one row for each version, with the dates from when to when it was true (**SCD type 2**, in dbt: **snapshots**).
             """),
             "quiz": [
                 {"id": "q1", "q": "Model `fct_bets` uses `{{ ref('stg_bets') }}`. What does dbt learn from that?",

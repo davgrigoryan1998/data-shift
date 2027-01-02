@@ -164,7 +164,7 @@ class WebTest(unittest.TestCase):
         """Every name in a guide is a picture in lesson.js, and the guide only talks about buttons that are there."""
         code = read("lesson.js")
         views = {i: found for i, m in MISSIONS.items() if (found := re.findall(r"^```lesson\n(\w+)\n```$", m.get("body", ""), re.M))}
-        self.assertEqual(views, {"1.4": ["rows", "crash", "copying"], "4.1": ["bill", "machines"]})
+        self.assertEqual(views, {"1.4": ["rows", "crash", "copying"], "4.1": ["bill", "machines"], "5.1": ["models", "saved"], "6.1": ["night"]})
         made = re.search(r"window\.Lessons = \{ (.+) \};", code)[1].split(", ")
         self.assertEqual(made, [name for found in views.values() for name in found])
         for name in made:
@@ -172,10 +172,22 @@ class WebTest(unittest.TestCase):
         for button in ("A player bets", "A match ends", "Copy the changes", "Sam repairs a bet", "the change log"):
             self.assertIn(f"**{button}**", MISSIONS["1.4"]["body"])
             self.assertIn(f'"{button}"', code)
-        for button in ("one big table", "LIMIT 10"):
-            self.assertIn(button, MISSIONS["4.1"]["body"])
-            self.assertIn(f'"{button}"', code)
+        for mid, buttons in {"4.1": ("one big table", "LIMIT 10"), "5.1": ("Run the files from A to Z", "dbt build", "dbt build, with a bad row in stg_bets"),
+                             "6.1": ("the database restarts", "2 retries", "a bug in a dbt model")}.items():
+            for button in buttons:
+                self.assertIn(button, MISSIONS[mid]["body"])
+                self.assertIn(f'"{button}"', code)
         self.assertEqual({"check", "x", *re.findall(r'bo?x?\w*\("[^"]+", \w+, "(\w+)"\)', code)} - ICONS, set())
+
+    def test_the_pictures_use_the_real_names(self):
+        """The models of 5.1 and the tasks of 6.1 are the ones that the player builds later."""
+        code = read("lesson.js")
+        for name in re.findall(r'"((?:stg|dim|fct)_\w+)"', re.search(r"const RAW = .+", code)[0]):
+            self.assertIn(name, MISSIONS["5.2"]["body"] + MISSIONS["5.4"]["body"])
+        for name in ("ingest_bets", "ingest_dims", "dbt_build", "reconcile"):
+            self.assertIn(f'task_id="{name}"', MISSIONS["6.3"]["body"])
+            self.assertIn(f'"{name}"', code)
+        self.assertIn("`[ingest_bets, ingest_dims] >> dbt_build >> reconcile`", MISSIONS["6.1"]["body"])
 
     def test_the_bill_in_4_1(self):
         """The guide and the texts in the picture name numbers that come from the sizes of the columns."""

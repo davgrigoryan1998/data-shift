@@ -1,5 +1,6 @@
 /* Pictures to play with, for the lessons. 1.4: what an app reads and what a report reads, a server that stops in the middle of a payment,
    and a copy that has to find the changes. 4.1: what a query reads and costs, and the same work on more machines.
+   5.1: who runs first, and three ways to save a model. 6.1: one night with Airflow.
    Everything in them is made up, so they need neither the server nor the player's database. */
 (function () {
   "use strict";
@@ -278,5 +279,209 @@
       el("div", "db-ends", el("span", null, "start"), el("span", null, "16 minutes")), facts, say);
   }
 
-  window.Lessons = { rows, crash, copying, bill, machines };
+  // ------------------------------------------------------------ boxes that depend on each other (5.1 and 6.1)
+  const wait = (ms) => calm() ? Promise.resolve() : new Promise((done) => setTimeout(done, ms));
+  // `rows` are the names from top to bottom. A link only goes from one row to the next. `chosen` gets the name of a box that somebody has pressed
+  function graph(rows, links, chosen) {
+    const box = el("div", "ad-graph"), nodes = {}, lines = [], GAP = 30;
+    const x = (row, name) => (row.indexOf(name) + 0.5) / row.length * 100;
+    rows.forEach((row, i) => {
+      if (i) {
+        const gap = el("div", "ad-gap"), here = links.filter(([a, b]) => rows[i - 1].includes(a) && row.includes(b));
+        gap.innerHTML = '<svg viewBox="0 0 100 ' + GAP + '" preserveAspectRatio="none" aria-hidden="true">' + here.map(([a, b]) => {
+          const from = x(rows[i - 1], a), to = x(row, b);
+          return '<path d="M' + from + " 0C" + from + " " + GAP / 2 + " " + to + " " + GAP / 2 + " " + to + " " + GAP + '"/>';
+        }).join("") + "</svg>";
+        gap.querySelectorAll("path").forEach((path, n) => lines.push([here[n], path]));
+        box.append(gap);
+      }
+      box.append(el("div", "ad-row", ...row.map((name) => {
+        const node = chosen ? button("ad-node", el("code", null, name), () => chosen(name)) : el("div", "ad-node", el("code", null, name));
+        node.append(el("small"));
+        return nodes[name] = node;
+      })));
+      box.lastChild.style.gridTemplateColumns = "repeat(" + row.length + ", minmax(0, 1fr))";
+    });
+    const reach = (name, from, to) => {         // everything before a box, or everything after it
+      const found = new Set(), look = (n) => links.forEach((l) => { if (l[from] === n && !found.has(l[to])) { found.add(l[to]); look(l[to]); } });
+      look(name);
+      return found;
+    };
+    box.before = (name) => reach(name, 1, 0);
+    box.after = (name) => reach(name, 0, 1);
+    box.set = (name, state, text) => { nodes[name].dataset.state = state; nodes[name].lastChild.textContent = text; };
+    box.light = (names) => {
+      Object.entries(nodes).forEach(([name, node]) => node.classList.toggle("ad-lit", names.has(name)));
+      lines.forEach(([[a, b], path]) => path.classList.toggle("ad-lit", names.has(a) && names.has(b)));
+    };
+    return box;
+  }
+
+  // ------------------------------------------------------------ 5.1: who runs first?
+  const RAW = ["raw.players", "raw.bets", "raw.games"], STAGING = ["stg_players", "stg_bets", "stg_games"], MARTS = ["dim_players", "fct_bets", "dim_games"], REPORTS = ["ggr_per_country", "ggr_per_game"];
+  const REFS = [...RAW.map((r, i) => [r, STAGING[i]]), ...STAGING.map((s, i) => [s, MARTS[i]]),
+    ["dim_players", "ggr_per_country"], ["fct_bets", "ggr_per_country"], ["fct_bets", "ggr_per_game"], ["dim_games", "ggr_per_game"]];
+  function models() {
+    const say = teller(), all = [...STAGING, ...MARTS, ...REPORTS];
+    let there = new Set(), turn = 0;
+    const parents = (name) => REFS.filter(([, b]) => b === name).map(([a]) => a);
+    const g = graph([RAW, STAGING, MARTS, REPORTS], REFS, (name) => {
+      const before = g.before(name), after = g.after(name);
+      g.light(new Set([name, ...before, ...after]));
+      const mine = parents(name).map((p) => RAW.includes(p) ? "{{ source('raw', '" + p.slice(4) + "') }}" : "{{ ref('" + p + "') }}");
+      say.tell(name, RAW.includes(name) ? "This table comes from the app. When something is wrong in it, " + after.size + " models get it, too."
+        : "Its file says " + mine.map((m) => "`" + m + "`").join(" and ") + ". That's all that dbt needs to know. " + (after.size ? "When this model is wrong, " + after.size + (after.size === 1 ? " other is" : " others are") + " wrong, too." : "Nothing comes after it: people read it."));
+    });
+    const calmDown = () => { turn++; g.light(new Set()); RAW.forEach((r) => g.set(r, "raw", "from the app")); all.forEach((n) => g.set(n, "", "")); return turn; };
+    async function byName() {
+      const me = calmDown();
+      let failed = 0;
+      say.tell("The files run from A to Z …", "`dim_games` comes first, because D comes early in the alphabet.");
+      for (const name of [...all].sort()) {
+        g.set(name, "run", "runs");
+        await wait(420);
+        if (me !== turn) return;
+        const missing = parents(name).find((p) => !RAW.includes(p) && !there.has(p));
+        if (missing) { failed++; g.set(name, "bad", "no " + missing); } else { there.add(name); g.set(name, "ok", "done"); }
+      }
+      if (failed) say.tell(failed + " of " + all.length + " files have failed", "They wanted to read tables that nobody had made yet. Press the same button again.", true);
+      else say.tell("This time, nothing fails. But is it right?", "Every file writes a table. The marts come before the staging files, so they have read the `stg_` tables of the run before: old data. No error tells you.", true);
+    }
+    async function build(bad) {
+      const me = calmDown(), skip = bad ? g.after("stg_bets") : new Set();
+      say.tell("dbt reads every `ref()` first …", "Then it knows who has to wait for whom.");
+      await wait(500);
+      for (const row of [STAGING, MARTS, REPORTS]) {
+        if (me !== turn) return;
+        row.forEach((n) => { if (!skip.has(n)) g.set(n, "run", "runs"); });
+        await wait(750);
+        if (me !== turn) return;
+        row.forEach((n) => { if (skip.has(n)) g.set(n, "skip", "skipped"); else if (bad && n === "stg_bets") g.set(n, "bad", "test failed"); else { there.add(n); g.set(n, "ok", "done"); } });
+      }
+      if (bad) say.tell("dbt stops in the right place", "A test has found a bet with a status that nobody knows. So dbt leaves out the " + skip.size + " models that come after `stg_bets`. The reports show the numbers of yesterday: old, but right.", false);
+      else say.tell("Everything is there, after one run", "First staging, then the marts, then the reports. What doesn't depend on each other runs at the same time.", false);
+    }
+    calmDown();
+    say.tell("Eight models, and nobody has written down the order", "Press a button. Or press a box, to see what comes before it and after it.");
+    return el("div", "tl ad", g, el("div", "ad-go", button("btn", "Run the files from A to Z", byName), button("btn primary", "dbt build", () => build(false)), button("btn", "dbt build, with a bad row in stg_bets", () => build(true))), say);
+  }
+
+  // ------------------------------------------------------------ 5.1: three ways to save a model
+  function saved() {
+    const say = teller(), cards = el("div", "ad-three");
+    const KINDS = [["view", "saves only the query"], ["table", "saves the result"], ["incremental", "adds what's new"]];
+    let events = [];
+    const num = (n) => n.toLocaleString("en-GB");
+    function count() {
+      let bets = 1000, built = 1000, shown = [null, null, null], runs = 0, opens = 0;
+      const dbt = [0, 0, 0], people = [0, 0, 0];
+      for (const what of events) {
+        if (what === "bets") bets += 100;
+        else if (what === "dbt") { runs++; dbt[1] += bets; dbt[2] += bets - built; built = bets; }
+        else { opens++; people[0] += bets; people[1] += 30; people[2] += 30; shown = [bets, built, built]; }
+      }
+      return { bets, built, shown, dbt, people, runs, opens };
+    }
+    function draw() {
+      const c = count(), last = events[events.length - 1], most = Math.max(1000, ...KINDS.map((_, i) => c.dbt[i] + c.people[i]));
+      cards.replaceChildren(...KINDS.map(([name, does], i) => {
+        const bar = el("span", "ad-stack", el("i", "ad-by-dbt"), el("i", "ad-by-people"));
+        bar.children[0].style.width = c.dbt[i] / most * 100 + "%";
+        bar.children[1].style.width = c.people[i] / most * 100 + "%";
+        const old = c.shown[i] !== null && c.shown[i] < c.bets;
+        return el("div", "ad-kind", el("strong", null, name), el("small", null, does), bar,
+          el("p", null, el("i", "ad-by-dbt"), "dbt has read ", el("b", null, num(c.dbt[i]))), el("p", null, el("i", "ad-by-people"), "people have read ", el("b", null, num(c.people[i]))),
+          el("p", "ad-seen" + (old ? " ad-old" : ""), c.shown[i] === null ? "nobody has looked yet" : "the dashboard showed " + num(c.shown[i]) + " bets"));
+      }));
+      again.disabled = !last;
+      moves[1].disabled = last === "dbt";
+      if (!last) say.tell("1,000 bets, and everything is fresh", "All three models give the same answer: the stakes of each day, for the last 30 days. Watch who has to read how many rows.");
+      else if (last === "bets") say.tell("100 new bets have come in", "There are " + num(c.bets) + " now. Which of the three knows about them?");
+      else if (last === "dbt") say.tell("dbt has worked", "The view has nothing to do. The table reads all " + num(c.bets) + " bets again. The incremental model reads only what's new since the last run.");
+      else if (c.built < c.bets) say.tell("Two dashboards are old", "The view has read all " + num(c.bets) + " bets, and it's right. The other two show what they saved in the last run of dbt.", true);
+      else say.tell("All three are right", "But the view has read " + num(c.bets) + " bets for it, and the others only 30 finished rows. It does that again for every person who opens the dashboard.", false);
+    }
+    const MOVES = [["bets", "100 new bets"], ["dbt", "Run dbt"], ["open", "Open the dashboard"]];
+    const moves = MOVES.map(([what, name]) => button("btn", name, () => { events.push(what); draw(); })), again = button("btn ad-again", "Start again", () => { events = []; draw(); });
+    draw();
+    return el("div", "tl ad ad-saved", cards, el("div", "ad-go", ...moves, again), say);
+  }
+
+  // ------------------------------------------------------------ 6.1: one night with Airflow
+  const LOADS = ["ingest_bets", "ingest_dims"];
+  function night() {
+    const say = teller(), log = el("div", "ad-log"), g = graph([LOADS, ["dbt_build"], ["reconcile"]], [["ingest_bets", "dbt_build"], ["ingest_dims", "dbt_build"], ["dbt_build", "reconcile"]]);
+    const TROUBLE = ["nothing", "the database restarts", "a bug in a dbt model"];
+    let trouble = 0, retries = 0, turn = 0, tries = {}, done = new Set(), failed = null, minute = 0, morning = false;
+    const time = () => (morning ? "08:15" : "03:0" + minute);
+    const write = (text, cls) => { log.append(el("p", cls || null, el("b", null, time()), ...words(text))); };
+    const clear = button("btn primary", "", repair);
+    // the database is away for a minute, and a bug stays until the morning, when somebody repairs it
+    const broken = (name) => !morning && (trouble === 1 && name === "ingest_bets" && minute < 1 || trouble === 2 && name === "dbt_build");
+    async function task(name, me) {
+      for (let n = 0; n <= retries; n++) {
+        tries[name] = (tries[name] || 0) + 1;
+        g.set(name, "run", "attempt " + tries[name]);
+        await wait(750);
+        if (me !== turn) return false;
+        if (!broken(name)) { done.add(name); g.set(name, "ok", tries[name] > 1 ? "done, attempt " + tries[name] : "done"); write("`" + name + "` is done."); return true; }
+        if (n < retries) {
+          g.set(name, "wait", "tries again in 1 min");
+          write("`" + name + "` has failed. Airflow waits for a minute.", "ad-warn");
+          await wait(1100);
+          if (me !== turn) return false;
+          minute++;
+        }
+      }
+      g.set(name, "bad", "failed");
+      write("`" + name + "` has failed for good. Airflow writes to the team.", "ad-bad");
+      failed = name;
+      return false;
+    }
+    async function go() {
+      const me = ++turn;
+      failed = null;
+      clear.hidden = true;
+      say.tell("The run of 03:00 works …", "Every task waits until the tasks before it are done.");
+      const first = [];
+      for (const name of LOADS) if (!done.has(name)) first.push(task(name, me));
+      await Promise.all(first);
+      if (me !== turn) return;
+      for (const name of ["dbt_build", "reconcile"]) {
+        if (!failed && !done.has(name)) await task(name, me);
+        if (me !== turn) return;
+        if (failed && failed !== name && !done.has(name)) g.set(name, "skip", "never started");
+      }
+      const many = Object.values(tries).some((n) => n > 1);
+      if (!failed) {
+        if (morning) say.tell("The same run is finished", "Airflow has started only the tasks that were missing. The run still belongs to 03:00, so it works on the same period as it would have at night.", false);
+        else if (many) say.tell("Nobody had to get up", "The database was back after a minute, and the second attempt has worked. In the morning, all is green.", false);
+        else say.tell("All green", "The two loads have run side by side, and `dbt_build` has waited for both.", false);
+        return;
+      }
+      clear.textContent = trouble === 2 ? "Repair the model, and clear the task" : "Clear the task in the morning";
+      clear.hidden = false;
+      if (trouble === 1) say.tell("One minute without the database, and the reports are old", "With a retry, nobody would have noticed it. Now somebody has to look at it in the morning. The good news: the tasks after it never started, so no report is half done.", true);
+      else say.tell("A bug doesn't go away", retries ? "Three attempts, and three times the same error. Retries help when something is broken for a moment. This needs a person." : "This needs a person. Would retries help? Try it.", true);
+    }
+    function repair() {
+      morning = true;
+      log.append(el("p", "ad-gone", "… in the morning"));
+      go();
+    }
+    function fresh() {
+      turn++; tries = {}; done = new Set(); failed = null; minute = 0; morning = false; clear.hidden = true;
+      [...LOADS, "dbt_build", "reconcile"].forEach((n) => g.set(n, "", "waits"));
+      log.replaceChildren();
+      press(a, trouble);
+      press(b, retries ? 1 : 0);
+    }
+    const start = () => { fresh(); say.tell("It's 03:00, and everybody sleeps", "Choose what goes wrong, and start the run."); };
+    const a = TROUBLE.map((t, i) => button("lc-tab", t, () => { trouble = i; start(); })), b = ["no retries", "2 retries"].map((t, i) => button("lc-tab", t, () => { retries = i * 2; start(); }));
+    start();
+    return el("div", "tl ad ad-has-night", el("div", "ad-choice", el("span", null, "What goes wrong?"), el("div", "lc-tabs", ...a)), el("div", "ad-choice", el("span", null, "For each task"), el("div", "lc-tabs", ...b)),
+      el("div", "ad-night", g, log), el("div", "ad-go", button("btn", "Start the run", () => { fresh(); go(); }), clear), say);
+  }
+
+  window.Lessons = { rows, crash, copying, bill, machines, models, saved, night };
 })();

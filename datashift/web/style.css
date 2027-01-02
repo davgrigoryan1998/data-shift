@@ -730,7 +730,7 @@ a.task-row:hover { border-color: var(--line-2); transform: translateX(3px); }
 }
 @media (prefers-reduced-motion: reduce) { .db-track i, .db-months i { transition: none; } }
 
-/* ---------------------------------------------- the pictures in the lessons 1.4 and 4.1 (lesson.js) */
+/* ---------------------------------------------- the pictures in the lessons (lesson.js) */
 .ad code { font-size: 0.88em; }
 .ad-plain { margin: 0; }
 .ad .tl-name { margin: 0 0 8px; }
@@ -773,7 +773,7 @@ a.task-row:hover { border-color: var(--line-2); transform: translateX(3px); }
 @media (max-width: 480px) { .ad-two { grid-template-columns: minmax(0, 1fr); } .ad-table { font-size: 0.76rem; } .ad-table th { font-size: 0.7rem; } .ad-table th, .ad-table td { padding: 6px 5px 6px 8px; } .ad-rows { grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 3px; } .ad-again { margin-left: 0; } }
 @media (prefers-reduced-motion: reduce) { .ad-rows i { animation-duration: 0.01s !important; animation-delay: 0s !important; } }
 /* the two pictures of 4.1: the bill, and more machines */
-.ad-choice { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 6px 12px; align-items: center; }
+.ad-choice { display: grid; grid-template-columns: 142px minmax(0, 1fr); gap: 6px 12px; align-items: center; }
 .ad-choice > span { color: var(--muted); font-size: 0.88rem; font-weight: 600; }
 .ad .lc-tab:disabled { opacity: 0.4; cursor: not-allowed; }
 .ad-sql { margin: 0; padding: 12px 16px; min-height: 6.6em; border-radius: 12px; background: var(--code-bg); color: var(--code-text); font: 0.9rem/1.5 var(--mono); white-space: pre-wrap; }
@@ -794,6 +794,47 @@ a.task-row:hover { border-color: var(--line-2); transform: translateX(3px); }
 .ad-lane i { border-radius: 4px; background: var(--brand); animation: ad-pop 0.3s both; }
 .ad-lane span { border-radius: 4px; background: repeating-linear-gradient(-45deg, var(--bad) 0 3px, transparent 3px 9px); opacity: 0.75; }
 @media (max-width: 560px) { .ad-choice { grid-template-columns: minmax(0, 1fr); } .ad-facts { gap: 6px; } .ad-fact { padding: 8px 9px; } .ad-fact b { font-size: 1.02rem; } .ad-fact span, .ad-fact small { font-size: 0.74rem; } .ad-sql { font-size: 0.8rem; } }
+/* the pictures of 5.1 and 6.1: boxes that depend on each other, and three ways to save a model */
+.ad-graph { align-self: stretch; }
+.ad-go .btn { min-width: 0; max-width: 100%; white-space: normal; }
+.ad-row { display: grid; }
+.ad-gap svg { display: block; width: 100%; height: 30px; overflow: visible; }
+.ad-gap path { fill: none; stroke: var(--line-2); stroke-width: 2; vector-effect: non-scaling-stroke; transition: stroke 0.2s; }
+.ad-gap path.ad-lit { stroke: var(--brand); stroke-width: 3; }
+.ad-node { --c: var(--line-2); justify-self: center; width: calc(100% - 12px); max-width: 190px; padding: 8px 6px; border: 2px solid var(--c); border-radius: 11px; background: var(--surface); color: var(--text); font: inherit; text-align: center; transition: border-color 0.2s, background 0.2s; }
+button.ad-node { cursor: pointer; }
+button.ad-node:hover { border-color: var(--brand-ink); }
+.ad-node code { display: block; padding: 0; border: 0; background: none; font-size: 0.84rem; overflow-wrap: anywhere; }
+.ad-node small { display: block; min-height: 1.35em; color: var(--muted); font-size: 0.76rem; font-weight: 600; }
+.ad-node[data-state="raw"] { border-style: dashed; }
+.ad-node[data-state="run"] { --c: var(--t-sql); background: color-mix(in srgb, var(--t-sql) 14%, var(--surface)); }
+.ad-node[data-state="ok"] { --c: var(--brand); } .ad-node[data-state="ok"] small { color: var(--brand-ink); }
+.ad-node[data-state="bad"] { --c: var(--bad); background: var(--bad-soft); } .ad-node[data-state="bad"] small { color: var(--bad); }
+.ad-node[data-state="wait"] { --c: var(--gold); background: var(--gold-soft); } .ad-node[data-state="wait"] small { color: var(--gold-ink); }
+.ad-node[data-state="skip"] { border-style: dotted; } .ad-node[data-state="skip"] code { color: var(--muted); }
+.ad-node.ad-lit { border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 25%, transparent); }
+.ad-saved, .ad-has-night { container-type: inline-size; }
+.ad-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.ad-kind { display: flex; flex-direction: column; gap: 5px; padding: 13px 15px; border-radius: 13px; background: var(--surface); font-size: 0.88rem; }
+.ad-kind strong { font: 700 1.1rem var(--display); }
+.ad-kind small { color: var(--muted); }
+.ad-kind p { display: flex; align-items: center; gap: 7px; margin: 0; }
+.ad-kind p b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.ad-kind p i { flex: none; width: 11px; height: 11px; border-radius: 3px; }
+.ad-stack { display: flex; height: 14px; margin: 3px 0; overflow: hidden; border-radius: 5px; background: var(--surface-3); }
+.ad-stack i { transition: width 0.45s; }
+.ad-by-dbt { background: var(--t-sql); }
+.ad-by-people { background: var(--t-field); }
+.ad-kind .ad-seen { margin-top: auto; padding-top: 7px; border-top: 1px solid var(--line); color: var(--muted); font-weight: 600; }
+.ad-kind .ad-old { color: var(--bad); }
+.ad-night { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 16px 22px; align-items: stretch; }
+.ad-log { min-height: 190px; padding: 12px 15px; border-radius: 12px; background: var(--code-bg); color: var(--code-text); font-size: 0.86rem; }
+.ad-log p { margin: 0 0 5px; padding-left: 54px; text-indent: -54px; }
+.ad-log b { display: inline-block; width: 54px; text-indent: 0; color: #8792b3; font: 0.82rem var(--mono); }
+.ad-log code { padding: 0; border: 0; background: none; color: #9db7ff; }
+.ad-log .ad-warn { color: #ffcf6b; } .ad-log .ad-bad { color: #ff9d8f; } .ad-log .ad-gone { padding: 0; text-indent: 0; color: #8792b3; }
+@container (max-width: 620px) { .ad-night, .ad-three { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 480px) { .ad-node { width: calc(100% - 6px); padding: 7px 3px; } .ad-node code { font-size: 0.7rem; } .ad-node small { font-size: 0.68rem; } }
 
 /* the player's own tables: a map with keys, and eight accidents. Every table has one colour, also at the columns of the sheet */
 .er { --c: var(--line-2); gap: 18px; }
