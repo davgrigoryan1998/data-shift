@@ -1,5 +1,6 @@
-/* The three pictures of task 1.4: what an app reads and what a report reads, a server that stops in the middle of a payment,
-   and a copy that has to find the changes. Everything in them is made up, so they need neither the server nor the player's database. */
+/* Pictures to play with, for the lessons. 1.4: what an app reads and what a report reads, a server that stops in the middle of a payment,
+   and a copy that has to find the changes. 4.1: what a query reads and costs, and the same work on more machines.
+   Everything in them is made up, so they need neither the server nor the player's database. */
 (function () {
   "use strict";
 
@@ -195,5 +196,87 @@
       el("div", "ad-two", left, right), el("div", "ad-go", ...moves, again), say);
   }
 
-  window.AppData = { rows, crash, copying, play };
+  // ------------------------------------------------------------ 4.1: what a query reads, and what that costs
+  // The table is a made-up one of 2 TB. Every column is as wide as its part of the data, so the coloured area is what you pay for.
+  const SIZES = { bet_id: 240, player_id: 200, game_id: 90, stake: 180, payout: 130, status: 40, placed_at: 360, settled_at: 380, updated_at: 380 };      // GB
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const PRICE = 5 / 1000;               // dollars for a GB
+  const dollars = (n) => "$" + (n < 100 ? n.toFixed(2) : Math.round(n).toLocaleString("en-GB"));
+  const pair = (name, value, note) => el("div", "ad-fact", el("span", null, name), el("b", null, value), note ? el("small", null, note) : null);
+
+  function bill() {
+    const names = Object.keys(SIZES), say = teller(), sql = el("code"), facts = el("div", "ad-facts"), map = el("div", "ad-scans");
+    map.style.gridTemplateColumns = "34px " + names.map((n) => "minmax(13px, " + SIZES[n] + "fr)").join(" ");
+    map.setAttribute("aria-hidden", "true");
+    map.append(el("span"), ...names.map((n) => el("span", "ad-col", n)));
+    const cells = MONTHS.map((month) => {
+      map.append(el("span", "ad-month", month));
+      return names.map((name) => { const cell = el("i"); cell.title = name + ", " + month; map.append(cell); return [name, cell]; });
+    });
+    const at = { table: 0, columns: 0, rows: 0 };
+    const CHOICES = [
+      ["table", "The table", ["one big table", "one part for each month", "a mart with one row per day"]],
+      ["columns", "The columns", ["all of them", "only two"]],
+      ["rows", "The rows", ["all of them", "LIMIT 10", "only December"]],
+    ];
+    const groups = CHOICES.map(([key, name, options]) => {
+      const tabs = options.map((o, i) => button("lc-tab", o, () => { at[key] = i; draw(); }));
+      return { key, tabs, box: el("div", "ad-choice", el("span", null, name), el("div", "lc-tabs", ...tabs)) };
+    });
+    function draw() {
+      const mart = at.table === 2, parts = at.table === 1, december = at.rows === 2;
+      const read = mart ? [] : at.columns ? ["stake", "placed_at"] : names, months = parts && december ? 1 : 12;
+      const gb = read.reduce((sum, n) => sum + SIZES[n], 0) * months / 12, cost = gb * PRICE;
+      groups.forEach((g) => { press(g.tabs, mart && g.key !== "table" ? -1 : at[g.key]); if (g.key !== "table") g.tabs.forEach((t) => { t.disabled = mart; }); });
+      cells.forEach((row, i) => row.forEach(([name, cell]) => { cell.className = read.includes(name) && i >= 12 - months ? "on" : ""; }));
+      map.classList.toggle("ad-parts", parts);
+      map.classList.toggle("ad-asleep", mart);
+      sql.textContent = mart ? "SELECT day, stakes\nFROM marts.stakes_per_day\nWHERE day >= '2026-12-01';"
+        : "SELECT " + (at.columns ? "placed_at, stake" : "*") + "\nFROM bets" + (december ? "\nWHERE placed_at >= '2026-12-01'" : "") + (at.rows === 1 ? "\nLIMIT 10" : "") + ";";
+      facts.replaceChildren(pair("It reads", mart ? "a few KB" : Math.round(gb).toLocaleString("en-GB") + " GB"), pair("It costs", mart ? "almost $0" : dollars(cost)),
+        pair("50 people, 20 days", mart ? "almost $0" : dollars(cost * 1000), "once a day each"));
+      if (mart) say.tell("The big table sleeps", "Somebody has added up the stakes of each day once, after the last load. Now 50 people read a few hundred small rows, and never touch the 2 TB.", false);
+      else if (parts && december && at.columns) say.tell("45 GB, and not 2,000", "Two columns of one month. The database needs nothing else for the question, and so you pay for nothing else.", false);
+      else {
+        const why = [];
+        if (at.rows === 1) why.push("`LIMIT 10` doesn't help: it only says how many rows you get back. The database has read everything before.");
+        if (december) why.push(parts ? "Only one of the twelve parts is open." : "You get only December. But in one big table, the database doesn't know where December is, so it looks at all twelve months.");
+        if (parts && !december) why.push("The parts don't help yet, because your query wants every month.");
+        why.push(at.columns ? "It leaves seven columns alone, because every column is stored on its own." : "You pay for all nine columns, and most of them you don't need.");
+        say.tell(gb === 2000 ? "It reads everything" : "It reads " + Math.round(gb / 20) + "% of the table", why.join(" "));
+      }
+    }
+    draw();
+    return el("div", "tl ad ad-bill", ...groups.map((g) => g.box), el("pre", "ad-sql", sql), facts, map, say);
+  }
+
+  // ------------------------------------------------------------ 4.1: the same work on more machines
+  const WORK = 16, HOUR = 3;            // pieces of one minute each, and dollars for one machine and one hour
+  function machines() {
+    const say = teller(), lanes = el("div", "ad-lanes"), facts = el("div", "ad-facts"), COUNTS = [1, 2, 4, 8];
+    lanes.setAttribute("aria-hidden", "true");
+    let n = 0, stays = false;
+    const many = COUNTS.map((c, i) => button("lc-tab", String(c), () => { n = i; draw(); }));
+    const after = ["they stop", "they stay on"].map((name, i) => button("lc-tab", name, () => { stays = i === 1; draw(); }));
+    function draw() {
+      const m = COUNTS[n], minutes = WORK / m, cost = WORK / 60 * HOUR, day = m * 24 * HOUR;
+      press(many, n);
+      press(after, stays ? 1 : 0);
+      lanes.replaceChildren(...Array.from({ length: m }, () => {
+        const lane = el("div", "ad-lane", ...Array.from({ length: minutes }, () => el("i")), stays && minutes < WORK ? el("span") : null);
+        if (stays && minutes < WORK) lane.lastChild.style.gridColumn = "span " + (WORK - minutes);
+        return lane;
+      }));
+      facts.replaceChildren(pair("Maya waits", minutes + " minutes"), pair("The work costs", dollars(cost)), pair("The whole day costs", dollars(stays ? day : cost)));
+      const name = m === 1 ? "One machine" : m + " machines";
+      if (stays) say.tell(name + " with nothing to do", "The work was done after " + minutes + " minutes. Nobody has stopped " + (m === 1 ? "the machine" : "the machines") + ", so you pay for the other 23 hours and " + (60 - minutes) + " minutes, too.", true);
+      else if (m === 1) say.tell("It works, but slowly", "The query has 16 pieces of work, and one machine does one after the other. Now give it more machines.");
+      else say.tell("The same price, but " + (m === 2 ? "twice" : m + " times") + " as fast", m + " machines cost " + (m === 2 ? "twice" : m + " times") + " as much for each minute. But they need only " + minutes + " minutes and not 16, so the bill is the same.", false);
+    }
+    draw();
+    return el("div", "tl ad", el("div", "ad-choice", el("span", null, "Machines"), el("div", "lc-tabs", ...many)), el("div", "ad-choice", el("span", null, "After the query"), el("div", "lc-tabs", ...after)), lanes,
+      el("div", "db-ends", el("span", null, "start"), el("span", null, "16 minutes")), facts, say);
+  }
+
+  window.Lessons = { rows, crash, copying, bill, machines };
 })();

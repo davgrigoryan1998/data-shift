@@ -568,7 +568,7 @@ LEVEL = {
 
                 The same table of bets is used in two very different ways. Press the buttons, and look at how many rows the database needs:
 
-                ```appdata
+                ```lesson
                 rows
                 ```
 
@@ -581,7 +581,7 @@ LEVEL = {
 
                 Anna takes €50 out of her wallet. The app has to write two lines. What if the server stops between them? Run it, then pull the plug. After that, do the same **with a transaction**:
 
-                ```appdata
+                ```lesson
                 crash
                 ```
 
@@ -600,7 +600,7 @@ LEVEL = {
 
                 Now the part that Sam warned you about. Your script has copied the bets at 12:00, and the app goes on. You don't want to copy 100,000 rows again every time, only **what has changed**. But how does your script find that out?
 
-                ```appdata
+                ```lesson
                 copying
                 ```
 

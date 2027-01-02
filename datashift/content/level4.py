@@ -71,36 +71,57 @@ LEVEL = {
             "body": md("""
                 ## What a warehouse is
 
-                A **data warehouse** is a database built for analytics: big scans, aggregations and joins over a lot of history, for many people at once. You've already used its key ideas:
+                A **data warehouse** is a database that's made for questions: big scans, aggregations and joins over a lot of history, for many people at once. You know its three best tricks already, from Level 2:
 
-                - **Columnar storage**: a query reads only the columns it needs (Level 2).
-                - **Compression**: similar values stored together take little space.
-                - **Pruning**: statistics and partitions let the engine skip data it doesn't need.
+                - **Columnar storage:** every column is stored on its own, so a query reads only the columns that it needs.
+                - **Compression:** similar values that stand together take little space.
+                - **Pruning:** statistics and partitions let the database skip the data that it doesn't need.
 
-                ## How cloud warehouses scale
+                In the cloud, these tricks save more than time. They save money.
 
-                **BigQuery, Snowflake, Redshift, Databricks SQL** and others split a big query into many small pieces and run them on many machines at once: **massively parallel processing (MPP)**. Most of them **separate storage from compute**. The data lives in cheap object storage. Compute (the machines) starts when a query runs, and stops afterwards. You can give the finance team and the data scientists separate compute, so one heavy query doesn't slow everyone else down.
+                ## You pay for what you read
 
-                Your DuckDB file is the same idea on one machine. **MotherDuck** runs DuckDB in the cloud.
+                Some warehouses, like BigQuery, send you a bill for every query: **per byte scanned**. Here's a made-up table of bets with 2 TB, at $5 for each TB. The wider a column is in the picture, the more data is in it. Orange is what the database reads, and what you pay for:
 
-                ## How they charge you
+                ```lesson
+                bill
+                ```
 
-                - **Per byte scanned** (BigQuery on-demand): each query costs by the amount of data it reads. `SELECT *` on a big table is expensive. **`LIMIT 10` doesn't make it cheaper**: the whole table is still scanned.
-                - **Per compute time** (Snowflake credits, Redshift, Databricks): you pay while a warehouse (a group of machines) is running. Bigger machines cost more per hour, but finish sooner.
-                - **Storage** is cheap compared to compute in both models.
+                **Your turn.** Maya needs the stakes of December, day by day. Start with *one big table* and all columns, and make her query cheaper, one choice at a time:
 
-                So the big savings come from reading less: select only the columns you need, filter on partition or cluster columns, and **pre-aggregate** results that many people need into small tables (**marts**), instead of scanning raw data again and again.
+                1. Try `LIMIT 10` first. Many people think that this helps. Does it?
+                2. Take only two columns.
+                3. Take only December. What's different when the table has one part for each month?
+                4. At the end, ask the mart.
 
-                ## Tools to read less
+                **How to read it:** there are three ways to read less, and you've just used all of them.
 
-                - **Partitioning**: split a table by a column, usually a date. Filters on it skip whole partitions.
-                - **Clustering** (sort keys): keep similar values close together inside the table, so min/max statistics can skip blocks.
-                - **Materialized views and marts**: store the result of a heavy query and refresh it when the data changes.
-                - **Result cache**: running exactly the same query on unchanged data can return the saved result for free.
+                - **Fewer columns.** `SELECT *` is the most expensive habit in a cloud warehouse.
+                - **Fewer parts.** You know **partitioning** from task 3.P: a filter on the month skips all the other months. **Clustering** (sort keys) is its little sister: similar values stand close together inside the table, so the database can skip blocks.
+                - **Somebody has done the work before.** A **mart** is a small table with a finished result. A **materialized view** is nearly the same, but the database keeps it up to date. And with a **result cache**, the same query on the same data is often free the second time.
 
-                ## Reading a query plan
+                ## Or you pay for the time
 
-                `EXPLAIN` shows how the engine will run a query: which tables it scans, which columns it reads, which filters it pushes down. `EXPLAIN ANALYZE` runs it and adds the real times and row counts. Reading plans is how you find out *why* a query is slow or expensive.
+                Other warehouses, like Snowflake and Redshift, send you a bill for the machines: **per compute time**. A big query is cut into pieces, and many machines work on them at the same time. This is called **massively parallel processing (MPP)**. Here, one machine costs $3 an hour:
+
+                ```lesson
+                machines
+                ```
+
+                **Try it:** give the query 2, 4 and 8 machines, and look at the time and at the price. Then let the machines stay on.
+
+                **How to read it:** more machines are often faster for the same money. What's really expensive is a machine that waits. So the first setting to check is how soon the machines stop when nobody needs them. (Real life isn't so perfect: some work can't be cut into pieces, and starting a machine costs a little time, too.)
+
+                ## Why the machines can simply stop
+
+                Your DuckDB warehouse is one file, and the program that reads it runs on the same computer. Cloud warehouses **separate storage from compute**: the data lies in cheap object storage, and the machines come and go. This has two good sides:
+
+                - Storage is cheap, and you pay for compute only while it works.
+                - Every team can have its own machines for the same data. A heavy query from the data scientists doesn't make Maya's report slow.
+
+                ## Look before you pay
+
+                `EXPLAIN` shows how the database is going to run a query: which tables it scans, which columns it reads, and which filters it uses early. `EXPLAIN ANALYZE` really runs the query, and adds the times and the row counts. That's how you find out *why* a query is slow or expensive.
             """),
             "quiz": [
                 {"id": "q1", "q": "BigQuery charges per byte scanned. A query is `SELECT * FROM bets LIMIT 10` on a 2 TB table. What do you pay for?",
