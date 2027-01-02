@@ -10,6 +10,7 @@ from .tools.wallets import LEO, MIA
 # What a window does with a table, from the strongest lock to the weakest one
 MODES = [("AccessExclusiveLock", "has {} for itself"), ("RowExclusiveLock", "has changed {}"), ("RowShareLock", "has reserved rows in {}"), ("AccessShareLock", "has read {}")]
 MINE = ("A", "B")           # the two terminals of the guide
+SEEN: set[str] = set()      # what was there for a moment, and leaves nothing behind. The line under the step (sees_tables.py) asks for it
 
 
 def _name(app: str) -> str:
@@ -56,6 +57,11 @@ def sessions(conn) -> list[dict]:
     return out
 
 
+def remember(found: list[dict]) -> None:
+    if any(s["state"] == "idle in transaction (aborted)" and s["name"] == "Terminal A" for s in found):
+        SEEN.add("broken")
+
+
 def says(found: list[dict]) -> dict:
     """One sentence about all of it: {"title", "bad", "text"}."""
     by = {s["pid"]: s for s in found}
@@ -88,6 +94,7 @@ def picture() -> dict:
             if rows(conn, "SELECT to_regclass('wallet.accounts')")[0][0] is None:
                 return {"error": "The wallets aren't in your database yet. Start with the program above."}
             found = sessions(conn)
+            remember(found)
             try:
                 wallets = [{"owner": o, "balance": float(b)} for o, b in rows(conn, "SELECT owner, balance FROM wallet.accounts WHERE account_id IN (%s, %s) ORDER BY account_id", (MIA, LEO))]
             except Exception:  # noqa: BLE001 - somebody has the whole table for itself
